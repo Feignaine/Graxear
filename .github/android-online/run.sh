@@ -8,7 +8,8 @@ failures=0
 ui() { python3 .github/android-online/ui.py "$@" || { echo "FAIL: ui $*"; failures=$((failures + 1)); }; }
 pass() { echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
-session_state() { adb shell dumpsys media_session | grep -o 'state=PlaybackState {state=[0-9]*' | head -1 | grep -o '[0-9]*$'; }
+# "PlaybackState {state=PLAYING(3), ..." (newer Android) or "PlaybackState {state=3, ..." (older).
+session_state() { adb shell dumpsys media_session | grep -oE 'PlaybackState \{state=[A-Z_]*\(?[0-9]+' | head -1 | grep -oE '[0-9]+$'; }
 expect_playing() {
   local state=""
   for _ in $(seq 1 20); do
@@ -56,6 +57,8 @@ ui shot 06-server-playing
 if docker logs navidrome 2>&1 | grep -q "/rest/stream"; then pass "the server streamed a song"; else fail "the server got no stream request"; fi
 
 echo "== Radio =="
+adb shell input keyevent 4
+sleep 1
 ui tap Radio
 ui tap "Search stations"
 adb shell input text "groove%ssalad"
