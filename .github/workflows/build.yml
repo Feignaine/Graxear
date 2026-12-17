@@ -74,10 +74,14 @@ jobs:
       - name: Signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/graxear-release.p12"
             echo "GRAXEAR_KEYSTORE=$RUNNER_TEMP/graxear-release.p12" >> "$GITHUB_ENV"
+            # The key's alias, whatever the tool that made the keystore called it.
+            alias=$(keytool -list -storetype pkcs12 -keystore "$RUNNER_TEMP/graxear-release.p12" -storepass:env KEYSTORE_PASSWORD | grep PrivateKeyEntry | head -1 | cut -d, -f1)
+            echo "GRAXEAR_KEY_ALIAS=$alias" >> "$GITHUB_ENV"
           else
             echo "No signing key secret: the APK is signed with a debug key."
           fi
