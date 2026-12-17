@@ -1,5 +1,5 @@
 # Builds Graxear on every push and pull request. Pushing a tag such as v1.0.1 also publishes a GitHub release
-# with the installer, the portable zip and the checksums.
+# with the Windows installer and portable zip, the Android APK, the Linux packages and the checksums.
 name: Build
 
 on:
@@ -109,3 +109,102 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.ref_name }}" ../dist-android/* --clobber
+
+  linux:
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GTK, GStreamer and Mutagen
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends python3-gi python3-gi-cairo gir1.2-gtk-3.0 \
+            gir1.2-gstreamer-1.0 gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-tools python3-mutagen adwaita-icon-theme fonts-dejavu-core xvfb xauth dbus dbus-x11 \
+            rpm desktop-file-utils appstream
+
+      - name: Check the code
+        run: python3 -m compileall -q linux/graxear
+
+      - name: Make test music
+        run: python3 linux/tests/make_test_music.py "$RUNNER_TEMP/music"
+
+      - name: Self-test (the real window on a virtual screen)
+        working-directory: linux
+        run: |
+          data="$RUNNER_TEMP/graxear-data"
+          mkdir -p "$data"
+          printf '{"folders": ["%s"], "language": "en"}' "$RUNNER_TEMP/music" > "$data/settings.json"
+          export GRAXEAR_DATA_DIR="$data" GRAXEAR_SELFTEST="$RUNNER_TEMP/selftest" GRAXEAR_SELFTEST_EXPECT=7 \
+            GRAXEAR_SELFTEST_ALBUMS=4 GRAXEAR_AUDIOSINK="fakesink sync=true"
+          mkdir -p "$RUNNER_TEMP/selftest"
+          timeout 300 dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" python3 -m graxear 2>&1 | tee "$RUNNER_TEMP/selftest/log.txt" || true
+          python3 - "$RUNNER_TEMP/selftest/results.json" <<'PY'
+          import json, sys
+          results = json.load(open(sys.argv[1]))
+          print(results["passed"], "passed,", results["failed"], "failed")
+          sys.exit(1 if results["failed"] or not results["passed"] else 0)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graxear-linux-selftest
+          path: ${{ runner.temp }}/selftest
+
+      - name: Build the .deb, .rpm and .tar.gz
+        run: bash linux/build-packages.sh
+
+      - name: Validate the menu entry and the software-center data
+        run: |
+          desktop-file-validate linux/data/io.github.feignaine.Graxear.desktop
+          appstreamcli validate --no-net --explain linux/data/io.github.feignaine.Graxear.metainfo.xml || true
+
+      - name: Install the .deb here and start it
+        run: |
+          sudo apt-get install -y -qq ./dist-linux/*.deb
+          graxear --version
+          status=0
+          timeout 10 dbus-run-session -- xvfb-run -a env GRAXEAR_DATA_DIR="$RUNNER_TEMP/deb-data" GRAXEAR_AUDIOSINK=fakesink graxear || status=$?
+          echo "exit status $status (124 = still running after 10 s, as it should be)"
+          test "$status" -eq 124
+          sudo apt-get remove -y -qq graxear
+
+      - name: Install on Debian 12, Fedora 41 and Arch Linux
+        run: |
+          cat > "$RUNNER_TEMP/check.py" <<'PY'
+          import sys
+          sys.path.insert(0, sys.argv[1])
+          from graxear.check import missing
+          problem = missing()
+          print(problem or "all requirements found")
+          sys.exit(1 if problem else 0)
+          PY
+          run() { docker run --rm -v "$PWD/dist-linux:/dist:ro" -v "$RUNNER_TEMP/check.py:/check.py:ro" "$1" bash -ec "$2"; }
+          run debian:12 'apt-get update -qq && apt-get install -y -qq /dist/*.deb >/dev/null
+            graxear --version && python3 -I /check.py /usr/share/graxear'
+          run fedora:41 'dnf install -y -q /dist/*.rpm >/dev/null
+            graxear --version && python3 -I /check.py /usr/share/graxear'
+          run archlinux:latest 'pacman -Sy --noconfirm --quiet python-gobject python-cairo gtk3 gst-plugins-good python-mutagen >/dev/null
+            mkdir /work && tar -xzf /dist/*.tar.gz -C /work && cd /work/Graxear-*-linux
+            ./graxear.sh --version && python3 /check.py "$PWD"'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: graxear-linux
+          path: dist-linux/*
+
+      - name: Add the Linux packages to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The Windows job creates the release; wait for it.
+          for attempt in $(seq 1 45); do
+            gh release view "${{ github.ref_name }}" >/dev/null 2>&1 && break
+            sleep 20
+          done
+          gh release upload "${{ github.ref_name }}" dist-linux/* --clobber

@@ -1,0 +1,235 @@
+"""Automatic check of the whole program, used by the build (GRAXEAR_SELFTEST=<folder for results>).
+
+Drives the real window: waits for the scan, opens pages, plays songs (gapless join, ReplayGain, equalizer,
+seeking), talks to the MPRIS interface over D-Bus, makes a playlist, switches language, and saves a
+screenshot of every screen. Results go to results.json in the given folder.
+"""
+
+import json
+import math
+import os
+import threading
+import traceback
+
+from gi.repository import Gdk, Gio, GLib
+
+from .mpris import BUS_NAME, OBJECT_PATH, PLAYER
+
+
+class SelfTest:
+    def __init__(self, app, folder):
+        self.app = app
+        self.folder = folder
+        self.results = []
+        self.errors = []
+        os.makedirs(folder, exist_ok=True)
+        app.player.connect("error", lambda _p, message: self.errors.append(message))
+
+    def start(self):
+        self.steps = self.run()
+        GLib.timeout_add(300, self.step)
+
+    def step(self):
+        try:
+            delay = next(self.steps)
+        except StopIteration:
+            self.finish()
+            return False
+        except Exception:
+            self.check("no exception", False, traceback.format_exc())
+            self.finish()
+            return False
+        GLib.timeout_add(int(delay * 1000), self.step)
+        return False
+
+    def check(self, name, ok, detail=""):
+        self.results.append({"name": name, "ok": bool(ok), "detail": str(detail)})
+        print("%s  %s  %s" % ("PASS" if ok else "FAIL", name, detail), flush=True)
+
+    def shot(self, name, window=None):
+        window = window or self.app.window
+        gdk_window = window.get_window()
+        if gdk_window is None:
+            return
+        width, height = gdk_window.get_width(), gdk_window.get_height()
+        pixbuf = Gdk.pixbuf_get_from_window(gdk_window, 0, 0, width, height)
+        if pixbuf is not None:
+            pixbuf.savev(os.path.join(self.folder, name + ".png"), "png", [], [])
+
+    def dbus(self, method, *args):
+        """Calls our own MPRIS object from another thread (the main loop must keep running to answer)."""
+        box = {}
+
+        def work():
+            try:
+                bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+                reply = bus.call_sync(BUS_NAME, OBJECT_PATH, *args[:2], args[2] if len(args) > 2 else None, None,
+                                      Gio.DBusCallFlags.NONE, 5000, None) if method == "raw" else None
+                box["value"] = reply.unpack() if reply is not None else None
+            except Exception as error:
+                box["error"] = str(error)
+        thread = threading.Thread(target=work, daemon=True)
+        thread.start()
+        return thread, box
+
+    def run(self):
+        app = self.app
+        expected = int(os.environ.get("GRAXEAR_SELFTEST_EXPECT", "0"))
+        for _ in range(300):
+            if not app.scanning and len(app.library.tracks) >= max(1, expected):
+                break
+            yield 0.2
+        library = app.library
+        self.check("library scanned", len(library.tracks) == expected, "%d songs" % len(library.tracks))
+        titles = {t.name: t for t in library.tracks}
+        first = titles.get("Morning Light")
+        self.check("FLAC tags read", first is not None and first.artist == "Test Artist" and first.album == "Sunrise Sessions"
+                   and first.year == 2021 and first.track == 1 and first.codec == "FLAC" and first.rate == 44100 and first.bits == 16,
+                   first.to_dict() if first else sorted(titles))
+        self.check("ReplayGain tag read", first is not None and first.rg_track is not None and abs(first.rg_track + 6.0) < 0.01,
+                   first.rg_track if first else None)
+        mp3 = titles.get("City Lights")
+        self.check("MP3 tags read", mp3 is not None and mp3.codec == "MP3" and mp3.album == "Night Drive" and mp3.track == 2,
+                   mp3.to_dict() if mp3 else "")
+        self.check("albums grouped", len(library.albums) == int(os.environ.get("GRAXEAR_SELFTEST_ALBUMS", "0")),
+                   [(a.title, a.artist, len(a.tracks)) for a in library.albums])
+        yield 2.0
+        win = app.window
+        self.shot("01-albums")
+
+        album = next(a for a in library.albums if a.title == "Sunrise Sessions")
+        self.check("album cover found", app.covers.art_file(album.cover_track) is not None)
+        win.open_album(album)
+        yield 1.2
+        self.shot("02-album")
+
+        # Play the album from the start: ReplayGain (-6 dB on song 1) and the gapless join into song 2.
+        app.settings["replaygain"] = "track"
+        win.play_tracks(album.tracks, 0, False)
+        yield 1.5
+        player = app.player
+        self.check("playing", player.playing and player.current is album.tracks[0] and player.position() > 0.3,
+                   "%s at %.2f s" % (player.current.name if player.current else None, player.position()))
+        gain = player.gain.get_property("volume")
+        self.check("ReplayGain applied", abs(gain - math.pow(10, -6 / 20.0)) < 0.01, gain)
+        yield 1.0
+        self.shot("03-playing")
+        for _ in range(60):
+            if player.index >= 1:
+                break
+            yield 0.1
+        self.check("gapless: next song started", player.index == 1 and player.playing, player.index)
+        self.check("no playback errors", not self.errors, self.errors)
+        gain = player.gain.get_property("volume")
+        self.check("ReplayGain follows the song", abs(gain - 1.0) < 0.01, gain)
+
+        player.seek(2.0)
+        yield 0.6
+        self.check("seek", 1.9 < player.position() < 3.5, player.position())
+
+        win.show_equalizer()
+        yield 0.8
+        panel = win.eq_panel
+        panel.presets.set_active_id("rock")
+        yield 0.5
+        self.check("equalizer preset applied", app.settings["eq_enabled"] and player.equalizer is not None
+                   and abs(player.equalizer.get_property("band0") - 5.0) < 0.01,
+                   player.equalizer.get_property("band0") if player.equalizer is not None else "no equalizer element")
+        self.shot("04-equalizer")
+        panel.popdown()
+        panel._reset()
+        app.settings["eq_enabled"] = False
+        player.apply_equalizer()
+        yield 0.5
+
+        # MPRIS: read the status, then pause through D-Bus as a media key would.
+        thread, box = self.dbus("raw", "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", (PLAYER, "PlaybackStatus")))
+        while thread.is_alive():
+            yield 0.1
+        self.check("MPRIS status", box.get("value") == ("Playing",), box)
+        thread, box = self.dbus("raw", PLAYER, "PlayPause")
+        while thread.is_alive():
+            yield 0.1
+        yield 0.4
+        self.check("MPRIS play/pause", not player.playing and "error" not in box, box)
+        thread, box = self.dbus("raw", "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", (PLAYER, "Metadata")))
+        while thread.is_alive():
+            yield 0.1
+        metadata = box.get("value", [{}])[0] if box.get("value") else {}
+        self.check("MPRIS metadata", metadata.get("xesam:title") == player.current.name and metadata.get("xesam:album") == "Sunrise Sessions",
+                   {k: v for k, v in metadata.items() if k.startswith("xesam:t") or k.startswith("xesam:al") or k == "mpris:artUrl"})
+        player.play()
+        yield 0.3
+
+        for root in ("artists", "songs", "queue"):
+            win.show_root(root)
+            yield 1.2
+            self.shot("05-" + root)
+        artist = library.artist("Test Artist")
+        win.open_artist(artist)
+        yield 1.0
+        self.shot("06-artist")
+
+        win.search.set_text("night")
+        yield 1.0
+        top = win.history[-1][0] if win.history else None
+        self.check("search", top == "search" and len(library.search("night")) == 2, [t.name for t in library.search("night")])
+        self.shot("07-search")
+        win.search.set_text("")
+        yield 0.5
+
+        playlist = app.settings.create_playlist("Road trip", [t.path for t in library.songs_by_title()[:3]])
+        win.refresh_playlists()
+        win.open_playlist(playlist["id"])
+        yield 1.0
+        self.shot("08-playlist")
+        self.check("playlist", len(win.playlist_tracks(playlist)) == 3)
+        app.settings.toggle_favorite([album.tracks[0].path, mp3.path])
+        win.show_root("favorites")
+        yield 1.0
+        self.check("favorites", len(win.favorite_tracks()) == 2)
+        self.shot("09-favorites")
+
+        win.show_settings()
+        yield 1.2
+        settings_window = app.settings_window
+        self.shot("10-settings", settings_window)
+        adjustment = settings_window.scroller.get_vadjustment()
+        adjustment.set_value(adjustment.get_upper())
+        yield 0.6
+        self.shot("11-settings-bottom", settings_window)
+
+        app.settings["language"] = "id"
+        app.change_language()
+        yield 1.5
+        self.shot("12-settings-id", app.settings_window)
+        app.settings_window.destroy()
+        win = app.window
+        win.show_root("albums")
+        yield 1.5
+        self.shot("13-albums-id")
+        win.open_album(album)
+        yield 1.0
+        self.shot("14-album-id")
+
+        app.settings.save_now()
+        with open(app.paths.settings, encoding="utf-8") as handle:
+            saved = json.load(handle)
+        self.check("settings saved", saved["language"] == "id" and any(p["name"] == "Road trip" for p in saved["playlists"])
+                   and len(saved["favorites"]) == 2, {k: saved[k] for k in ("language", "favorites", "replaygain")})
+        self.check("library cache written", os.path.exists(app.paths.library))
+
+        # Removing a folder drops its songs but keeps the files.
+        before = len(app.library.tracks)
+        root = app.settings["folders"][0]
+        app.remove_folder(root)
+        yield 0.5
+        self.check("remove folder", len(app.library.tracks) == 0 and os.path.exists(mp3.path), "%d -> %d" % (before, len(app.library.tracks)))
+        self.shot("15-empty")
+
+    def finish(self):
+        failed = [r for r in self.results if not r["ok"]]
+        with open(os.path.join(self.folder, "results.json"), "w", encoding="utf-8") as handle:
+            json.dump({"passed": len(self.results) - len(failed), "failed": len(failed), "results": self.results}, handle, indent=1)
+        print("SELFTEST %d passed, %d failed" % (len(self.results) - len(failed), len(failed)), flush=True)
+        GLib.timeout_add(300, lambda: self.app.quit() or False)

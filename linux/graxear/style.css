@@ -1,0 +1,353 @@
+/* Graxear: dark interface with a lime accent, matching the Windows and Android versions. */
+
+@define-color gx_bg #111315;
+@define-color gx_panel #171a1d;
+@define-color gx_card #202428;
+@define-color gx_border #2b3136;
+@define-color gx_text #e8eaec;
+@define-color gx_muted #9aa3a8;
+@define-color gx_lime #b7f36b;
+@define-color gx_lime_dark #2c3825;
+@define-color gx_on_lime #17200f;
+
+@define-color accent_color @gx_lime;
+@define-color accent_bg_color @gx_lime;
+@define-color theme_selected_bg_color @gx_lime_dark;
+@define-color theme_selected_fg_color @gx_text;
+
+window.gx-window, .gx-settings, .gx-content, .gx-content scrolledwindow, .gx-content viewport {
+    background-color: @gx_bg;
+    color: @gx_text;
+}
+
+.gx-headerbar {
+    background-image: none;
+    background-color: @gx_panel;
+    border-bottom: 1px solid @gx_border;
+    box-shadow: none;
+}
+
+.gx-headerbar entry {
+    min-height: 30px;
+    border-radius: 8px;
+    background-color: @gx_card;
+}
+
+/* Sidebar */
+
+.gx-sidebar {
+    background-color: @gx_panel;
+    border-right: 1px solid @gx_border;
+}
+
+.gx-sidebar scrolledwindow, .gx-sidebar viewport, .gx-sidebar list {
+    background-color: transparent;
+}
+
+.gx-logo-row {
+    padding: 18px 18px 14px 18px;
+}
+
+.gx-logo {
+    font-size: 19px;
+    font-weight: 800;
+    color: @gx_text;
+}
+
+.gx-nav row {
+    margin: 1px 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    color: #c9cfd2;
+}
+
+.gx-nav row:hover {
+    background-color: alpha(@gx_text, 0.06);
+}
+
+.gx-nav row:selected {
+    background-color: @gx_lime_dark;
+    color: @gx_lime;
+}
+
+.gx-playlists-heading {
+    padding: 18px 10px 4px 20px;
+}
+
+.gx-sidebar-heading {
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    color: @gx_muted;
+}
+
+.gx-status {
+    padding: 10px 20px 14px 20px;
+    font-size: 12px;
+    color: @gx_muted;
+}
+
+/* Pages */
+
+.gx-root-heading {
+    padding: 20px 26px 6px 26px;
+}
+
+.gx-root-title {
+    font-size: 26px;
+    font-weight: 800;
+}
+
+.gx-header {
+    padding: 26px 28px 18px 28px;
+    background-image: linear-gradient(to bottom, #1b2017, @gx_bg);
+}
+
+.gx-kicker {
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    color: @gx_muted;
+}
+
+.gx-page-title {
+    font-size: 30px;
+    font-weight: 800;
+}
+
+.gx-link {
+    padding: 0;
+    min-height: 0;
+    color: @gx_lime;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.gx-link:hover {
+    color: #d4fa9e;
+    background: none;
+}
+
+.gx-muted, .gx-muted label {
+    color: @gx_muted;
+}
+
+.gx-dim {
+    color: #4a5258;
+}
+
+.gx-small {
+    font-size: 12px;
+}
+
+.gx-empty-title {
+    font-size: 20px;
+    font-weight: bold;
+}
+
+button.gx-accent-button {
+    background-image: none;
+    background-color: @gx_lime;
+    color: @gx_on_lime;
+    border: none;
+    box-shadow: none;
+    border-radius: 999px;
+    padding: 6px 18px;
+    font-weight: bold;
+    text-shadow: none;
+}
+
+button.gx-accent-button:hover {
+    background-color: #c8f78d;
+}
+
+button.gx-accent-button image {
+    color: @gx_on_lime;
+}
+
+/* Album / artist grid */
+
+iconview.gx-grid {
+    background-color: @gx_bg;
+    color: @gx_text;
+}
+
+iconview.gx-grid:hover {
+    background-color: alpha(@gx_text, 0.05);
+}
+
+iconview.gx-grid:selected {
+    background-color: @gx_lime_dark;
+    color: @gx_text;
+    border-radius: 10px;
+}
+
+/* Song table */
+
+treeview.gx-table {
+    background-color: @gx_bg;
+    color: @gx_text;
+}
+
+treeview.gx-table:hover {
+    background-color: alpha(@gx_text, 0.04);
+}
+
+treeview.gx-table:selected {
+    background-color: @gx_lime_dark;
+    color: @gx_text;
+}
+
+treeview.gx-table header button {
+    background-image: none;
+    background-color: @gx_bg;
+    border-color: @gx_border;
+    color: @gx_muted;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+/* Player bar */
+
+.gx-playerbar {
+    background-color: @gx_panel;
+    border-top: 1px solid @gx_border;
+    padding: 10px 18px;
+}
+
+.gx-np-title {
+    font-weight: bold;
+    font-size: 14px;
+}
+
+button.gx-np-artist {
+    padding: 0;
+    min-height: 0;
+    color: @gx_muted;
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+button.gx-np-artist:hover {
+    color: @gx_lime;
+}
+
+.gx-np-format {
+    font-size: 11px;
+    color: #6f797f;
+}
+
+button.gx-flat, button.gx-flat:hover {
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+button.gx-play {
+    background-image: none;
+    background-color: @gx_lime;
+    color: @gx_on_lime;
+    border-radius: 999px;
+    min-width: 42px;
+    min-height: 42px;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+}
+
+button.gx-play:hover {
+    background-color: #c8f78d;
+}
+
+button.gx-play image {
+    color: @gx_on_lime;
+}
+
+button.gx-toggle image {
+    color: @gx_muted;
+}
+
+button.gx-toggle.gx-on image {
+    color: @gx_lime;
+}
+
+.gx-time {
+    font-size: 12px;
+    color: @gx_muted;
+}
+
+scale.gx-seek highlight, scale.gx-volume highlight, popover.gx-eq scale highlight {
+    background-image: none;
+    background-color: @gx_lime;
+    border-color: @gx_lime;
+}
+
+scale.gx-seek trough, scale.gx-volume trough {
+    min-height: 4px;
+    background-color: #33393e;
+    border: none;
+}
+
+scale.gx-seek slider, scale.gx-volume slider {
+    min-width: 12px;
+    min-height: 12px;
+    margin: -5px;
+    background-image: none;
+    background-color: #f2f4f4;
+    border: none;
+    box-shadow: none;
+}
+
+button.gx-eq-button {
+    font-weight: bold;
+    font-size: 12px;
+    color: @gx_muted;
+    padding: 4px 8px;
+}
+
+button.gx-eq-button.gx-on {
+    color: @gx_lime;
+}
+
+/* Toast */
+
+.gx-toast {
+    background-color: #262c31;
+    color: @gx_text;
+    border: 1px solid #343a40;
+    border-radius: 999px;
+    padding: 9px 18px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+/* Settings and equalizer */
+
+.gx-settings-heading {
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1.2px;
+    color: @gx_muted;
+    margin-bottom: 2px;
+}
+
+.gx-card {
+    background-color: @gx_card;
+    border-radius: 12px;
+    padding: 12px 16px;
+}
+
+.gx-section-title {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+switch:checked {
+    background-color: @gx_lime;
+    border-color: @gx_lime;
+}
+
+switch:checked slider {
+    background-color: #f2f4f4;
+}

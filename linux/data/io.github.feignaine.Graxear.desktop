@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Graxear
+GenericName=Music Player
+GenericName[id]=Pemutar Musik
+Comment=Play your music library with album views, playlists, an equalizer and Discord status
+Comment[id]=Putar koleksi musikmu dengan tampilan album, playlist, equalizer, dan status Discord
+Exec=graxear %U
+Icon=io.github.feignaine.Graxear
+Terminal=false
+Categories=AudioVideo;Audio;Player;GTK;
+Keywords=music;player;flac;mp3;audio;playlist;equalizer;musik;lagu;
+MimeType=audio/flac;audio/x-flac;audio/mpeg;audio/mp4;audio/x-m4a;audio/aac;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/x-opus+ogg;audio/x-wav;audio/wav;audio/x-aiff;audio/x-ms-wma;audio/x-wavpack;audio/x-ape;audio/x-musepack;
+StartupNotify=true
+StartupWMClass=graxear

@@ -9,3 +9,6 @@
 /Graxear-data/
 /portable.txt
 /portable
+__pycache__/
+*.pyc
+/dist-linux/

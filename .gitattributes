@@ -6,3 +6,8 @@
 *.exe binary
 *.ico binary
 *.png binary
+# Shell scripts and Linux files must keep Unix line endings.
+*.sh text eol=lf
+*.py text eol=lf
+*.desktop text eol=lf
+*.css text eol=lf

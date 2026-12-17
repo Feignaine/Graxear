@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.feignaine.Graxear</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Graxear</name>
+  <summary>Hi-fi music player for your own music library</summary>
+  <developer id="io.github.feignaine">
+    <name>Graxear contributors</name>
+  </developer>
+  <description>
+    <p>
+      Graxear plays your own FLAC, MP3, M4A, OGG, Opus and WAV files, inspired by MusicBee and foobar2000.
+    </p>
+    <ul>
+      <li>Album grid with covers, artist pages, a sortable song list and search</li>
+      <li>Gapless playback, ReplayGain and a 10-band equalizer with presets</li>
+      <li>Playlists with M3U import and export, favorites and a play queue</li>
+      <li>Media keys and desktop media controls (MPRIS)</li>
+      <li>A "Listening to" card on your Discord profile, with album covers</li>
+      <li>English and Bahasa Indonesia</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">io.github.feignaine.Graxear.desktop</launchable>
+  <url type="homepage">https://github.com/Feignaine/Graxear</url>
+  <url type="bugtracker">https://github.com/Feignaine/Graxear/issues</url>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+    <category>Player</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>graxear</binary>
+  </provides>
+  <releases>
+    <release version="1.0.0" date="2026-12-17">
+      <description>
+        <p>First Linux version.</p>
+      </description>
+    </release>
+  </releases>
+</component>
