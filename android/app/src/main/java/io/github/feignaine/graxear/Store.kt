@@ -23,6 +23,13 @@ object Keys {
     const val EQ_LEVELS = "eq_levels"
     /** Written by the playback service: "min,max|band Hz,…|preset;…", or empty when there is no equalizer. */
     const val EQ_INFO = "eq_info"
+    const val SERVER_URL = "server_url"
+    const val SERVER_USER = "server_user"
+    const val SERVER_SALT = "server_salt"
+    const val SERVER_TOKEN = "server_token"
+    const val MOBILE_BITRATE = "mobile_bitrate"
+    const val RADIO_SAVED = "radio_saved"
+    const val ONLINE_ONLY = "online_only"
 }
 
 /** Songs are stored by file path, which stays the same when Android rescans the phone. */
@@ -72,6 +79,17 @@ class Store(context: Context) {
     var eqLevels by mutableStateOf(parseLevels(prefs.getString(Keys.EQ_LEVELS, "")))
         private set
     var eqInfo by mutableStateOf(EqInfo.parse(prefs.getString(Keys.EQ_INFO, "")))
+        private set
+
+    var server by mutableStateOf(loadServer())
+        private set
+    /** Bit rate (kbps) for server songs on mobile data; 0 = original quality. */
+    var mobileBitRate by mutableIntStateOf(prefs.getInt(Keys.MOBILE_BITRATE, 192))
+        private set
+    var savedStations by mutableStateOf(loadStations())
+        private set
+    /** The user chose to skip the music-files permission and only use the server and radio. */
+    var onlineOnly by mutableStateOf(prefs.getBoolean(Keys.ONLINE_ONLY, false))
         private set
 
     // Kept in a field: SharedPreferences only holds a weak reference to its listeners.
@@ -162,6 +180,52 @@ class Store(context: Context) {
             array.put(JSONObject().put("id", p.id).put("name", p.name).put("paths", JSONArray(p.paths)))
         }
         prefs.edit().putString(Keys.PLAYLISTS, array.toString()).apply()
+    }
+
+    // ── Music server and radio ──
+
+    private fun loadServer(): ServerConfig? {
+        val url = prefs.getString(Keys.SERVER_URL, null) ?: return null
+        val token = prefs.getString(Keys.SERVER_TOKEN, null) ?: return null
+        return ServerConfig(url, prefs.getString(Keys.SERVER_USER, "") ?: "", prefs.getString(Keys.SERVER_SALT, "") ?: "", token)
+    }
+
+    fun saveServer(config: ServerConfig?) {
+        server = config
+        val edit = prefs.edit()
+        if (config == null) {
+            edit.remove(Keys.SERVER_URL).remove(Keys.SERVER_USER).remove(Keys.SERVER_SALT).remove(Keys.SERVER_TOKEN)
+        } else {
+            edit.putString(Keys.SERVER_URL, config.url).putString(Keys.SERVER_USER, config.user)
+                .putString(Keys.SERVER_SALT, config.salt).putString(Keys.SERVER_TOKEN, config.token)
+        }
+        edit.apply()
+    }
+
+    fun changeOnlineOnly(value: Boolean) {
+        onlineOnly = value
+        prefs.edit().putBoolean(Keys.ONLINE_ONLY, value).apply()
+    }
+
+    fun changeMobileBitRate(value: Int) {
+        mobileBitRate = value
+        prefs.edit().putInt(Keys.MOBILE_BITRATE, value).apply()
+    }
+
+    fun isSaved(station: Station): Boolean = savedStations.any { it.id == station.id }
+
+    fun toggleStation(station: Station) {
+        savedStations = if (isSaved(station)) savedStations.filter { it.id != station.id } else savedStations + station
+        val array = JSONArray()
+        savedStations.forEach { array.put(it.toJson()) }
+        prefs.edit().putString(Keys.RADIO_SAVED, array.toString()).apply()
+    }
+
+    private fun loadStations(): List<Station> = try {
+        val array = JSONArray(prefs.getString(Keys.RADIO_SAVED, "[]"))
+        (0 until array.length()).mapNotNull { Station.fromJson(array.getJSONObject(it)) }
+    } catch (e: Exception) {
+        emptyList()
     }
 
     // ── Equalizer (applied by the playback service) ──

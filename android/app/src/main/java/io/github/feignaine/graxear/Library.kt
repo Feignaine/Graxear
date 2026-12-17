@@ -10,6 +10,9 @@ import androidx.media3.common.MediaMetadata
 /** Album artist used when an album has songs by several artists and no album-artist tag. */
 const val VARIOUS = "\u0000various"
 
+/** Paths of songs on the music server start with this. */
+const val RemotePrefix = "subsonic:"
+
 private val AlbumArtBase: Uri = Uri.parse("content://media/external/audio/albumart")
 
 data class Song(
@@ -25,9 +28,28 @@ data class Song(
     val year: Int,
     val mime: String,
     val path: String,
+    /** Songs from a music server: their cover-art ID and the server's own album ID. */
+    val coverId: String? = null,
+    val serverAlbumKey: String? = null,
 ) {
-    val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
-    val artworkUri: Uri get() = ContentUris.withAppendedId(AlbumArtBase, albumId)
+    /** True for a song streamed from the music server rather than stored on the phone. */
+    val remote: Boolean get() = path.startsWith(RemotePrefix)
+
+    val uri: Uri
+        get() = if (remote) {
+            Uri.parse(ServerLinks.config?.streamUrl(path.removePrefix(RemotePrefix), ServerLinks.maxBitRate) ?: "about:blank")
+        } else {
+            ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
+        }
+
+    val artworkUri: Uri?
+        get() = if (remote) {
+            val cover = coverId
+            val config = ServerLinks.config
+            if (cover == null || config == null) null else Uri.parse(config.coverUrl(cover))
+        } else {
+            ContentUris.withAppendedId(AlbumArtBase, albumId)
+        }
 
     fun toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(id.toString())
@@ -55,7 +77,8 @@ data class Album(
     val year: Int,
     val songs: List<Song>,
 ) {
-    val artworkUri: Uri get() = ContentUris.withAppendedId(AlbumArtBase, id)
+    val artworkUri: Uri? get() = songs.firstNotNullOfOrNull { it.artworkUri }
+    val remote: Boolean get() = songs.all { it.remote }
     val durationMs: Long get() = songs.sumOf { it.durationMs }
 }
 

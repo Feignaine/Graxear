@@ -7,12 +7,17 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import android.net.Uri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import kotlin.random.Random
+
+const val RadioPrefix = "radio:"
 
 /** The app's remote control for [PlaybackService], with the player state as Compose state. */
 class PlayerConnection(private val context: Context) {
@@ -31,9 +36,22 @@ class PlayerConnection(private val context: Context) {
         private set
     var queueIndex by mutableIntStateOf(0)
         private set
+    /** What is playing now, including song titles sent by radio stations while they play. */
+    var metadata by mutableStateOf(MediaMetadata.EMPTY)
+        private set
+
+    /** True while an internet radio station plays (no seeking, no length). */
+    val isRadio: Boolean get() = current?.mediaId?.startsWith(RadioPrefix) == true
+
+    var onError: ((String) -> Unit)? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = sync()
+
+        override fun onPlayerError(error: PlaybackException) {
+            val cause = error.cause
+            onError?.invoke(cause?.message?.takeIf { it.isNotBlank() } ?: error.errorCodeName)
+        }
     }
 
     val position: Long get() = controller?.currentPosition ?: 0L
@@ -71,6 +89,32 @@ class PlayerConnection(private val context: Context) {
         repeatMode = c.repeatMode
         queue = (0 until c.mediaItemCount).map { c.getMediaItemAt(it) }
         queueIndex = c.currentMediaItemIndex
+        metadata = c.mediaMetadata
+    }
+
+    fun playStation(station: Station) {
+        val c = controller ?: return
+        val uri = Uri.parse(station.url)
+        val item = MediaItem.Builder()
+            .setMediaId(RadioPrefix + station.id)
+            .setUri(uri)
+            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    // No title here, so the song title the station sends shows up; the notification falls back to the station.
+                    .setStation(station.name)
+                    .setArtist(station.name)
+                    .setDisplayTitle(station.name)
+                    .setArtworkUri(station.favicon.takeIf { it.startsWith("http") }?.let { Uri.parse(it) })
+                    .setIsPlayable(true)
+                    .setIsBrowsable(false)
+                    .build()
+            )
+            .build()
+        c.shuffleModeEnabled = false
+        c.setMediaItem(item)
+        c.prepare()
+        c.play()
     }
 
     fun play(songs: List<Song>, start: Int = 0, shuffled: Boolean = false) {

@@ -8,7 +8,13 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.common.MediaMetadata
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -18,6 +24,7 @@ import com.google.common.util.concurrent.ListenableFuture
  * Plays music in the background, with controls in the notification, on the lock screen, on Bluetooth
  * devices and in Android Auto-style controllers. Settings come from the shared preferences the app writes.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
@@ -35,13 +42,20 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences(Keys.PREFS, MODE_PRIVATE)
+        // Streams (music server, radio): a clear user agent, and redirects between http and https are followed.
+        val http = DefaultHttpDataSource.Factory()
+            .setUserAgent("Graxear/${BuildConfig.VERSION_NAME} (Android; +$ProjectUrl)")
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(20000)
         player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 /* handleAudioFocus = */ true,
             )
             .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setWakeMode(C.WAKE_MODE_NETWORK) // keeps Wi-Fi awake while streaming with the screen off
             .build()
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) = attachEqualizer(audioSessionId)
@@ -67,6 +81,12 @@ class PlaybackService : MediaSessionService() {
                 }
             })
             .build()
+
+        // Radio: until a station sends the song title, the notification shows the station's name.
+        setMediaNotificationProvider(object : DefaultMediaNotificationProvider(this) {
+            override fun getNotificationContentTitle(metadata: MediaMetadata): CharSequence? =
+                metadata.title ?: metadata.displayTitle ?: metadata.station
+        })
 
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
         applySkipSilence()

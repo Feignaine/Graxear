@@ -40,12 +40,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Equalizer
@@ -80,7 +85,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -101,12 +106,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -138,11 +148,14 @@ fun GraxearApp(state: AppState) {
             hasPermission = granted()
             onPauseOrDispose { }
         }
-        LaunchedEffect(Unit) { if (!hasPermission && !asked) request() }
-        LaunchedEffect(hasPermission) { if (hasPermission && !state.loaded) state.reload() }
+        val onlineOnly = state.store.onlineOnly
+        LaunchedEffect(Unit) { if (!hasPermission && !asked && !onlineOnly) request() }
+        LaunchedEffect(hasPermission, onlineOnly) {
+            if ((hasPermission && !state.scannedLocal) || (onlineOnly && !state.loaded)) state.reload()
+        }
 
-        if (!hasPermission) {
-            PermissionScreen(asked, onAllow = request, onSettings = {
+        if (!hasPermission && !onlineOnly) {
+            PermissionScreen(asked, onAllow = request, onOnline = { state.store.changeOnlineOnly(true) }, onSettings = {
                 context.startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -176,7 +189,7 @@ fun GraxearApp(state: AppState) {
 }
 
 @Composable
-fun PermissionScreen(asked: Boolean, onAllow: () -> Unit, onSettings: () -> Unit) {
+fun PermissionScreen(asked: Boolean, onAllow: () -> Unit, onOnline: () -> Unit, onSettings: () -> Unit) {
     Box(Modifier.fillMaxSize().background(GxBg)) {
         Centered {
             Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = GxLime, modifier = Modifier.size(72.dp))
@@ -190,6 +203,7 @@ fun PermissionScreen(asked: Boolean, onAllow: () -> Unit, onSettings: () -> Unit
                 Text(tr("permissionButton"), fontWeight = FontWeight.SemiBold)
             }
             if (asked) TextButton(onClick = onSettings) { Text(tr("permissionSettings"), color = GxLimeText) }
+            TextButton(onClick = onOnline) { Text(tr("onlineOnly"), color = GxMuted) }
         }
     }
 }
@@ -204,8 +218,8 @@ fun HomeScreen(state: AppState) {
             IconButton(onClick = { state.open(Screen.Search) }) { Icon(Icons.Filled.Search, contentDescription = tr("search")) }
             IconButton(onClick = { state.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = tr("settings")) }
         }
-        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"))
-        TabRow(selectedTabIndex = state.homeTab, containerColor = GxBg, contentColor = GxLime) {
+        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"), tr("tabRadio"))
+        ScrollableTabRow(selectedTabIndex = state.homeTab, containerColor = GxBg, contentColor = GxLime, edgePadding = 8.dp) {
             tabs.forEachIndexed { i, label ->
                 Tab(
                     selected = state.homeTab == i,
@@ -217,20 +231,32 @@ fun HomeScreen(state: AppState) {
             }
         }
         val library = state.library
+        val collectionTab = state.homeTab < 3
         when {
-            library.songs.isEmpty() && state.homeTab != 3 && (state.loading || !state.loaded) -> Centered {
+            state.homeTab == 4 -> RadioTab(state)
+            library.songs.isEmpty() && collectionTab && (state.loading || !state.loaded || state.serverBusy) -> Centered {
                 CircularProgressIndicator(color = GxLime)
                 Text(tr("loading"), color = GxMuted, modifier = Modifier.padding(top = 16.dp))
             }
-            library.songs.isEmpty() && state.homeTab != 3 -> Centered {
+            library.songs.isEmpty() && collectionTab -> Centered {
                 Icon(Icons.Filled.MusicNote, contentDescription = null, tint = GxMuted, modifier = Modifier.size(56.dp))
                 Text(tr("emptyTitle"), color = GxText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-                Text(tr("emptyMessage"), color = GxMuted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
-                Button(
-                    onClick = { scope.launch { state.reload() } },
-                    colors = ButtonDefaults.buttonColors(containerColor = GxLime, contentColor = GxOnLime),
-                    modifier = Modifier.padding(top = 20.dp),
-                ) { Text(tr("rescan")) }
+                Text(
+                    tr(if (state.scannedLocal) "emptyMessage" else "emptyOnline"),
+                    color = GxMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (state.scannedLocal) {
+                        Button(
+                            onClick = { scope.launch { state.reload() } },
+                            colors = ButtonDefaults.buttonColors(containerColor = GxLime, contentColor = GxOnLime),
+                        ) { Text(tr("rescan")) }
+                    }
+                    OutlinedButton(onClick = { state.open(Screen.Settings) }) { Text(tr("connectServer"), color = GxText) }
+                }
+                TextButton(onClick = { state.homeTab = 4 }) { Text(tr("tryRadio"), color = GxLimeText) }
             }
             else -> when (state.homeTab) {
                 0 -> AlbumGrid(state, library.albums)
@@ -626,11 +652,12 @@ fun MiniPlayer(state: AppState) {
             Modifier.fillMaxWidth().clickable { state.open(Screen.Player) }.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Cover(item.mediaMetadata.artworkUri, Modifier.size(46.dp), 6.dp)
+            val meta = player.metadata
+            Cover(meta.artworkUri ?: item.mediaMetadata.artworkUri, Modifier.size(46.dp), 6.dp)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(item.mediaMetadata.title?.toString() ?: "", color = GxText, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(titleOf(meta, item), color = GxText, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    item.mediaMetadata.artist?.toString() ?: tr("unknownArtist"),
+                    meta.artist?.toString() ?: item.mediaMetadata.artist?.toString() ?: tr("unknownArtist"),
                     color = GxMuted,
                     fontSize = 12.5.sp,
                     maxLines = 1,
@@ -674,12 +701,13 @@ fun PlayerScreen(state: AppState) {
             }
         }
         Spacer(Modifier.height(16.dp))
-        Cover(item?.mediaMetadata?.artworkUri, Modifier.fillMaxWidth().widthIn(max = 420.dp).aspectRatio(1f), 16.dp)
+        val meta = player.metadata
+        Cover(meta.artworkUri ?: item?.mediaMetadata?.artworkUri, Modifier.fillMaxWidth().widthIn(max = 420.dp).aspectRatio(1f), 16.dp)
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    item?.mediaMetadata?.title?.toString() ?: tr("nothingPlaying"),
+                    if (item == null) tr("nothingPlaying") else titleOf(meta, item),
                     color = GxText,
                     fontSize = 21.sp,
                     fontWeight = FontWeight.Bold,
@@ -688,7 +716,7 @@ fun PlayerScreen(state: AppState) {
                 )
                 val album = song?.let { state.library.albumOf(it) }
                 Text(
-                    song?.let { artistLabel(it.artist) } ?: item?.mediaMetadata?.artist?.toString() ?: "",
+                    song?.let { artistLabel(it.artist) } ?: meta.artist?.toString() ?: item?.mediaMetadata?.artist?.toString() ?: "",
                     color = GxLimeText,
                     fontSize = 15.sp,
                     maxLines = 1,
@@ -697,6 +725,14 @@ fun PlayerScreen(state: AppState) {
                         if (album != null) state.open(Screen.ArtistPage(album.artist))
                     },
                 )
+                if (song?.remote == true || player.isRadio) {
+                    Text(
+                        if (player.isRadio) "📻 " + tr("radio") else "☁ " + (state.store.server?.host ?: ""),
+                        color = GxMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
                 if (song != null) {
                     Text(
                         albumLabel(song.album),
@@ -721,7 +757,17 @@ fun PlayerScreen(state: AppState) {
         }
         Spacer(Modifier.height(12.dp))
         val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
-        Slider(
+        if (player.isRadio) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), horizontalArrangement = Arrangement.Center) {
+                Text(
+                    "● " + tr("live"),
+                    color = GxOnLime,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(GxLime).padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+        } else Slider(
             value = dragging ?: fraction,
             onValueChange = { dragging = it },
             onValueChangeFinished = {
@@ -730,7 +776,7 @@ fun PlayerScreen(state: AppState) {
             },
             colors = SliderDefaults.colors(thumbColor = GxLime, activeTrackColor = GxLime, inactiveTrackColor = GxCard),
         )
-        Row(Modifier.fillMaxWidth()) {
+        if (!player.isRadio) Row(Modifier.fillMaxWidth()) {
             Text(formatTime(((dragging ?: fraction) * duration).toLong()), color = GxMuted, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             Text(formatTime(duration), color = GxMuted, fontSize = 12.sp)
@@ -844,8 +890,15 @@ fun SettingsScreen(state: AppState) {
                 )
             })
 
+            OnlineSettings(state)
+
             SectionHeading(tr("library"))
-            SettingRow(trf("librarySummary", state.library.songs.size), tr("rescanHint"), trailing = {
+            if (!state.scannedLocal) {
+                SettingRow(tr("usePhoneMusic"), tr("usePhoneMusicHint"), onClick = { store.changeOnlineOnly(false) }, trailing = {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = GxMuted)
+                })
+            }
+            SettingRow(trf("librarySummary", state.library.songs.count { !it.remote }), tr("rescanHint"), trailing = {
                 if (state.loading) {
                     CircularProgressIndicator(color = GxLime, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                 } else {
@@ -942,4 +995,193 @@ private fun bandLabel(hz: Int): String = when {
     hz >= 1000 && hz % 1000 == 0 -> "${hz / 1000} kHz"
     hz >= 1000 -> "%.1f kHz".format(hz / 1000f)
     else -> "$hz Hz"
+}
+
+
+/** The title to show: a radio station's current song, or the station when it sends none. */
+fun titleOf(meta: MediaMetadata, item: MediaItem): String =
+    (meta.title ?: item.mediaMetadata.title ?: meta.displayTitle ?: item.mediaMetadata.displayTitle ?: meta.station ?: "").toString()
+
+// ───── Online: music server and internet radio ─────
+
+@Composable
+fun OnlineSettings(state: AppState) {
+    val store = state.store
+    var dialog by remember { mutableStateOf(false) }
+    SectionHeading(tr("online"))
+    val server = store.server
+    if (server == null) {
+        SettingRow(tr("musicServer"), tr("musicServerHint"), trailing = {
+            Button(onClick = { dialog = true }, colors = ButtonDefaults.buttonColors(containerColor = GxLime, contentColor = GxOnLime)) {
+                Text(tr("connect"))
+            }
+        })
+    } else {
+        val status = when {
+            state.serverBusy -> tr("serverLoading")
+            state.serverError != null -> tr("serverOffline") + ": " + state.serverError
+            else -> trf("serverSongs", state.serverSongCount)
+        }
+        SettingRow(server.user + " @ " + server.host, status, trailing = {
+            if (state.serverBusy) CircularProgressIndicator(color = GxLime, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+        }, below = {
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { state.refreshServer(quiet = false) }, enabled = !state.serverBusy) { Text(tr("refresh"), color = GxText) }
+                OutlinedButton(onClick = { state.disconnectServer() }) { Text(tr("disconnect"), color = GxText) }
+            }
+        })
+        val rates = listOf(0, 320, 192, 128)
+        SettingRow(tr("mobileQuality"), tr("mobileQualityHint"), below = {
+            ChoiceChips(listOf(tr("original"), "320", "192", "128"), rates.indexOf(store.mobileBitRate).coerceAtLeast(0)) {
+                store.changeMobileBitRate(rates[it])
+            }
+        })
+    }
+    SettingRow(tr("radio"), tr("radioHint"), onClick = { state.homeTab = 4; state.back() }, trailing = {
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = GxMuted)
+    })
+    if (dialog) ServerDialog(state, onDismiss = { dialog = false })
+}
+
+@Composable
+private fun ServerDialog(state: AppState, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var address by remember { mutableStateOf(state.store.server?.url ?: "") }
+    var user by remember { mutableStateOf(state.store.server?.user ?: "") }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(tr("musicServer")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("serverDialogHint"), fontSize = 13.sp)
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    singleLine = true,
+                    label = { Text(tr("serverAddress")) },
+                    placeholder = { Text("http://192.168.1.10:4533") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = user,
+                    onValueChange = { user = it },
+                    singleLine = true,
+                    label = { Text(tr("username")) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    singleLine = true,
+                    label = { Text(tr("password")) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (busy) LinearProgressIndicator(color = GxLime, trackColor = GxCard, modifier = Modifier.fillMaxWidth())
+                error?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFFF8A80), fontSize = 13.sp) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = !busy && address.isNotBlank() && user.isNotBlank() && password.isNotEmpty(),
+                onClick = {
+                    busy = true
+                    error = null
+                    scope.launch {
+                        val problem = state.connectServer(address, user, password)
+                        busy = false
+                        if (problem == null) onDismiss() else error = problem
+                    }
+                },
+            ) { Text(tr("connect")) }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(tr("cancel")) } },
+    )
+}
+
+@Composable
+fun RadioTab(state: AppState) {
+    val store = state.store
+    LaunchedEffect(state.radioMode) { state.loadStations() }
+    // Searching waits until typing pauses.
+    LaunchedEffect(state.radioQuery) {
+        delay(450)
+        state.loadStations()
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
+        item {
+            OutlinedTextField(
+                value = state.radioQuery,
+                onValueChange = { state.radioQuery = it },
+                singleLine = true,
+                placeholder = { Text(tr("radioSearch")) },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (state.radioQuery.isNotEmpty()) {
+                        IconButton(onClick = { state.radioQuery = "" }) { Icon(Icons.Filled.Close, contentDescription = null) }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            )
+            Row(Modifier.padding(horizontal = 16.dp)) {
+                val country = java.util.Locale("", state.countryCode).getDisplayCountry(
+                    java.util.Locale(if (store.language == "id") "in" else "en")
+                ).ifEmpty { state.countryCode }
+                ChoiceChips(listOf(country, tr("radioTop"), tr("radioSaved")), state.radioMode) { state.radioMode = it }
+            }
+        }
+        when {
+            state.radioLoading -> item {
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = GxLime) }
+            }
+            state.radioError != null -> item {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Hint(tr("radioError") + "\n" + state.radioError)
+                    OutlinedButton(onClick = { state.loadStations() }) { Text(tr("retry"), color = GxText) }
+                }
+            }
+            state.stations.isEmpty() -> item { Hint(tr(if (state.radioMode == 2) "radioNoSaved" else "noResults")) }
+            else -> items(state.stations, key = { it.id }) { station ->
+                val playing = state.player.current?.mediaId == RadioPrefix + station.id
+                val saved = store.isSaved(station)
+                Row(
+                    Modifier.fillMaxWidth().clickable { state.playStation(station) }.padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(GxCard), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Radio, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFF4A5258))
+                        if (station.favicon.startsWith("http")) {
+                            coil.compose.AsyncImage(
+                                model = station.favicon,
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(station.name, color = if (playing) GxLime else GxText, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(station.detail, color = GxMuted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconButton(onClick = {
+                        store.toggleStation(station)
+                        state.toast(state.t(if (saved) "stationRemoved" else "stationSaved"))
+                        if (state.radioMode == 2) state.loadStations()
+                    }) {
+                        Icon(
+                            if (saved) Icons.Filled.Star else Icons.Filled.StarBorder,
+                            contentDescription = tr(if (saved) "unsaveStation" else "saveStation"),
+                            tint = if (saved) GxLime else GxMuted,
+                        )
+                    }
+                }
+            }
+        }
+        item { Hint(tr("radioCredit")) }
+    }
 }

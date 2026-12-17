@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
@@ -212,7 +213,15 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(formatTime(song.durationMs), color = GxMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
+        if (song.remote) {
+            Icon(
+                Icons.Filled.Cloud,
+                contentDescription = tr("fromServer"),
+                tint = GxMuted,
+                modifier = Modifier.padding(start = 8.dp).size(14.dp),
+            )
+        }
+        Text(formatTime(song.durationMs), color = GxMuted, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
         SongMenu(state, song, extra)
     }
 }
