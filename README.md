@@ -10,7 +10,7 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 |---|---|
 | `Graxear-<version>-Setup.exe` | **Installer.** Installs for your Windows account only, so no administrator rights are needed. Adds Start menu and (optional) desktop shortcuts and an entry in *Settings → Apps* for uninstalling. Running a newer installer updates Graxear and keeps your settings. |
 | `Graxear-<version>-portable.zip` | **Portable.** Unzip anywhere (even a USB stick) and run `Graxear.exe`. Settings stay in a `Graxear-data` folder next to it. |
-| `Graxear-<version>-android.apk` | **Android** app (Android 8.0 or newer). See [Android](#android). |
+| [`Graxear-1.1.0-android.apk`](https://github.com/Feignaine/Graxear/releases/tag/android-v1.1.0) | **Android** app (Android 8.0 or newer), now with streaming and internet radio. It has its own [release page](https://github.com/Feignaine/Graxear/releases/tag/android-v1.1.0). See [Android](#android). |
 | `Graxear-<version>-linux.deb` | **Linux**: Ubuntu, Debian, Linux Mint, Pop!_OS, Zorin, elementary. See [Linux](#linux). |
 | `Graxear-<version>-linux.rpm` | **Linux**: Fedora. |
 | `Graxear-<version>-linux.tar.gz` | **Linux**: any distribution (Arch, Manjaro, openSUSE…). Run it from the folder or install it for your user. |
@@ -79,7 +79,7 @@ Graxear is not a way to play Spotify, YouTube Music or other paid services; they
 
 ## Android
 
-`Graxear-<version>-android.apk` on the [Releases](../../releases/latest) page is the Android version (Android 8.0 or newer). It is a separate app in the `android` folder, written in Kotlin with Jetpack Compose and AndroidX Media3.
+The newest Android version is [**Graxear 1.1.0 for Android**](https://github.com/Feignaine/Graxear/releases/tag/android-v1.1.0) (Android 8.0 or newer). It is a separate app in the `android` folder, written in Kotlin with Jetpack Compose and AndroidX Media3.
 
 **Installing:** open the APK on the phone. Android asks to allow installing apps from your browser or file manager the first time; allow it, then tap *Install*. Google Play Protect may say the app is unknown, because it is not from the Play Store. Updates install over the old version and keep your playlists, as long as they come from this project.
 
@@ -89,6 +89,8 @@ Graxear is not a way to play Spotify, YouTube Music or other paid services; they
 - Full-screen player with shuffle, repeat, seek and a play queue (*Play next*, *Add to queue*, remove songs).
 - Favorites and playlists (by file, so they survive a rescan).
 - The phone's built-in equalizer, with its presets and band sliders.
+- Streaming from your own music server and internet radio; see [Online](#online-music-server-and-radio).
+- *Keep playing during calls* (Settings, off by default): music goes on during calls in apps such as Discord and WhatsApp. Normal phone calls still pause it.
 - Settings: language (English / Bahasa Indonesia), skip silence, hide short clips such as ringtones (30 s by default), rescan.
 - The Discord "Listening to" card is not available on Android: Discord's local connection only exists in the desktop app.
 
