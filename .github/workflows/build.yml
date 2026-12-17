@@ -141,7 +141,7 @@ jobs:
           export GRAXEAR_DATA_DIR="$data" GRAXEAR_SELFTEST="$RUNNER_TEMP/selftest" GRAXEAR_SELFTEST_EXPECT=7 \
             GRAXEAR_SELFTEST_ALBUMS=4 GRAXEAR_AUDIOSINK="fakesink sync=true"
           mkdir -p "$RUNNER_TEMP/selftest"
-          timeout 300 dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" python3 -m graxear 2>&1 | tee "$RUNNER_TEMP/selftest/log.txt" || true
+          timeout 300 dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" python3 -X faulthandler -m graxear 2>&1 | tee "$RUNNER_TEMP/selftest/log.txt" || true
           python3 - "$RUNNER_TEMP/selftest/results.json" <<'PY'
           import json, sys
           results = json.load(open(sys.argv[1]))

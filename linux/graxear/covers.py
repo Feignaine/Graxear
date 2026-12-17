@@ -104,14 +104,11 @@ class CoverCache:
         self.pool.submit(self._load, track, size, radius, key)
 
     def _load(self, track, size, radius, key):
-        pixbuf = None
         try:
             pixbuf = self._load_square(track, size)
-            if pixbuf is not None and radius:
-                pixbuf = rounded(pixbuf, radius)
         except Exception:
             pixbuf = None
-        GLib.idle_add(self._deliver, key, track.path, pixbuf)
+        GLib.idle_add(self._deliver, key, track.path, pixbuf, radius)
 
     def _load_square(self, track, size):
         disk = self._disk_path(track)
@@ -136,7 +133,9 @@ class CoverCache:
         large = pixbuf_from_bytes(data, size)
         return square(large, size) if large is not None else None
 
-    def _deliver(self, key, path, pixbuf):
+    def _deliver(self, key, path, pixbuf, radius):
+        if pixbuf is not None and radius:
+            pixbuf = rounded(pixbuf, radius)  # drawing with cairo and GDK stays on the main thread
         if pixbuf is None:
             self.missing.add(path)
         else:
