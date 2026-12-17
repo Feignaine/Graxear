@@ -109,14 +109,15 @@ fun Modifier.swipeToClose(onDown: () -> Unit, onUp: (() -> Unit)? = null): Modif
     }
 }
 
-/** For the mini player: swipe up opens the player. */
-fun Modifier.swipeUp(onUp: () -> Unit): Modifier = composed {
-    val up by rememberUpdatedState(onUp)
+/** For parts that do not scroll: the mini player (up opens the player) and page titles (down closes the page). */
+fun Modifier.onSwipe(up: () -> Unit = {}, down: () -> Unit = {}): Modifier = composed {
+    val currentUp by rememberUpdatedState(up)
+    val currentDown by rememberUpdatedState(down)
     pointerInput(Unit) {
         var moved = 0f
         detectVerticalDragGestures(
             onDragStart = { moved = 0f },
-            onDragEnd = { if (moved < -24.dp.toPx()) up() },
+            onDragEnd = { if (moved < -24.dp.toPx()) currentUp() else if (moved > 40.dp.toPx()) currentDown() },
         ) { change, amount ->
             change.consume()
             moved += amount

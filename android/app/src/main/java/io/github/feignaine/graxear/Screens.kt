@@ -155,6 +155,8 @@ fun GraxearApp(state: AppState) {
         // Coming back from the system settings page picks up a permission granted there.
         LifecycleResumeEffect(Unit) {
             hasPermission = granted()
+            // The server could not be reached earlier (no connection, for example): try again.
+            if (state.serverError != null) state.refreshServer(quiet = true)
             onPauseOrDispose { }
         }
         val onlineOnly = state.store.onlineOnly
@@ -673,7 +675,7 @@ fun MiniPlayer(state: AppState) {
     } else {
         Modifier.background(if (store.miniTinted) GxLimeDark else GxPanel).navigationBarsPadding()
     }
-    Column(Modifier.fillMaxWidth().then(look).swipeUp { openPlayer() }) {
+    Column(Modifier.fillMaxWidth().then(look).onSwipe(up = { openPlayer() })) {
         if (!store.miniFloating) MiniBar(store.barStyle, progress, player.isPlaying)
         Row(
             Modifier.fillMaxWidth().clickable { openPlayer() }.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -880,7 +882,7 @@ fun QueueScreen(state: AppState) {
     val player = state.player
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (player.queueIndex - 1).coerceAtLeast(0))
     Column(Modifier.fillMaxSize().swipeToClose(onDown = { state.back() })) {
-        TopBar(tr("queue"), state, back = true)
+        TopBar(tr("queue"), state, back = true, modifier = Modifier.onSwipe(down = { state.back() }))
         if (player.queue.isEmpty()) {
             Hint(tr("nothingPlaying"))
             return@Column

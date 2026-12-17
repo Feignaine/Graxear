@@ -89,6 +89,10 @@ The newest Android version is [**Graxear 1.1.0 for Android**](https://github.com
 - Full-screen player with shuffle, repeat, seek and a play queue (*Play next*, *Add to queue*, remove songs).
 - Favorites and playlists (by file, so they survive a rescan).
 - The phone's built-in equalizer, with its presets and band sliders.
+- **Synced lyrics** that follow the song; tap a line to jump to it. They come from the song's own tags, an `.lrc` file with the same name, your music server, or [lrclib.net](https://lrclib.net), and lyrics found online are kept for offline use. You can also pick an `.lrc` file yourself and adjust the timing. Android hides `.lrc` files from music apps, so open their folder once in *Settings → Lyrics*. Online search sends only the song's title, artist, album and length, only when you open the lyrics, and can be turned off.
+- **Appearance**: light, dark, black (OLED) or follow the phone; Graxear's own colors, Monet (from the wallpaper, Android 12 or newer), colors from the album cover, or your own; four playing bar styles with their own color; and a full-width or floating mini player.
+- **Swipes**: up on the mini player opens the player, up again opens the lyrics, down closes them.
+- The player shows the **file name** and the **sound device** in use. Bluetooth and USB devices tell their own name. A 3.5 mm jack does not, so wired IEMs and headphones look the same to the phone; tap the device to name it yourself.
 - Streaming from your own music server and internet radio; see [Online](#online-music-server-and-radio).
 - *Keep playing during calls* (Settings, off by default): music goes on during calls in apps such as Discord and WhatsApp. Normal phone calls still pause it.
 - Settings: language (English / Bahasa Indonesia), skip silence, hide short clips such as ringtones (30 s by default), rescan.

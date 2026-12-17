@@ -176,8 +176,9 @@ next=$(printf 'Baris %02d' $(($(line_number) + 3)))
 ui tap "$next"
 tapped=$(line_number)
 if [ "$tapped" -ge "${next#Baris }" ] 2> /dev/null || [ "$tapped" = "$(echo "${next#Baris }" | sed 's/^0*//')" ]; then pass "tapping a line jumps to it"; else fail "tapped '$next', now at '$tapped'"; fi
-ui swipe down 0.12
+ui swipe down 0.09
 ui shot 14-after-lyrics
+if python3 .github/android-online/ui.py texts | grep -q "Now playing"; then pass "swiping down on the title closes the lyrics"; else fail "swiping down does not close the lyrics"; fi
 home
 ui tap Settings
 ui scrollto "Folder with .lrc files"
@@ -231,6 +232,10 @@ ui swipe up 0.94
 ui tap Lyrics
 see "~Is this the real life" "lyrics found earlier work offline"
 adb shell svc wifi enable; adb shell svc data enable
+sleep 10
+adb shell input keyevent 3
+sleep 2
+adb shell am start -W -n $PKG/.MainActivity > /dev/null # coming back retries the server
 
 echo "== Appearance =="
 home

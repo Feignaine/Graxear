@@ -87,8 +87,9 @@ fun formatTime(ms: Long): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TopBar(title: String, state: AppState, back: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
+fun TopBar(title: String, state: AppState, back: Boolean, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
+        modifier = modifier,
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
         navigationIcon = {
             if (back) {

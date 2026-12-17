@@ -255,7 +255,7 @@ fun LyricsScreen(state: AppState) {
     val found = state.lyrics
 
     Column(Modifier.fillMaxSize().swipeToClose(onDown = { state.back() })) {
-        TopBar(query?.title?.ifEmpty { null } ?: tr("lyrics"), state, back = true) {
+        TopBar(query?.title?.ifEmpty { null } ?: tr("lyrics"), state, back = true, modifier = Modifier.onSwipe(down = { state.back() })) {
             var menu by remember { mutableStateOf(false) }
             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = tr("lyricsOptions")) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
