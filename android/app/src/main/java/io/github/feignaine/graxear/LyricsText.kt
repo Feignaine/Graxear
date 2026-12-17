@@ -126,7 +126,7 @@ object TagLyrics {
     private fun syncsafe(b: ByteArray, at: Int): Int = (0 until 4).fold(0) { sum, i -> (sum shl 7) or (u8(b, at + i) and 0x7F) }
 
     private fun isLyricsKey(key: String): Boolean = key.uppercase().replace(" ", "").replace("_", "").let {
-        it == "LYRICS" || it == "SYNCEDLYRICS" || it == "UNSYNCEDLYRICS" || it == "SYNCLYRICS" || it == "LYRIC" || it.startsWith("LYRICS-")
+        it == "LYRICS" || it == "SYNCEDLYRICS" || it == "UNSYNCEDLYRICS" || it == "SYNCLYRICS" || it == "LYRIC" || it == "USLT" || it.startsWith("LYRICS-")
     }
 
     // ── FLAC, Ogg Vorbis, Opus: "KEY=value" comments ──
