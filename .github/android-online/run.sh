@@ -23,6 +23,9 @@ expect_playing() {
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant $PKG android.permission.READ_MEDIA_AUDIO
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
+# Two songs on the phone: one with timed lyrics inside, one whose lyrics are only on lrclib.net.
+adb push local-music /sdcard/Music/
+adb shell content call --method scan_volume --uri content://media --arg external_primary > /dev/null
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
@@ -136,6 +139,123 @@ expect_state 2 "setting on: another app's video still pauses the music"
 call end 1
 adb shell am start -W -n $PKG/.MainActivity > /dev/null
 sleep 2
+
+echo "== Swiping, file name and sound device =="
+home() { for _ in 1 2 3 4 5; do [ -n "$(python3 .github/android-online/ui.py texts | grep "'Albums'")" ] && return; adb shell input keyevent 4; sleep 1; done; }
+see() { if python3 .github/android-online/ui.py wait "$1" "${3:-15}"; then pass "$2"; else fail "$2"; fi; }
+home
+ui tap Albums
+ui tap "Album Lokal"
+ui tap Play
+expect_playing "song on the phone"
+ui swipe up 0.94
+see "Now playing" "swiping up on the mini player opens the player"
+see "01 - Lagu Lokal.flac" "the player shows the file name"
+see "Phone speaker" "the player shows the sound device"
+ui shot 12-player
+ui swipe down 0.3
+if python3 .github/android-online/ui.py texts | grep -q "Now playing"; then fail "swiping down does not close the player"; else pass "swiping down closes the player"; fi
+ui swipe up 0.94
+ui swipe up 0.7
+see "Lyrics options" "swiping up in the player opens the lyrics"
+
+echo "== Lyrics =="
+# The line numbers count up every 4 seconds, so the highlighted line tells the time it was sung.
+line_number() { python3 .github/android-online/ui.py selected | grep -oE '[0-9]+' | sed 's/^0*//'; }
+check_lyrics() {
+  local first second
+  first=$(line_number); sleep 10; second=$(line_number)
+  if [ -n "$first" ] && [ -n "$second" ] && [ "$second" -gt "$first" ] && [ "$second" -le $((first + 6)) ]; then
+    pass "$1: the highlight follows the song ($first, then $second)"
+  else fail "$1: the highlight does not follow the song ('$first', then '$second')"; fi
+}
+check_lyrics "lyrics inside the file"
+ui shot 13-lyrics-local
+next=$(printf 'Baris %02d' $(($(line_number) + 3)))
+ui tap "$next"
+tapped=$(line_number)
+if [ "$tapped" -ge "${next#Baris }" ] 2> /dev/null || [ "$tapped" = "$(echo "${next#Baris }" | sed 's/^0*//')" ]; then pass "tapping a line jumps to it"; else fail "tapped '$next', now at '$tapped'"; fi
+ui swipe down 0.12
+ui shot 14-after-lyrics
+home
+ui tap Albums
+ui tap "Server Album"
+ui tap "Cloud Song 1"
+ui swipe up 0.94
+ui tap Lyrics
+see "~Baris 0" "lyrics from the music server"
+check_lyrics "lyrics from the server"
+home
+ui tap Albums
+ui tap "A Night at the Opera"
+ui tap Play
+ui swipe up 0.94
+ui tap Lyrics
+see "~Is this the real life" "lyrics from lrclib.net" 40
+sleep 12
+ui shot 15-lyrics-online
+if [ -n "$(python3 .github/android-online/ui.py selected)" ]; then pass "online lyrics are timed"; else fail "online lyrics are not timed"; fi
+# Without a connection they must still be there.
+adb shell svc wifi disable; adb shell svc data disable
+adb shell am force-stop $PKG
+sleep 2
+adb shell am start -W -n $PKG/.MainActivity > /dev/null
+ui tap Albums 30
+ui tap "A Night at the Opera"
+ui tap Play
+ui swipe up 0.94
+ui tap Lyrics
+see "~Is this the real life" "lyrics found earlier work offline"
+adb shell svc wifi enable; adb shell svc data enable
+
+echo "== Appearance =="
+home
+ui tap Settings
+ui tap Appearance
+ui shot 20-appearance
+ui tap Light
+ui shot 21-light
+ui tap Monet
+ui shot 22-light-monet
+ui tap Dark
+ui shot 23-dark-monet
+ui tap "Black (OLED)"
+ui tap "Album cover"
+ui shot 24-black-cover
+ui tap Custom
+ui tap "Color 9"
+ui tap Dark
+ui shot 25-dark-custom
+ui scrollto "Floating card"
+ui tap Thick
+ui shot 26-bar-thick
+ui tap "Floating card"
+ui scrollto "Tinted mini player"
+ui tap "Tinted mini player"
+ui shot 27-mini-floating
+adb shell input keyevent 4
+adb shell input keyevent 4
+sleep 1
+ui swipe up 0.9
+ui shot 28-player-custom
+adb shell input keyevent 4
+sleep 1
+# The wave moves all the time, which uiautomator cannot read, so it comes last, with the song paused.
+adb shell input keyevent 127
+ui tap Settings
+ui tap Appearance
+ui tap Light
+ui scrollto Wave
+ui tap Wave
+adb shell input keyevent 126
+sleep 2
+ui shot 29-bar-wave
+adb shell input keyevent 127
+sleep 1
+ui tap Classic
+adb shell input keyevent 4
+adb shell input keyevent 4
+sleep 1
 
 echo "== Indonesian =="
 ui tap Settings

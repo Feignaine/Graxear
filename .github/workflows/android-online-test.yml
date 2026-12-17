@@ -11,7 +11,7 @@ on:
 jobs:
   online:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -24,9 +24,29 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build a debug APK
+      - name: Make music files with lyrics in their tags
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p tag-test "local-music/Lokal"
+          lyrics=$'[00:01.00]Satu\n[00:03.00]Dua\n[00:05.50]Tiga'
+          for type in flac mp3 m4a ogg opus; do
+            codec=""; [ $type = ogg ] && codec="-c:a libvorbis"
+            ffmpeg -loglevel error -f lavfi -i "sine=duration=7" $codec -metadata title=Tes -metadata LYRICS="$lyrics" tag-test/tes.$type
+          done
+          # "Baris 01" at 0:04, "Baris 02" at 0:08 and so on.
+          long=$(for i in $(seq 1 99); do printf '[%02d:%02d.00]Baris %02d\n' $((i * 4 / 60)) $((i * 4 % 60)) $i; done)
+          echo "$long" > long.lrc
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=200:duration=300" -metadata title="Lagu Lokal" -metadata artist="Artis Lokal" \
+            -metadata album="Album Lokal" -metadata track=1 -metadata LYRICS="$long" "local-music/Lokal/01 - Lagu Lokal.flac"
+          # Only the tags matter to lrclib.net: this is a tone as long as the real song.
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=150:duration=355" -metadata title="Bohemian Rhapsody" -metadata artist="Queen" \
+            -metadata album="A Night at the Opera" "local-music/Lokal/02 - Online.flac"
+
+      - name: Run the unit tests and build a debug APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon
+        env:
+          GRAXEAR_TEST_MEDIA: ${{ github.workspace }}/tag-test
+        run: gradle testDebugUnitTest assembleDebug --no-daemon
 
       - name: Build the helper app that imitates a call
         run: |
@@ -49,7 +69,7 @@ jobs:
           for i in 1 2 3; do
             ffmpeg -loglevel error -f lavfi -i "sine=frequency=$((220 * i)):duration=400" -ac 2 \
               -metadata title="Cloud Song $i" -metadata artist="Cloud Artist" -metadata album_artist="Cloud Artist" \
-              -metadata album="Server Album" -metadata track=$i -metadata date=2024 "$album/0$i.flac"
+              -metadata LYRICS="$(cat long.lrc)" -metadata album="Server Album" -metadata track=$i -metadata date=2024 "$album/0$i.flac"
           done
           docker run -d --name navidrome -p 4533:4533 -v "$PWD/music:/music:ro" -e ND_LOGLEVEL=debug deluan/navidrome:latest
           for i in $(seq 1 60); do curl -sf http://localhost:4533/ping > /dev/null && break; sleep 1; done

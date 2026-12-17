@@ -5,6 +5,8 @@
   ui.py tap TEXT [SECONDS] [last]  tap it (the lowest match on screen with "last")
   ui.py scrollto TEXT           scroll down until TEXT shows
   ui.py shot NAME               save a screenshot to out/NAME.png
+  ui.py swipe DIRECTION [Y]     a quick swipe "up" or "down", starting at height Y (0 to 1) of the screen
+  ui.py selected                print the text of the selected item (the current lyrics line)
   ui.py texts                   print what is on screen
 
 TEXT matches a text or content description exactly; start it with ~ to match a part of it (any case).
@@ -101,6 +103,14 @@ def main():
         os.makedirs("out", exist_ok=True)
         with open(f"out/{args[0]}.png", "wb") as f:
             f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+    elif command == "swipe":
+        width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+        start = float(args[1]) if len(args) > 1 else 0.5
+        end = min(0.97, start + 0.35) if args[0] == "down" else max(0.03, start - 0.35)
+        adb("shell", "input", "swipe", str(width // 2), str(int(height * start)), str(width // 2), str(int(height * end)), "200")
+        time.sleep(1.5)
+    elif command == "selected":
+        print(next((n.get("text") for n in nodes() if n.get("selected") == "true" and n.get("text")), ""))
     elif command == "texts":
         print(texts())
     else:

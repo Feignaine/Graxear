@@ -9,6 +9,10 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +63,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -106,6 +111,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -164,26 +170,40 @@ fun GraxearApp(state: AppState) {
                 )
             })
         } else {
-            val screen = state.stack.last()
+            // The player slides over the page it was opened from.
+            val playerOpen = state.stack.last() == Screen.Player
+            val page = state.stack.last { it != Screen.Player }
             BackHandler(enabled = state.stack.size > 1) { state.back() }
-            Scaffold(
-                containerColor = GxBg,
-                bottomBar = { if (screen != Screen.Player && state.player.current != null) MiniPlayer(state) },
-            ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
-                    when (screen) {
-                        Screen.Home -> HomeScreen(state)
-                        Screen.Search -> SearchScreen(state)
-                        Screen.Player -> PlayerScreen(state)
-                        Screen.Queue -> QueueScreen(state)
-                        Screen.Settings -> SettingsScreen(state)
-                        Screen.Equalizer -> EqualizerScreen(state)
-                        Screen.Favorites -> FavoritesScreen(state)
-                        is Screen.AlbumPage -> AlbumScreen(state, screen.albumId)
-                        is Screen.ArtistPage -> ArtistScreen(state, screen.name)
-                        is Screen.PlaylistPage -> PlaylistScreen(state, screen.id)
+            Box(Modifier.fillMaxSize()) {
+                Scaffold(
+                    // Hidden from screen readers while the player covers it.
+                    modifier = if (playerOpen) Modifier.clearAndSetSemantics { } else Modifier,
+                    containerColor = GxBg,
+                    bottomBar = { if (state.player.current != null) MiniPlayer(state) },
+                ) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding)) {
+                        when (page) {
+                            Screen.Home, Screen.Player -> HomeScreen(state)
+                            Screen.Search -> SearchScreen(state)
+                            Screen.Queue -> QueueScreen(state)
+                            Screen.Lyrics -> LyricsScreen(state)
+                            Screen.Settings -> SettingsScreen(state)
+                            Screen.Appearance -> AppearanceScreen(state)
+                            Screen.Equalizer -> EqualizerScreen(state)
+                            Screen.Favorites -> FavoritesScreen(state)
+                            is Screen.AlbumPage -> AlbumScreen(state, page.albumId)
+                            is Screen.ArtistPage -> ArtistScreen(state, page.name)
+                            is Screen.PlaylistPage -> PlaylistScreen(state, page.id)
+                        }
                     }
                 }
+                // Closing slides the player down; opening another page from it just fades over.
+                val closing = state.stack.none { it == Screen.Player }
+                AnimatedVisibility(
+                    visible = playerOpen,
+                    enter = slideInVertically { it },
+                    exit = if (closing) slideOutVertically { it } else fadeOut(),
+                ) { PlayerScreen(state) }
             }
             PlaylistDialogs(state)
         }
@@ -466,7 +486,7 @@ fun PlaylistScreen(state: AppState, id: String) {
                         deleting = false
                         state.back()
                         state.store.deletePlaylist(playlist.id)
-                    }) { Text(tr("delete"), color = androidx.compose.ui.graphics.Color(0xFFF0A0A0)) }
+                    }) { Text(tr("delete"), color = GxDanger) }
                 },
                 dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("cancel")) } },
             )
@@ -643,15 +663,19 @@ fun MiniPlayer(state: AppState) {
             delay(500)
         }
     }
-    Column(Modifier.fillMaxWidth().background(GxPanel).navigationBarsPadding()) {
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().height(2.dp),
-            color = GxLime,
-            trackColor = GxCard,
-        )
+    // From the lyrics or the queue, the player is the page below: go back to it instead of opening it again.
+    val openPlayer = { if (state.stack.getOrNull(state.stack.size - 2) == Screen.Player) state.back() else state.open(Screen.Player) }
+    val store = state.store
+    val look = if (store.miniFloating) {
+        Modifier.background(GxBg).navigationBarsPadding().padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
+            .clip(RoundedCornerShape(16.dp)).background(if (store.miniTinted) GxLimeDark else GxCard)
+    } else {
+        Modifier.background(if (store.miniTinted) GxLimeDark else GxPanel).navigationBarsPadding()
+    }
+    Column(Modifier.fillMaxWidth().then(look).swipeUp { openPlayer() }) {
+        if (!store.miniFloating) MiniBar(store.barStyle, progress, player.isPlaying)
         Row(
-            Modifier.fillMaxWidth().clickable { state.open(Screen.Player) }.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.fillMaxWidth().clickable { openPlayer() }.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val meta = player.metadata
@@ -673,6 +697,10 @@ fun MiniPlayer(state: AppState) {
                 Icon(Icons.Filled.SkipNext, contentDescription = null, tint = GxText)
             }
         }
+        // On a floating card the bar sits inside, clear of the round corners.
+        if (store.miniFloating) {
+            MiniBar(store.barStyle, progress, player.isPlaying, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp), GxFaint)
+        }
     }
 }
 
@@ -692,7 +720,9 @@ fun PlayerScreen(state: AppState) {
         }
     }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding(),
+        Modifier.fillMaxSize()
+            .swipeToClose(onDown = { if (state.stack.last() == Screen.Player) state.back() }, onUp = { state.open(Screen.Lyrics) })
+            .background(GxBg).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -744,6 +774,16 @@ fun PlayerScreen(state: AppState) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp).clickable { state.open(Screen.AlbumPage(song.albumId)) },
                     )
+                    song.fileName?.let { name ->
+                        Text(
+                            name,
+                            color = GxMuted,
+                            fontSize = 12.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
                 }
             }
             if (song != null) {
@@ -769,14 +809,15 @@ fun PlayerScreen(state: AppState) {
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(GxLime).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
-        } else Slider(
-            value = dragging ?: fraction,
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
-                dragging?.let { player.seekTo((it * duration).toLong()) }
-                dragging = null
+        } else SeekBar(
+            state.store.barStyle,
+            fraction,
+            player.isPlaying,
+            onDrag = { dragging = it },
+            onSeek = {
+                player.seekTo((it * duration).toLong())
+                position = (it * duration).toLong()
             },
-            colors = SliderDefaults.colors(thumbColor = GxLime, activeTrackColor = GxLime, inactiveTrackColor = GxCard),
         )
         if (!player.isRadio) Row(Modifier.fillMaxWidth()) {
             Text(formatTime(((dragging ?: fraction) * duration).toLong()), color = GxMuted, fontSize = 12.sp)
@@ -816,11 +857,19 @@ fun PlayerScreen(state: AppState) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        TextButton(onClick = { state.open(Screen.Equalizer) }) {
-            Icon(Icons.Filled.Equalizer, contentDescription = null, tint = if (state.store.eqEnabled) GxLime else GxMuted)
-            Spacer(Modifier.width(8.dp))
-            Text(tr("equalizer"), color = if (state.store.eqEnabled) GxLimeText else GxMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { state.open(Screen.Lyrics) }) {
+                Icon(Icons.Filled.Lyrics, contentDescription = null, tint = GxMuted)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("lyrics"), color = GxMuted)
+            }
+            TextButton(onClick = { state.open(Screen.Equalizer) }) {
+                Icon(Icons.Filled.Equalizer, contentDescription = null, tint = if (state.store.eqEnabled) GxLime else GxMuted)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("equalizer"), color = if (state.store.eqEnabled) GxLimeText else GxMuted)
+            }
         }
+        OutputLabel(state)
         Spacer(Modifier.height(16.dp))
     }
 }
@@ -829,7 +878,7 @@ fun PlayerScreen(state: AppState) {
 fun QueueScreen(state: AppState) {
     val player = state.player
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (player.queueIndex - 1).coerceAtLeast(0))
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().swipeToClose(onDown = { state.back() })) {
         TopBar(tr("queue"), state, back = true)
         if (player.queue.isEmpty()) {
             Hint(tr("nothingPlaying"))
@@ -882,6 +931,10 @@ fun SettingsScreen(state: AppState) {
                 }
             })
 
+            SettingRow(tr("appearance"), tr("appearanceHint"), onClick = { state.open(Screen.Appearance) }, trailing = {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = GxMuted)
+            })
+
             SectionHeading(tr("playback"))
             SettingRow(tr("equalizer"), tr("equalizerHint"), onClick = { state.open(Screen.Equalizer) }, trailing = {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = GxMuted)
@@ -900,6 +953,23 @@ fun SettingsScreen(state: AppState) {
                     onCheckedChange = { store.changePlayInCalls(it) },
                     colors = SwitchDefaults.colors(checkedTrackColor = GxLime, checkedThumbColor = GxOnLime),
                 )
+            })
+
+            SectionHeading(tr("lyricsHeading"))
+            SettingRow(tr("lyricsOnline"), tr("lyricsOnlineHint"), onClick = { store.changeLyricsOnline(!store.lyricsOnline) }, trailing = {
+                Switch(
+                    checked = store.lyricsOnline,
+                    onCheckedChange = { store.changeLyricsOnline(it) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = GxLime, checkedThumbColor = GxOnLime),
+                )
+            })
+            val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+                if (uri != null) state.chooseLyricsFolder(uri)
+            }
+            // "…/tree/primary%3AMusic" is shown as "Music".
+            val folder = store.lyricsFolder.takeIf { it.isNotEmpty() }?.let { Uri.parse(it).lastPathSegment?.substringAfter(':')?.ifEmpty { "/" } }
+            SettingRow(tr("lyricsFolder"), (folder?.let { "$it\n" } ?: "") + tr("lyricsFolderHint"), trailing = {
+                OutlinedButton(onClick = { folderPicker.launch(null) }) { Text(tr("chooseFolder"), color = GxText) }
             })
 
             OnlineSettings(state)
@@ -1096,7 +1166,7 @@ private fun ServerDialog(state: AppState, onDismiss: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (busy) LinearProgressIndicator(color = GxLime, trackColor = GxCard, modifier = Modifier.fillMaxWidth())
-                error?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFFF8A80), fontSize = 13.sp) }
+                error?.let { Text(it, color = GxDanger, fontSize = 13.sp) }
             }
         },
         confirmButton = {
@@ -1170,7 +1240,7 @@ fun RadioTab(state: AppState) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(GxCard), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Radio, contentDescription = null, tint = androidx.compose.ui.graphics.Color(0xFF4A5258))
+                        Icon(Icons.Filled.Radio, contentDescription = null, tint = GxFaint)
                         if (station.favicon.startsWith("http")) {
                             coil.compose.AsyncImage(
                                 model = station.favicon,

@@ -10,7 +10,7 @@ import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-private const val UserAgent = "Graxear/1.1 (Android; +https://github.com/Feignaine/Graxear)"
+private val UserAgent = "Graxear/${BuildConfig.VERSION_NAME} (Android; +https://github.com/Feignaine/Graxear)"
 
 /** 64-bit FNV-1a, turned negative so it can never equal a (positive) Android media ID. */
 fun remoteId(text: String): Long {
@@ -22,9 +22,9 @@ fun remoteId(text: String): Long {
     return hash or Long.MIN_VALUE
 }
 
-private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
+fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
 
-private fun httpGet(url: String, timeoutMs: Int = 15000): String {
+fun httpGet(url: String, timeoutMs: Int = 15000): String {
     val connection = URL(url).openConnection() as HttpURLConnection
     try {
         connection.connectTimeout = timeoutMs
@@ -156,7 +156,30 @@ object Subsonic {
             path = RemotePrefix + id,
             coverId = item.optString("coverArt").ifEmpty { null },
             serverAlbumKey = albumKey,
+            serverFile = item.optString("path").substringAfterLast('/').ifEmpty { null },
         )
+    }
+
+    /** Lyrics from the server, as LRC when it has the times. Null when it has none. */
+    fun lyrics(config: ServerConfig, song: Song): String? {
+        try {
+            val list = call(config, "getLyricsBySongId", "id=${enc(song.path.removePrefix(RemotePrefix))}")
+                .optJSONObject("lyricsList")?.optJSONArray("structuredLyrics") ?: JSONArray()
+            val all = (0 until list.length()).map { list.getJSONObject(it) }
+            val best = all.firstOrNull { it.optBoolean("synced") } ?: all.firstOrNull()
+            val lines = best?.optJSONArray("line")
+            if (best != null && lines != null && lines.length() > 0) {
+                val offset = best.optLong("offset")
+                val parsed = (0 until lines.length()).map { i ->
+                    lines.getJSONObject(i).let { LyricLine(it.optLong("start") - offset, it.optString("value")) }
+                }
+                return if (best.optBoolean("synced")) Lrc.format(parsed) else parsed.joinToString("\n") { it.text }
+            }
+        } catch (e: IOException) {
+            // Older servers only know the next method.
+        }
+        return call(config, "getLyrics", "artist=${enc(song.artist)}&title=${enc(song.title)}")
+            .optJSONObject("lyrics")?.optString("value")?.takeIf { it.isNotBlank() }
     }
 
     // A small cache so the server's songs show up immediately when the app starts.
@@ -168,6 +191,7 @@ object Subsonic {
                     .put("album", s.album).put("displayAlbumArtist", s.albumArtist).put("albumId", s.serverAlbumKey ?: "")
                     .put("duration", s.durationMs / 1000).put("track", s.track).put("discNumber", s.disc).put("year", s.year)
                     .put("contentType", s.mime).put("coverArt", s.coverId ?: "")
+                    .put("path", s.serverFile ?: "")
             )
         }
         return array.toString()

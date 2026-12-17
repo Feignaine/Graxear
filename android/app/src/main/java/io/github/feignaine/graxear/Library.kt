@@ -31,9 +31,14 @@ data class Song(
     /** Songs from a music server: their cover-art ID and the server's own album ID. */
     val coverId: String? = null,
     val serverAlbumKey: String? = null,
+    /** The name of the file on the server, when it tells. */
+    val serverFile: String? = null,
 ) {
     /** True for a song streamed from the music server rather than stored on the phone. */
     val remote: Boolean get() = path.startsWith(RemotePrefix)
+
+    /** "01 - Song.flac" */
+    val fileName: String? get() = if (remote) serverFile else path.substringAfterLast('/').ifEmpty { null }
 
     val uri: Uri
         get() = if (remote) {

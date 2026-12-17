@@ -5,10 +5,12 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,6 +31,8 @@ sealed interface Screen {
     data object Search : Screen
     data object Player : Screen
     data object Queue : Screen
+    data object Lyrics : Screen
+    data object Appearance : Screen
     data object Settings : Screen
     data object Equalizer : Screen
     data object Favorites : Screen
@@ -235,6 +239,98 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     fun playStation(station: Station) {
         player.playStation(station)
         scope.launch(Dispatchers.IO) { RadioBrowser.click(station) }
+    }
+
+    // ── Lyrics of the playing song ──
+
+    private val lyricsRepository = LyricsRepository(context, store)
+    private var lyricsJob: Job? = null
+    private var lyricsKey: String? = null
+    var lyrics by mutableStateOf<FoundLyrics?>(null)
+        private set
+    var lyricsLoading by mutableStateOf(false)
+        private set
+    /** Why the search failed (no connection, for example); null when there simply are no lyrics. */
+    var lyricsError by mutableStateOf<String?>(null)
+        private set
+    /** Added to the playing position: above 0 the lyrics come earlier. */
+    var lyricsOffset by mutableLongStateOf(0L)
+        private set
+
+    fun lyricsQuery(): LyricsQuery? {
+        val item = player.current ?: return null
+        songOf(item)?.let { return LyricsQuery(it.title, it.artist, it.album, it.durationMs, it) }
+        val meta = player.metadata
+        val title = (meta.title ?: item.mediaMetadata.title ?: "").toString()
+        // Radio stations send "Artist - Title".
+        return if (player.isRadio) LyricsQuery(title.substringAfter(" - ", ""), title.substringBefore(" - ", ""), "", 0, null)
+        else LyricsQuery(title, (meta.artist ?: "").toString(), (meta.albumTitle ?: "").toString(), player.duration, null)
+    }
+
+    fun loadLyrics(refresh: Boolean = false) {
+        val query = lyricsQuery()
+        if (!refresh && query?.key == lyricsKey && (lyrics != null || lyricsLoading)) return
+        lyricsJob?.cancel()
+        lyrics = null
+        lyricsError = null
+        lyricsOffset = 0
+        lyricsKey = query?.key
+        lyricsLoading = query != null
+        if (query == null) return
+        lyricsJob = scope.launch {
+            try {
+                val (found, offset) = withContext(Dispatchers.IO) { lyricsRepository.load(query, refresh) to lyricsRepository.offset(query.key) }
+                // A radio song cannot be followed: when it started is unknown.
+                lyrics = if (player.isRadio) found?.copy(lyrics = found.lyrics.copy(synced = false)) else found
+                lyricsOffset = offset
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val offline = e is java.net.UnknownHostException || e is java.net.ConnectException || e is java.net.SocketTimeoutException
+                lyricsError = if (offline) t("lyricsNoConnection") else describe(e)
+            }
+            lyricsLoading = false
+        }
+    }
+
+    fun chooseLyrics(uri: Uri) {
+        val key = lyricsQuery()?.key ?: return
+        scope.launch {
+            val worked = withContext(Dispatchers.IO) {
+                try {
+                    lyricsRepository.choose(key, uri)
+                } catch (e: Exception) {
+                    false
+                }
+            }
+            if (worked) {
+                lyrics = null
+                loadLyrics()
+            } else {
+                toast(t("lyricsBadFile"))
+            }
+        }
+    }
+
+    fun shiftLyrics(changeMs: Long) {
+        val key = lyricsKey ?: return
+        lyricsOffset += changeMs
+        val offset = lyricsOffset
+        scope.launch(Dispatchers.IO) { lyricsRepository.saveOffset(key, offset) }
+    }
+
+    fun chooseLyricsFolder(uri: Uri) {
+        val old = store.lyricsFolder
+        try {
+            val read = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            context.contentResolver.takePersistableUriPermission(uri, read)
+            if (old.isNotEmpty() && old != uri.toString()) context.contentResolver.releasePersistableUriPermission(Uri.parse(old), read)
+        } catch (e: SecurityException) {
+            // The old folder was already gone.
+        }
+        store.changeLyricsFolder(uri.toString())
+        lyrics = null
+        lyricsKey = null
     }
 
     fun songOf(item: MediaItem?): Song? = item?.mediaId?.toLongOrNull()?.let { library.byId[it] }

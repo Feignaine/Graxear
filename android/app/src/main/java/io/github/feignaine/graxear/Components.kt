@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -36,14 +38,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,7 +55,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -67,43 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
-
-// Graxear's colours (the same as the Windows version).
-val GxBg = Color(0xFF111315)
-val GxPanel = Color(0xFF171A1D)
-val GxCard = Color(0xFF202428)
-val GxLime = Color(0xFFB7F36B)
-val GxLimeDark = Color(0xFF2A3025)
-val GxLimeText = Color(0xFFC8F393)
-val GxText = Color(0xFFE8EAEC)
-val GxMuted = Color(0xFF8A9399)
-val GxOnLime = Color(0xFF17200F)
-
-@Composable
-fun GraxearTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = GxLime,
-            onPrimary = GxOnLime,
-            secondary = GxLime,
-            onSecondary = GxOnLime,
-            background = GxBg,
-            onBackground = GxText,
-            surface = GxPanel,
-            onSurface = GxText,
-            surfaceVariant = GxCard,
-            onSurfaceVariant = GxMuted,
-            surfaceContainer = GxCard,
-            surfaceContainerHigh = GxCard,
-            surfaceContainerHighest = Color(0xFF2A2F33),
-            secondaryContainer = GxLimeDark,
-            onSecondaryContainer = GxLimeText,
-            outline = Color(0xFF343A40),
-            outlineVariant = Color(0xFF2B3034),
-        ),
-        content = content,
-    )
-}
 
 @Composable
 fun artistLabel(raw: String): String = when (raw) {
@@ -151,7 +113,7 @@ fun Cover(uri: Uri?, modifier: Modifier, corner: Dp) {
         modifier.clip(RoundedCornerShape(corner)).background(GxCard),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color(0xFF4A5258), modifier = Modifier.fillMaxSize(0.4f))
+        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = GxFaint, modifier = Modifier.fillMaxSize(0.4f))
         if (uri != null) {
             AsyncImage(model = uri, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
@@ -307,9 +269,10 @@ fun CollectionHeader(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChoiceChips(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
         options.forEachIndexed { i, label ->
             FilterChip(
                 selected = i == selected,
@@ -362,7 +325,15 @@ fun SettingRow(
 }
 
 @Composable
-fun TextInputDialog(title: String, initial: String, confirm: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+fun TextInputDialog(
+    title: String,
+    initial: String,
+    confirm: String,
+    onDismiss: () -> Unit,
+    label: String = tr("playlistName"),
+    allowEmpty: Boolean = false,
+    onConfirm: (String) -> Unit,
+) {
     var text by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length))) }
     val focus = remember { FocusRequester() }
     AlertDialog(
@@ -373,12 +344,12 @@ fun TextInputDialog(title: String, initial: String, confirm: String, onDismiss: 
                 value = text,
                 onValueChange = { text = it },
                 singleLine = true,
-                label = { Text(tr("playlistName")) },
+                label = { Text(label) },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         },
         confirmButton = {
-            TextButton(enabled = text.text.isNotBlank(), onClick = { onConfirm(text.text.trim()) }) { Text(confirm) }
+            TextButton(enabled = allowEmpty || text.text.isNotBlank(), onClick = { onConfirm(text.text.trim()) }) { Text(confirm) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("cancel")) } },
     )

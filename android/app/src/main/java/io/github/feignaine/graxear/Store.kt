@@ -16,6 +16,17 @@ object Keys {
     const val LANGUAGE = "language"
     const val SKIP_SILENCE = "skip_silence"
     const val PLAY_IN_CALLS = "play_in_calls"
+    const val LYRICS_ONLINE = "lyrics_online"
+    const val LYRICS_FOLDER = "lyrics_folder"
+    const val DEVICE_NAMES = "device_names"
+    const val THEME_MODE = "theme_mode"
+    const val THEME_COLOR = "theme_color"
+    const val THEME_TINT = "theme_tint"
+    const val BAR_STYLE = "bar_style"
+    const val BAR_COLOR = "bar_color"
+    const val BAR_TINT = "bar_tint"
+    const val MINI_FLOATING = "mini_floating"
+    const val MINI_TINTED = "mini_tinted"
     const val MIN_DURATION = "min_duration"
     const val FAVORITES = "favorites"
     const val PLAYLISTS = "playlists"
@@ -94,6 +105,110 @@ class Store(context: Context) {
     /** The user chose to skip the music-files permission and only use the server and radio. */
     var onlineOnly by mutableStateOf(prefs.getBoolean(Keys.ONLINE_ONLY, false))
         private set
+
+    // ── Appearance ──
+
+    /** "system", "light", "dark" or "black" (for OLED screens). */
+    var themeMode by mutableStateOf(prefs.getString(Keys.THEME_MODE, null) ?: "dark")
+        private set
+    /** Where the colours come from: "graxear", "wallpaper" (Monet), "cover" (the playing song) or "custom". */
+    var themeColor by mutableStateOf(prefs.getString(Keys.THEME_COLOR, null) ?: "graxear")
+        private set
+    var themeTint by mutableStateOf(loadTint(Keys.THEME_TINT))
+        private set
+    /** One of [BarStyles]. */
+    var barStyle by mutableStateOf(prefs.getString(Keys.BAR_STYLE, null) ?: "classic")
+        private set
+    /** "theme", "cover" or "custom". */
+    var barColor by mutableStateOf(prefs.getString(Keys.BAR_COLOR, null) ?: "theme")
+        private set
+    var barTint by mutableStateOf(loadTint(Keys.BAR_TINT))
+        private set
+    var miniFloating by mutableStateOf(prefs.getBoolean(Keys.MINI_FLOATING, false))
+        private set
+    var miniTinted by mutableStateOf(prefs.getBoolean(Keys.MINI_TINTED, false))
+        private set
+
+    private fun loadTint(key: String): Tint {
+        val parts = prefs.getString(key, null)?.split(",")?.mapNotNull { it.toFloatOrNull() }
+        return if (parts?.size == 2) Tint(parts[0], parts[1]) else GraxearTint
+    }
+
+    private fun saveTint(key: String, tint: Tint) = prefs.edit().putString(key, "${tint.hue},${tint.chroma}").apply()
+
+    fun changeThemeMode(value: String) {
+        themeMode = value
+        prefs.edit().putString(Keys.THEME_MODE, value).apply()
+    }
+
+    fun changeThemeColor(value: String) {
+        themeColor = value
+        prefs.edit().putString(Keys.THEME_COLOR, value).apply()
+    }
+
+    fun changeThemeTint(value: Tint) {
+        themeTint = value
+        saveTint(Keys.THEME_TINT, value)
+    }
+
+    fun changeBarStyle(value: String) {
+        barStyle = value
+        prefs.edit().putString(Keys.BAR_STYLE, value).apply()
+    }
+
+    fun changeBarColor(value: String) {
+        barColor = value
+        prefs.edit().putString(Keys.BAR_COLOR, value).apply()
+    }
+
+    fun changeBarTint(value: Tint) {
+        barTint = value
+        saveTint(Keys.BAR_TINT, value)
+    }
+
+    fun changeMiniFloating(value: Boolean) {
+        miniFloating = value
+        prefs.edit().putBoolean(Keys.MINI_FLOATING, value).apply()
+    }
+
+    fun changeMiniTinted(value: Boolean) {
+        miniTinted = value
+        prefs.edit().putBoolean(Keys.MINI_TINTED, value).apply()
+    }
+
+    // ── Lyrics and sound devices ──
+
+    var lyricsOnline by mutableStateOf(prefs.getBoolean(Keys.LYRICS_ONLINE, true))
+        private set
+    /** A folder (tree URI) the user opened to Graxear, for .lrc files; empty when there is none. */
+    var lyricsFolder by mutableStateOf(prefs.getString(Keys.LYRICS_FOLDER, null) ?: "")
+        private set
+    /** Names the user gave to headphones and other sound devices, by [AudioOutput.key]. */
+    var deviceNames by mutableStateOf(loadDeviceNames())
+        private set
+
+    fun changeLyricsOnline(value: Boolean) {
+        lyricsOnline = value
+        prefs.edit().putBoolean(Keys.LYRICS_ONLINE, value).apply()
+    }
+
+    fun changeLyricsFolder(value: String) {
+        lyricsFolder = value
+        prefs.edit().putString(Keys.LYRICS_FOLDER, value).apply()
+    }
+
+    /** An empty name goes back to the device's own name. */
+    fun nameDevice(key: String, name: String) {
+        deviceNames = if (name.isBlank()) deviceNames - key else deviceNames + (key to name)
+        prefs.edit().putString(Keys.DEVICE_NAMES, JSONObject(deviceNames).toString()).apply()
+    }
+
+    private fun loadDeviceNames(): Map<String, String> = try {
+        val data = JSONObject(prefs.getString(Keys.DEVICE_NAMES, "{}") ?: "{}")
+        data.keys().asSequence().associateWith { data.getString(it) }
+    } catch (e: Exception) {
+        emptyMap()
+    }
 
     // Kept in a field: SharedPreferences only holds a weak reference to its listeners.
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
