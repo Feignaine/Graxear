@@ -91,12 +91,12 @@ class Store(context: Context) {
     private fun defaultLanguage(): String =
         if (Locale.getDefault().language in setOf("in", "id")) "id" else "en"
 
-    fun setLanguage(value: String) {
+    fun changeLanguage(value: String) {
         language = value
         prefs.edit().putString(Keys.LANGUAGE, value).apply()
     }
 
-    fun setSkipSilence(value: Boolean) {
+    fun changeSkipSilence(value: Boolean) {
         skipSilence = value
         prefs.edit().putBoolean(Keys.SKIP_SILENCE, value).apply()
     }
@@ -166,12 +166,12 @@ class Store(context: Context) {
 
     // ── Equalizer (applied by the playback service) ──
 
-    fun setEqEnabled(value: Boolean) {
+    fun changeEqEnabled(value: Boolean) {
         eqEnabled = value
         prefs.edit().putBoolean(Keys.EQ_ENABLED, value).apply()
     }
 
-    fun setEqPreset(index: Int) {
+    fun chooseEqPreset(index: Int) {
         eqPreset = index
         eqEnabled = true
         prefs.edit().putInt(Keys.EQ_PRESET, index).putBoolean(Keys.EQ_ENABLED, true).apply()

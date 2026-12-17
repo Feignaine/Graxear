@@ -828,7 +828,7 @@ fun SettingsScreen(state: AppState) {
             SectionHeading(tr("general"))
             SettingRow(tr("language"), below = {
                 ChoiceChips(listOf("English", "Bahasa Indonesia"), if (store.language == "id") 1 else 0) {
-                    store.setLanguage(if (it == 1) "id" else "en")
+                    store.changeLanguage(if (it == 1) "id" else "en")
                 }
             })
 
@@ -839,7 +839,7 @@ fun SettingsScreen(state: AppState) {
             SettingRow(tr("skipSilence"), tr("skipSilenceHint"), trailing = {
                 Switch(
                     checked = store.skipSilence,
-                    onCheckedChange = { store.setSkipSilence(it) },
+                    onCheckedChange = { store.changeSkipSilence(it) },
                     colors = SwitchDefaults.colors(checkedTrackColor = GxLime, checkedThumbColor = GxOnLime),
                 )
             })
@@ -887,7 +887,7 @@ fun EqualizerScreen(state: AppState) {
             SettingRow(tr("eqEnable"), trailing = {
                 Switch(
                     checked = store.eqEnabled,
-                    onCheckedChange = { store.setEqEnabled(it) },
+                    onCheckedChange = { store.changeEqEnabled(it) },
                     colors = SwitchDefaults.colors(checkedTrackColor = GxLime, checkedThumbColor = GxOnLime),
                 )
             })
@@ -898,7 +898,7 @@ fun EqualizerScreen(state: AppState) {
                         PresetChip(tr("eqCustom"), store.eqPreset < 0) { store.resetEq(info.bandsHz.size) }
                     }
                     itemsIndexed(info.presets) { index, name ->
-                        PresetChip(name, store.eqPreset == index) { store.setEqPreset(index) }
+                        PresetChip(name, store.eqPreset == index) { store.chooseEqPreset(index) }
                     }
                 }
             }
