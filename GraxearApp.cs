@@ -5560,9 +5560,10 @@ internal sealed class PlayerWindow : Window
     {
         List<Track> tracks = ResolvePlaylist(playlist);
         if (tracks.Count == 0) return;
-        shuffle = shuffled;
+        // "Play" keeps the shuffle button as the user set it; only "Shuffle" changes it.
+        if (shuffled) shuffle = true;
         SetToggleColor(shuffleButton, shuffle);
-        StartPlayback(tracks, shuffled ? tracks[random.Next(tracks.Count)] : tracks[0]);
+        StartPlayback(tracks, shuffle ? tracks[random.Next(tracks.Count)] : tracks[0]);
     }
 
     // Appends songs to a playlist, skipping ones that are already in it.
@@ -6881,9 +6882,9 @@ internal sealed class PlayerWindow : Window
     {
         List<Track> tracks = album.Tracks.ToList();
         if (tracks.Count == 0) return;
-        shuffle = shuffled;
+        if (shuffled) shuffle = true;
         SetToggleColor(shuffleButton, shuffle);
-        Track start = shuffled ? tracks[random.Next(tracks.Count)] : tracks[0];
+        Track start = shuffle ? tracks[random.Next(tracks.Count)] : tracks[0];
         StartPlayback(tracks, start);
     }
 
@@ -7551,13 +7552,20 @@ internal sealed class PlayerWindow : Window
         UpdateNowPlaying();
     }
 
+    // The songs to pick from. Shuffling a single would have nothing to shuffle, so it goes on with the whole library.
+    private List<Track> PlayOrder()
+    {
+        if (shuffle && playbackList.Count <= 1 && allTracks.Count > 1) return allTracks;
+        return playbackList.Count > 0 ? playbackList : OrderedTracks();
+    }
+
     // Decides what plays after the current song: queue first, then repeat/shuffle/list order.
     private Track ComputeNext()
     {
         if (queue.Count > 0) return queue[0];
         if (currentTrack == null) return null;
         if (repeatMode == 2) return currentTrack;
-        List<Track> list = playbackList.Count > 0 ? playbackList : OrderedTracks();
+        List<Track> list = PlayOrder();
         if (list.Count == 0) return null;
         if (shuffle)
         {
@@ -7622,7 +7630,7 @@ internal sealed class PlayerWindow : Window
         Track next = plannedNext ?? ComputeNext();
         if (next == null || next == currentTrack)
         {
-            List<Track> list = playbackList.Count > 0 ? playbackList : OrderedTracks();
+            List<Track> list = PlayOrder();
             int index = currentTrack == null ? -1 : list.IndexOf(currentTrack);
             if (list.Count == 0) return;
             next = list[(index + 1) % list.Count];
@@ -7646,7 +7654,7 @@ internal sealed class PlayerWindow : Window
         }
         else
         {
-            List<Track> list = playbackList.Count > 0 ? playbackList : OrderedTracks();
+            List<Track> list = PlayOrder();
             int index = list.IndexOf(currentTrack);
             if (index > 0) previous = list[index - 1];
             else if (list.Count > 0) previous = list[list.Count - 1];
