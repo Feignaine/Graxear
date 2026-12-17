@@ -53,8 +53,9 @@ class SelfTest:
         while Gtk.events_pending():
             Gtk.main_iteration_do(False)
         path = os.path.join(self.folder, name + ".png")
-        if shutil.which("import"):
-            subprocess.run(["import", "-window", "root", path], check=False, timeout=30)
+        if shutil.which("xwd"):
+            # xwd is instant; the pictures are turned into PNG files at the end.
+            subprocess.run(["xwd", "-root", "-silent", "-out", path[:-4] + ".xwd"], check=False, timeout=30)
             return
         import cairo
         window = window or self.app.window
@@ -101,7 +102,7 @@ class SelfTest:
         self.check("albums grouped", len(library.albums) == int(os.environ.get("GRAXEAR_SELFTEST_ALBUMS", "0")),
                    [(a.title, a.artist, len(a.tracks)) for a in library.albums])
         win = app.window
-        win.resize(1400, 860)
+        win.resize(1400, 820)
         win.move(20, 20)
         yield 2.0
         self.shot("01-albums")
@@ -113,28 +114,36 @@ class SelfTest:
         self.shot("02-album")
 
         # Play the album from the start: ReplayGain (-6 dB on song 1) and the gapless join into song 2.
-        app.settings["replaygain"] = "track"
-        win.play_tracks(album.tracks, 0, False)
-        yield 1.5
         player = app.player
+        app.settings["replaygain"] = "track"
+        player.set_repeat("all")
+        loads = []
+        original_load = player._load
+
+        def counting_load(*args, **kwargs):
+            loads.append(args)
+            return original_load(*args, **kwargs)
+        player._load = counting_load
+        win.play_tracks(album.tracks, 0, False)
+        yield 1.0
         self.check("playing", player.playing and player.current is album.tracks[0] and player.position() > 0.3,
                    "%s at %.2f s" % (player.current.name if player.current else None, player.position()))
         gain = player.gain.get_property("volume")
         self.check("ReplayGain applied", abs(gain - math.pow(10, -6 / 20.0)) < 0.01, gain)
-        yield 1.0
-        self.shot("03-playing")
-        for _ in range(60):
+        for _ in range(80):
             if player.index >= 1:
                 break
             yield 0.1
-        self.check("gapless: next song started", player.index == 1 and player.playing, player.index)
+        self.check("gapless: song 2 joined without reloading", player.index == 1 and player.playing and len(loads) == 1,
+                   "index %d, %d loads" % (player.index, len(loads)))
         self.check("no playback errors", not self.errors, self.errors)
         gain = player.gain.get_property("volume")
         self.check("ReplayGain follows the song", abs(gain - 1.0) < 0.01, gain)
-
         player.seek(2.0)
-        yield 0.6
-        self.check("seek", 1.9 < player.position() < 3.5, player.position())
+        yield 0.5
+        self.check("seek", 1.9 < player.position() < 3.2 and player.index == 1, "%.2f s in song %d" % (player.position(), player.index))
+        player._load = original_load
+        self.shot("03-playing")
 
         win.show_equalizer()
         yield 0.8
@@ -152,6 +161,9 @@ class SelfTest:
         yield 0.5
 
         # MPRIS: read the status, then pause through D-Bus as a media key would.
+        if not player.playing:
+            player.play()
+            yield 0.5
         thread, box = self.dbus("raw", "org.freedesktop.DBus.Properties", "Get", GLib.Variant("(ss)", (PLAYER, "PlaybackStatus")))
         while thread.is_alive():
             yield 0.1
@@ -169,6 +181,7 @@ class SelfTest:
                    {k: v for k, v in metadata.items() if k.startswith("xesam:t") or k.startswith("xesam:al") or k == "mpris:artUrl"})
         player.play()
         yield 0.3
+        player.set_repeat("off")
 
         for root in ("artists", "songs", "queue"):
             win.show_root(root)
@@ -237,6 +250,11 @@ class SelfTest:
         self.shot("15-empty")
 
     def finish(self):
+        for name in sorted(os.listdir(self.folder)):
+            if name.endswith(".xwd") and shutil.which("convert"):
+                source = os.path.join(self.folder, name)
+                subprocess.run(["convert", "xwd:" + source, source[:-4] + ".png"], check=False, timeout=60)
+                os.remove(source)
         failed = [r for r in self.results if not r["ok"]]
         with open(os.path.join(self.folder, "results.json"), "w", encoding="utf-8") as handle:
             json.dump({"passed": len(self.results) - len(failed), "failed": len(failed), "results": self.results}, handle, indent=1)
