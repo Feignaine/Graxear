@@ -42,7 +42,7 @@ using Forms = System.Windows.Forms;
 
 internal static class AppInfo
 {
-    public const string Version = "1.0.0";
+    public const string Version = "1.1.0";
     // The project's home page (GitHub). Empty hides the link in Settings.
     public const string ProjectUrl = "https://github.com/Feignaine/Graxear";
 
@@ -111,6 +111,12 @@ internal sealed class PlayerState
     [DataMember] public string DiscordAppId { get; set; }
     [DataMember] public bool? DiscordCovers { get; set; }
     [DataMember] public bool? DiscordButtons { get; set; }
+    [DataMember] public string ServerUrl { get; set; }
+    [DataMember] public string ServerUser { get; set; }
+    [DataMember] public string ServerSalt { get; set; }
+    [DataMember] public string ServerToken { get; set; }
+    [DataMember] public List<Station> Stations { get; set; }
+    [DataMember] public string RadioCountry { get; set; }
 
     public PlayerState()
     {
@@ -170,6 +176,43 @@ internal sealed class Track : INotifyPropertyChanged
     public bool ArtistMissing { get; set; }
     public bool AlbumMissing { get; set; }
 
+    // Online: songs on the music server and radio stations use these prefixes instead of a file path.
+    public const string ServerPrefix = "subsonic:";
+    public const string RadioPrefix = "radio:";
+    public string CoverId { get; set; }
+    public string StreamUrl { get; set; }
+    public string LogoUrl { get; set; }
+    public string StationName { get; set; }
+    public bool IsServer { get { return Path != null && Path.StartsWith(ServerPrefix, StringComparison.Ordinal); } }
+    public bool IsRadio { get { return Path != null && Path.StartsWith(RadioPrefix, StringComparison.Ordinal); } }
+    public bool IsOnline { get { return IsServer || IsRadio; } }
+
+    public void CopyTagsFrom(Track other)
+    {
+        Title = other.Title;
+        Artist = other.Artist;
+        AlbumArtistTag = other.AlbumArtistTag;
+        Album = other.Album;
+        Genre = other.Genre;
+        Format = other.Format;
+        Year = other.Year;
+        TrackNo = other.TrackNo;
+        DiscNo = other.DiscNo;
+        SampleRate = other.SampleRate;
+        Bits = other.Bits;
+        Channels = other.Channels;
+        Bitrate = other.Bitrate;
+        DurationSeconds = other.DurationSeconds;
+        TrackGain = other.TrackGain;
+        TrackPeak = other.TrackPeak;
+        AlbumGain = other.AlbumGain;
+        AlbumPeak = other.AlbumPeak;
+        CoverId = other.CoverId;
+        ArtistMissing = other.ArtistMissing;
+        AlbumMissing = other.AlbumMissing;
+        Notify(String.Empty);
+    }
+
     public string AlbumArtist
     {
         get { return String.IsNullOrWhiteSpace(AlbumArtistTag) ? Artist : AlbumArtistTag; }
@@ -177,7 +220,8 @@ internal sealed class Track : INotifyPropertyChanged
 
     public string AlbumKey
     {
-        get { return (AlbumArtist ?? "") + "\u0001" + (Album ?? ""); }
+        // An album that is both on this PC and on the server stays two albums, so no song shows up twice in one.
+        get { return (AlbumArtist ?? "") + "\u0001" + (Album ?? "") + (IsServer ? "\u0001server" : ""); }
     }
 
     public string YearText { get { return Year > 0 ? Year.ToString(CultureInfo.InvariantCulture) : ""; } }
@@ -185,6 +229,11 @@ internal sealed class Track : INotifyPropertyChanged
     public string Duration { get { return DurationSeconds > 0 ? PlayerWindow.FormatTime(DurationSeconds) : "--:--"; } }
 
     public string FormatShort
+    {
+        get { return (IsServer ? "☁ " : "") + FormatText; }
+    }
+
+    private string FormatText
     {
         get
         {
@@ -529,6 +578,7 @@ internal static class TagReader
     {
         try
         {
+            if (track.IsOnline) return OnlineArt.Read(track);
             if (track.CoverLength > 0)
             {
                 using (FileStream stream = new FileStream(track.Path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
@@ -831,7 +881,7 @@ internal sealed class FlacReader : WaveStream
     private static readonly int[] SampleSizes = { 0, 8, 12, 0, 16, 20, 24, 32 };
     private static readonly byte[] Crc8Table = BuildCrc8Table();
 
-    private readonly FileStream file;
+    private readonly Stream file;
     private readonly FlacBitReader bits;
     private readonly WaveFormat format;
     private readonly int channels;
@@ -850,8 +900,14 @@ internal sealed class FlacReader : WaveStream
     private float[] scratch = new float[0];
 
     public FlacReader(string path)
+        : this(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan), true)
     {
-        file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
+    }
+
+    // closeOnError: whether the stream is closed when it turns out not to be playable here.
+    public FlacReader(Stream stream, bool closeOnError)
+    {
+        file = stream;
         try
         {
             int sampleRate = 0;
@@ -914,7 +970,7 @@ internal sealed class FlacReader : WaveStream
         }
         catch
         {
-            file.Dispose();
+            if (closeOnError) file.Dispose();
             throw;
         }
     }
@@ -1363,6 +1419,7 @@ internal sealed class TrackSegment : IDisposable
     public volatile float Gain = 1f;
     public bool HasRead;
     public TimeSpan? PendingStart;
+    public StreamDownload Download;
 
     // Media Foundation ignores a seek made before the first read, so the seek is applied after one small read.
     public int Read(float[] buffer, int offset, int count)
@@ -1382,8 +1439,15 @@ internal sealed class TrackSegment : IDisposable
         return Samples.Read(buffer, offset, count);
     }
 
+    // Wakes up a decoder that waits for the network. Must come before the output is stopped.
+    public void Cancel()
+    {
+        if (Download != null) Download.Cancel();
+    }
+
     public void Dispose()
     {
+        Cancel();
         WaveStream reader = Reader;
         Reader = null;
         if (reader != null)
@@ -1391,6 +1455,7 @@ internal sealed class TrackSegment : IDisposable
             try { reader.Dispose(); }
             catch { }
         }
+        if (Download != null) Download.Dispose();
     }
 }
 
@@ -1426,6 +1491,12 @@ internal sealed class GaplessSource : ISampleProvider, IDisposable
     {
         TrackSegment old = Interlocked.Exchange(ref next, segment);
         if (old != null && old != segment) old.Dispose();
+    }
+
+    public void Cancel()
+    {
+        TrackSegment segment = current;
+        if (segment != null) segment.Cancel();
     }
 
     public void Seek(TimeSpan position)
@@ -1657,6 +1728,7 @@ internal sealed class AudioEngine : IDisposable
     private VolumeSampleProvider volumeStage;
     private float volume = 0.75f;
     private int prefetchToken;
+    private int openToken;
 
     public AudioEngine(Dispatcher dispatcher)
     {
@@ -1678,6 +1750,10 @@ internal sealed class AudioEngine : IDisposable
     public event Action<Track> TrackStarted;
     public event Action Ended;
     public event Action<Exception> Failed;
+    public event Action<Track, string> RadioTitle;
+
+    // True while an online song or station is connecting.
+    public bool IsOpening { get; private set; }
 
     public bool IsActive { get { return output != null; } }
 
@@ -1738,8 +1814,24 @@ internal sealed class AudioEngine : IDisposable
         return (float)factor;
     }
 
+    private void ReportRadioTitle(Track track, string title)
+    {
+        dispatcher.BeginInvoke(new Action(delegate
+        {
+            Action<Track, string> handler = RadioTitle;
+            if (handler != null) handler(track, title);
+        }));
+    }
+
     private TrackSegment OpenSegment(Track track)
     {
+        if (track.IsOnline)
+        {
+            TrackSegment online = OnlineAudio.Open(track, ReportRadioTitle);
+            double unused;
+            online.Gain = ComputeGain(track, ReplayGainMode, out unused);
+            return online;
+        }
         WaveStream reader = null;
         if (String.Equals(System.IO.Path.GetExtension(track.Path), ".flac", StringComparison.OrdinalIgnoreCase))
         {
@@ -1768,6 +1860,46 @@ internal sealed class AudioEngine : IDisposable
         TrackSegment segment;
         try { segment = Task.Factory.StartNew(() => OpenSegment(track)).Result; }
         catch (AggregateException ex) { throw ex.InnerException ?? ex; }
+        Start(track, segment, startAt);
+    }
+
+    // Online songs and stations: connects in the background so the window never freezes.
+    public void PlayOnline(Track track, TimeSpan startAt, bool paused, Action<Exception> failed)
+    {
+        Stop();
+        int token = openToken;
+        IsOpening = true;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            TrackSegment segment = null;
+            Exception problem = null;
+            try { segment = OpenSegment(track); }
+            catch (Exception ex) { problem = ex; }
+            dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (token != openToken)
+                {
+                    if (segment != null) segment.Dispose();
+                    return;
+                }
+                IsOpening = false;
+                if (problem == null)
+                {
+                    try
+                    {
+                        Start(track, segment, startAt);
+                        if (paused) Pause();
+                        return;
+                    }
+                    catch (Exception ex) { problem = ex; }
+                }
+                failed(problem);
+            }));
+        });
+    }
+
+    private void Start(Track track, TrackSegment segment, TimeSpan startAt)
+    {
         GaplessSource newSource = null;
         WasapiOut newOutput = null;
         try
@@ -1963,8 +2095,11 @@ internal sealed class AudioEngine : IDisposable
     public void Stop()
     {
         prefetchToken++;
+        openToken++;
+        IsOpening = false;
         WasapiOut oldOutput = output;
         GaplessSource oldSource = source;
+        if (oldSource != null) oldSource.Cancel();
         output = null;
         source = null;
         volumeStage = null;
@@ -3040,7 +3175,7 @@ internal static class GraxearApp
 
 // ───────────────────────────── Main window ─────────────────────────────
 
-internal sealed class PlayerWindow : Window
+internal sealed partial class PlayerWindow : Window
 {
     private static readonly string[] AudioExtensions = { ".flac", ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".wma" };
     private static readonly Brush PanelBrush = MakeBrush("#191C1F");
@@ -3116,6 +3251,7 @@ internal sealed class PlayerWindow : Window
     private ColumnDefinition artistColumn;
     private ColumnDefinition artistGapColumn;
     private Border artistPanel;
+    private Grid libraryContent;
     private Border viewSwitch;
     private StackPanel playlistActions;
     private Button playlistPlayButton;
@@ -3321,6 +3457,7 @@ internal sealed class PlayerWindow : Window
         engine.Gapless = gapless;
         engine.Volume = (float)(savedState.Volume ?? 0.75);
         engine.Equalizer.Update(eqEnabled, eqPreamp, eqGains);
+        LoadOnlineState();
         saveTimer.Interval = TimeSpan.FromMilliseconds(700);
         saveTimer.Tick += delegate
         {
@@ -3355,6 +3492,7 @@ internal sealed class PlayerWindow : Window
         {
             timer.Start();
             foreach (string folder in libraryFolders.ToArray()) ScanFolder(folder);
+            StartServer();
             discord = new DiscordPresence();
             discord.StatusChanged += delegate
             {
@@ -3526,6 +3664,7 @@ internal sealed class PlayerWindow : Window
         BuildTransport(root);
         BuildEqualizerPanel(root);
         BuildSettingsLayer(root);
+        BuildServerLayer(root);
         BuildDialogLayer(root);
     }
 
@@ -3618,6 +3757,10 @@ internal sealed class PlayerWindow : Window
             SaveState();
         };
         top.Children.Add(favoritesButton);
+        radioButton = MakeButton("", "Transparent", "#DDE1E3", new Thickness(12, 9, 12, 9));
+        radioButton.HorizontalContentAlignment = HorizontalAlignment.Left;
+        radioButton.Click += delegate { SetLibraryMode("Radio"); };
+        top.Children.Add(radioButton);
 
         // Playlists: heading with a + button, then a scrolling list that fills the free space.
         Grid playlistHeader = new Grid { Margin = new Thickness(0, 18, 0, 6) };
@@ -3792,6 +3935,8 @@ internal sealed class PlayerWindow : Window
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(content, 1);
         main.Children.Add(content);
+        libraryContent = content;
+        BuildRadioPanel(main);
 
         artistPanel = new Border { Background = PanelBrush, CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 10, 2, 4) };
         DockPanel artistDock = new DockPanel();
@@ -4939,6 +5084,8 @@ internal sealed class PlayerWindow : Window
         AddSettingsRow(String.Format(T("settingsLibrarySummary"), allTracks.Count),
             T(activeScans > 0 ? "scanning" : "settingsRescanHint"), MakeActionGroup(add, rescan));
 
+        AddOnlineSettings();
+
         AddSettingsHeading(T("settingsPlayback"));
         AddSettingsRow(T("settingsOutput"), T("outputTip"),
             MakeChoice(new[] { T("settingsShared"), T("settingsExclusive") }, exclusiveOutput ? 1 : 0, delegate(int index)
@@ -5789,6 +5936,7 @@ internal sealed class PlayerWindow : Window
     {
         try
         {
+            if (line.StartsWith(Track.ServerPrefix, StringComparison.Ordinal)) return line;
             if (line.StartsWith("file:", StringComparison.OrdinalIgnoreCase)) return new Uri(line).LocalPath;
             if (line.Contains("://")) return null;
             if (line.StartsWith("\\") && !line.StartsWith("\\\\")) line = System.IO.Path.GetPathRoot(folder) + line.TrimStart('\\');
@@ -6191,7 +6339,7 @@ internal sealed class PlayerWindow : Window
     private string T(string key)
     {
         string value;
-        return Texts[language].TryGetValue(key, out value) ? value : key;
+        return Texts[language].TryGetValue(key, out value) ? value : OnlineTexts.Get(language, key);
     }
 
     private void ApplyLanguage()
@@ -6261,6 +6409,7 @@ internal sealed class PlayerWindow : Window
         menuFavorite.Header = T("menuFavorite");
         menuOpenFolder.Header = T("menuOpenFolder");
         if (IsDialogOpen) CloseDialog();
+        if (IsServerDialogOpen) CloseServerDialog();
         foreach (Track track in allTracks) LocalizeMissing(track);
         UpdateSettingButtons();
         UpdateRepeatButton();
@@ -6291,6 +6440,7 @@ internal sealed class PlayerWindow : Window
         libraryButton.Foreground = MakeBrush(libraryMode == "Library" ? "#C8F393" : "#DDE1E3");
         favoritesButton.Background = MakeBrush(libraryMode == "Favorites" ? "#2A3025" : "Transparent");
         favoritesButton.Foreground = MakeBrush(libraryMode == "Favorites" ? "#C8F393" : "#DDE1E3");
+        UpdateRadioPage();
     }
 
     private void UpdateSettingButtons()
@@ -6391,7 +6541,7 @@ internal sealed class PlayerWindow : Window
                 json.Append(",\"large_text\":").Append(DiscordPresence.Json(DiscordPresence.Fit(track.Album, 128)));
             json.Append('}');
         }
-        string query = SearchQuery(((track.ArtistMissing ? "" : artist) + " " + track.Title).Trim(), 400);
+        string query = SearchQuery(((track.ArtistMissing || track.IsRadio ? "" : artist) + " " + track.Title).Trim(), 400);
         if (discordButtons && query.Length > 0)
         {
             json.Append(",\"buttons\":[{\"label\":").Append(DiscordPresence.Json(T("discordSpotify")))
@@ -6426,6 +6576,12 @@ internal sealed class PlayerWindow : Window
     private void RequestOnlineCover(Track track)
     {
         string key = OnlineCoverKey(track);
+        if (track.IsRadio)
+        {
+            // A station's logo is already online.
+            onlineCovers[key] = track.LogoUrl != null && track.LogoUrl.StartsWith("https://") && track.LogoUrl.Length <= 256 ? track.LogoUrl : null;
+            return;
+        }
         if (!onlineCoverPending.Add(key)) return;
         string albumArtist = track.ArtistMissing ? "" : track.AlbumArtist;
         string album = track.AlbumMissing ? "" : track.Album;
@@ -6607,6 +6763,7 @@ internal sealed class PlayerWindow : Window
     {
         bool wasPlaylist = IsPlaylistMode();
         bool toPlaylist = mode == "Playlist" && playlist != null;
+        bool switchesSearch = IsRadioMode != (mode == "Radio");
         if (toPlaylist)
         {
             if (!wasPlaylist)
@@ -6629,7 +6786,7 @@ internal sealed class PlayerWindow : Window
         currentPlaylist = toPlaylist ? playlist : null;
         selectedArtist = null;
         selectedAlbum = null;
-        if (toPlaylist && !String.IsNullOrEmpty(searchBox.Text)) searchBox.Text = "";
+        if ((toPlaylist || switchesSearch) && !String.IsNullOrEmpty(searchBox.Text)) searchBox.Text = "";
         ApplyPageLanguage();
         RebuildPlaylistButtons();
         RefreshTracks();
@@ -6646,6 +6803,12 @@ internal sealed class PlayerWindow : Window
     private void RefreshTracks(int level)
     {
         if (trackGrid == null) return;
+        if (IsRadioMode)
+        {
+            RefreshRadio();
+            UpdateNowPlaying();
+            return;
+        }
         if (level >= 2) RebuildArtists();
         if (level >= 1) RebuildAlbums();
 
@@ -7018,7 +7181,7 @@ internal sealed class PlayerWindow : Window
         nowAlbum.Text = currentTrack.Year > 0 ? currentTrack.Album + " (" + currentTrack.Year + ")" : currentTrack.Album;
         miniTitle.Text = currentTrack.Title;
         miniArtist.Text = currentTrack.Artist;
-        favoriteButton.Visibility = Visibility.Visible;
+        favoriteButton.Visibility = currentTrack.IsRadio ? Visibility.Collapsed : Visibility.Visible;
         favoriteButton.Content = favorites.Contains(currentTrack.Path) ? T("inFavorites") : T("addFavorite");
         techText.Text = DescribeFormat(currentTrack);
         string output = engine.OutputDescription;
@@ -7052,7 +7215,7 @@ internal sealed class PlayerWindow : Window
     {
         if (plannedNext == null)
         {
-            nextTitle.Text = currentTrack == null ? T("queueWaiting") : T("queueComplete");
+            nextTitle.Text = currentTrack == null ? T("queueWaiting") : currentTrack.IsRadio ? "—" : T("queueComplete");
             nextArtist.Text = "";
         }
         else
@@ -7087,7 +7250,7 @@ internal sealed class PlayerWindow : Window
     private void LoadCover(Track track)
     {
         coverTrack = track;
-        string key = track.AlbumKey + "\u0002" + System.IO.Path.GetDirectoryName(track.Path);
+        string key = track.AlbumKey + "\u0002" + (track.IsRadio ? track.Path : track.IsServer ? track.CoverId : System.IO.Path.GetDirectoryName(track.Path));
         BitmapSource cached;
         if (coverCache.TryGetValue(key, out cached))
         {
@@ -7177,6 +7340,11 @@ internal sealed class PlayerWindow : Window
         if (!engine.IsActive || currentTrack == null) return;
         bool wasPlaying = engine.IsPlaying;
         TimeSpan position = engine.Position;
+        if (currentTrack.IsOnline)
+        {
+            PlayOnline(currentTrack, currentTrack.IsRadio ? TimeSpan.Zero : position, !wasPlaying, false);
+            return;
+        }
         try
         {
             engine.Play(currentTrack, position);
@@ -7276,6 +7444,7 @@ internal sealed class PlayerWindow : Window
                 DiscordCovers = discordCovers,
                 DiscordButtons = discordButtons
             };
+            SaveOnlineState(state);
             string temporary = dataFile + ".tmp";
             DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(PlayerState));
             using (FileStream stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -7457,7 +7626,7 @@ internal sealed class PlayerWindow : Window
 
     private void PlayCore(Track track, bool skipOnFailure)
     {
-        if (!File.Exists(track.Path))
+        if (!track.IsOnline && !File.Exists(track.Path))
         {
             SetStatus("fileMissing", track.Path);
             return;
@@ -7467,6 +7636,11 @@ internal sealed class PlayerWindow : Window
             history.Add(currentTrack);
             if (history.Count > 200) history.RemoveAt(0);
         }
+        if (track.IsOnline)
+        {
+            PlayOnline(track, TimeSpan.Zero, false, skipOnFailure);
+            return;
+        }
         try
         {
             engine.Play(track, TimeSpan.Zero);
@@ -7474,16 +7648,41 @@ internal sealed class PlayerWindow : Window
         }
         catch (Exception ex)
         {
-            currentTrack = track;
-            ShowPlaybackError(ex);
-            failureStreak++;
-            if (skipOnFailure && failureStreak < 5)
-            {
-                plannedNext = null;
-                Track next = ComputeNext();
-                if (next != null && next != track) PlayCore(next, true);
-            }
+            HandleOpenFailure(track, ex, skipOnFailure);
         }
+    }
+
+    // Connects without blocking the window; the song shows as current right away.
+    private void PlayOnline(Track track, TimeSpan startAt, bool paused, bool skipOnFailure)
+    {
+        if (currentTrack != null && currentTrack != track) currentTrack.IsNowPlaying = false;
+        currentTrack = track;
+        plannedNext = null;
+        engine.PlayOnline(track, startAt, paused, delegate(Exception error)
+        {
+            HandleOpenFailure(track, error, skipOnFailure);
+        });
+        playButton.Content = paused ? "▶" : "❚❚";
+        SetStatus("connectingTo", track.Title);
+        LoadCover(track);
+        MarkPlayingStation();
+        UpdateNowPlaying();
+        if (track.IsRadio && startAt == TimeSpan.Zero && !paused)
+        {
+            string id = track.Path.Substring(Track.RadioPrefix.Length);
+            ThreadPool.QueueUserWorkItem(delegate { RadioBrowser.Click(id); });
+        }
+    }
+
+    private void HandleOpenFailure(Track track, Exception error, bool skipOnFailure)
+    {
+        currentTrack = track;
+        ShowPlaybackError(error);
+        failureStreak++;
+        if (!skipOnFailure || failureStreak >= 5 || track.IsRadio) return;
+        plannedNext = null;
+        Track next = ComputeNext();
+        if (next != null && next != track) PlayCore(next, true);
     }
 
     // Highlights the album tile of the song that is playing (null clears it).
@@ -7502,7 +7701,9 @@ internal sealed class PlayerWindow : Window
             history.Add(currentTrack);
         currentTrack = track;
         track.IsNowPlaying = true;
+        failureStreak = 0;
         MarkPlayingAlbum(track);
+        MarkPlayingStation();
         int queued = queue.IndexOf(track);
         if (queued == 0) queue.RemoveAt(0);
         if (shuffle) shufflePlayed.Add(track);
@@ -7511,7 +7712,7 @@ internal sealed class PlayerWindow : Window
             track.DurationSeconds = engine.Duration.TotalSeconds;
         }
         playButton.Content = "❚❚";
-        SetStatus("playing", track.Path);
+        SetStatus("playing", track.IsOnline ? track.StationName ?? track.Title : track.Path);
         LoadCover(track);
         plannedNext = null;
         UpdateNext(true);
@@ -7530,7 +7731,13 @@ internal sealed class PlayerWindow : Window
             PlayTrack(next, false);
             return;
         }
+        HandleStopped();
+    }
+
+    private void HandleStopped()
+    {
         playButton.Content = "▶";
+        MarkPlayingStation();
         if (currentTrack != null) currentTrack.IsNowPlaying = false;
         MarkPlayingAlbum(null);
         seekSlider.Value = 0;
@@ -7548,14 +7755,16 @@ internal sealed class PlayerWindow : Window
     private void ShowPlaybackError(Exception error)
     {
         playButton.Content = "▶";
-        SetStatus("playbackFailure", error.Message);
+        SetStatus("playbackFailure", currentTrack != null && currentTrack.IsOnline ? DescribeOnlineError(error) : error.Message);
+        MarkPlayingStation();
         UpdateNowPlaying();
     }
 
     // The songs to pick from. Shuffling a single would have nothing to shuffle, so it goes on with the whole library.
     private List<Track> PlayOrder()
     {
-        if (shuffle && playbackList.Count <= 1 && allTracks.Count > 1) return allTracks;
+        bool radio = currentTrack != null && currentTrack.IsRadio;
+        if (shuffle && !radio && playbackList.Count <= 1 && allTracks.Count > 1) return allTracks;
         return playbackList.Count > 0 ? playbackList : OrderedTracks();
     }
 
@@ -7563,7 +7772,8 @@ internal sealed class PlayerWindow : Window
     private Track ComputeNext()
     {
         if (queue.Count > 0) return queue[0];
-        if (currentTrack == null) return null;
+        // A station never ends by itself; Next then goes to the following station in the list.
+        if (currentTrack == null || currentTrack.IsRadio) return null;
         if (repeatMode == 2) return currentTrack;
         List<Track> list = PlayOrder();
         if (list.Count == 0) return null;
@@ -7597,13 +7807,22 @@ internal sealed class PlayerWindow : Window
         if (force || next != plannedNext)
         {
             plannedNext = next;
-            engine.PrepareNext(next);
+            engine.PrepareNext(currentTrack != null && currentTrack.IsRadio ? null : next);
         }
         UpdateNowPlaying();
     }
 
     private void TogglePlayback()
     {
+        if (engine.IsOpening || (engine.IsActive && currentTrack != null && currentTrack.IsRadio))
+        {
+            // Live radio cannot be paused: it stops here and reconnects to what is on air when resumed.
+            engine.Stop();
+            playButton.Content = "▶";
+            MarkPlayingStation();
+            SetStatus("paused", "");
+            return;
+        }
         if (!engine.IsActive)
         {
             if (currentTrack != null) PlayTrack(currentTrack, playbackList.Count == 0);
@@ -7621,7 +7840,7 @@ internal sealed class PlayerWindow : Window
         {
             engine.Resume();
             playButton.Content = "❚❚";
-            if (currentTrack != null) SetStatus("playing", currentTrack.Path);
+            if (currentTrack != null) SetStatus("playing", currentTrack.IsOnline ? currentTrack.Title : currentTrack.Path);
         }
     }
 
@@ -7641,7 +7860,7 @@ internal sealed class PlayerWindow : Window
     private void PlayPrevious()
     {
         if (currentTrack == null) return;
-        if (engine.IsActive && engine.Position.TotalSeconds > 3)
+        if (engine.IsActive && !currentTrack.IsRadio && engine.Position.TotalSeconds > 3)
         {
             engine.Seek(TimeSpan.Zero);
             return;
@@ -7667,7 +7886,7 @@ internal sealed class PlayerWindow : Window
 
     private void ToggleFavorite(object sender, RoutedEventArgs args)
     {
-        if (currentTrack == null) return;
+        if (currentTrack == null || currentTrack.IsRadio) return;
         if (!favorites.Add(currentTrack.Path)) favorites.Remove(currentTrack.Path);
         RefreshTracks();
         SaveState();
@@ -7681,6 +7900,15 @@ internal sealed class PlayerWindow : Window
     private void UpdatePlaybackProgress(object sender, EventArgs args)
     {
         SyncDiscord();
+        bool radio = currentTrack != null && currentTrack.IsRadio;
+        if (seekSlider.IsEnabled == radio) seekSlider.IsEnabled = !radio;
+        if (radio)
+        {
+            seekSlider.Value = 0;
+            elapsedText.Text = FormatTime(engine.Position.TotalSeconds);
+            durationText.Text = T("live");
+            return;
+        }
         if (!engine.IsActive) return;
         double position = engine.Position.TotalSeconds;
         double duration = engine.Duration.TotalSeconds;
@@ -7715,7 +7943,15 @@ internal sealed class PlayerWindow : Window
     private void HandleKeyDown(object sender, KeyEventArgs args)
     {
         bool control = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        bool typing = Keyboard.FocusedElement is TextBoxBase;
+        bool typing = Keyboard.FocusedElement is TextBoxBase || Keyboard.FocusedElement is PasswordBox;
+        if (IsServerDialogOpen)
+        {
+            if (args.Key == Key.Enter && !serverCancelButton.IsKeyboardFocused) ConnectServer();
+            else if (args.Key == Key.Escape) CloseServerDialog();
+            else return;
+            args.Handled = args.Key == Key.Escape || !serverCancelButton.IsKeyboardFocused;
+            return;
+        }
         if (IsDialogOpen)
         {
             // While a dialog is open only Enter and Esc do something; other keys go to its text box.
@@ -7797,6 +8033,11 @@ internal sealed class PlayerWindow : Window
         else if (args.Key == Key.Enter && !typing && trackGrid.IsKeyboardFocusWithin && trackGrid.SelectedItem is Track)
         {
             PlayTrack((Track)trackGrid.SelectedItem, true);
+            args.Handled = true;
+        }
+        else if (args.Key == Key.Enter && !typing && IsRadioMode && stationList.IsKeyboardFocusWithin && stationList.SelectedItem is StationItem)
+        {
+            PlayStation((StationItem)stationList.SelectedItem);
             args.Handled = true;
         }
         else if (args.Key == Key.Enter && !typing && albumGrid.IsKeyboardFocusWithin && albumGrid.SelectedItem is AlbumItem)

@@ -1,6 +1,6 @@
-# Graxear — hi-fi local music player
+# Graxear — hi-fi music player
 
-A free music player for **Windows**, **Linux** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
+A free music player for **Windows**, **Linux** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files (and, on Windows and Android, [streams from your own music server and internet radio](#online-music-server-and-radio)) with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
 
 ## Download
 
@@ -51,6 +51,19 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 - Discord: on/off, automatic album covers, the *Find on Spotify / YouTube* buttons, and the Application ID.
 - About: version, and a button that opens the folder where settings are kept.
 
+## Online: music server and radio
+
+On **Windows** and **Android** (version 1.1.0 and later; not in the Linux version yet). Both are optional: without them Graxear stays a local player.
+
+**Your own music server.** Graxear streams from any Subsonic-compatible server, such as [Navidrome](https://www.navidrome.org), Gonic, Airsonic, or Jellyfin with its Subsonic plugin. Open *Settings → Online → Connect a music server* and enter the address (for example `https://music.example.com` or `http://192.168.1.10:4533`), your username and your password.
+- The server's songs appear in the library next to your local ones, with covers, search, favorites and playlists. On Windows they are marked with ☁.
+- Songs are streamed in their original format, without conversion.
+- The password itself is not saved, only a login token made from it. Treat that token like a password: it is kept in Graxear's settings. Use an `https://` address when the server is reached over the internet.
+
+**Internet radio.** The *Radio* page lists stations from [radio-browser.info](https://www.radio-browser.info), a free community directory: by country, popular worldwide, or by search. Click ☆ to save a station. When the station sends the song title, Graxear shows it. Radio is live, so it stops instead of pausing.
+
+Graxear is not a way to play Spotify, YouTube Music or other paid services; they do not allow other players to stream their songs.
+
 ## Discord "Listening to" card
 
 - Your Discord profile shows **Listening to Graxear** with the song title, the artist, the album cover and a progress bar with elapsed and total time, like Spotify. When paused, the time disappears and the artist line starts with ⏸. When playback stops or Graxear closes, the card goes away.
@@ -80,9 +93,10 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 - The Discord "Listening to" card is not available on Android: Discord's local connection only exists in the desktop app.
 
 **Building:** open the `android` folder in Android Studio, or run `gradle assembleRelease` (Gradle 8.9, JDK 17). GitHub Actions builds the APK on every push and adds it to the release when a version tag is pushed. Release builds are signed with the key in the `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` repository secrets; without them the APK is signed with a debug key. The Android version number is `versionName` / `versionCode` in `android/app/build.gradle.kts`.
+
 ## Linux
 
-The Linux version is a separate program in the `linux` folder, written in Python with GTK 3 and GStreamer. It has the same look and the same features as the Windows version, with Linux's own sound system underneath.
+The Linux version is a separate program in the `linux` folder, written in Python with GTK 3 and GStreamer. It has the same look and the same local-playback features as the Windows version, with Linux's own sound system underneath.
 
 **Installing**
 
@@ -135,7 +149,7 @@ Everything builds with the C# compiler that is part of Windows (.NET Framework 4
 
 | Command | Result |
 |---|---|
-| `build.bat` | `Graxear.exe` from `GraxearApp.cs` (NAudio from `lib\NAudio.dll` is embedded, so the exe is a single file) |
+| `build.bat` | `Graxear.exe` from `GraxearApp.cs` and `GraxearOnline.cs` (NAudio from `lib\NAudio.dll` is embedded, so the exe is a single file) |
 | `powershell -ExecutionPolicy Bypass -File package.ps1` | `dist\Graxear-<version>-Setup.exe`, `dist\Graxear-<version>-portable.zip` and `dist\SHA256SUMS.txt` |
 
 The installer's source is `installer\Setup.cs`. The version number is `AppInfo.Version` in `GraxearApp.cs`.
@@ -158,4 +172,4 @@ Graxear's player, interface and audio output are built on Windows-only parts (WP
 
 ## License
 
-[MIT](LICENSE). Graxear uses [NAudio](https://github.com/naudio/NAudio) (MIT); see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The Linux version uses the system's GTK and PyGObject (LGPL), GStreamer (LGPL) and [Mutagen](https://github.com/quodlibet/mutagen) (GPL-2.0-or-later); they are installed by your distribution, not included in Graxear's files. Graxear is not affiliated with Discord, Spotify, YouTube, Apple, Deezer or freeimage.host.
+[MIT](LICENSE). Graxear uses [NAudio](https://github.com/naudio/NAudio) (MIT); see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The Linux version uses the system's GTK and PyGObject (LGPL), GStreamer (LGPL) and [Mutagen](https://github.com/quodlibet/mutagen) (GPL-2.0-or-later); they are installed by your distribution, not included in Graxear's files. Graxear is not affiliated with Discord, Spotify, YouTube, Apple, Deezer, freeimage.host, Navidrome or radio-browser.info.
