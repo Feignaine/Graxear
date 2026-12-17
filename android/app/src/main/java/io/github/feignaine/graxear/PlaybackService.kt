@@ -1,0 +1,157 @@
+package io.github.feignaine.graxear
+
+import android.app.PendingIntent
+import android.content.Intent
+import android.content.SharedPreferences
+import android.media.audiofx.Equalizer
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+
+/**
+ * Plays music in the background, with controls in the notification, on the lock screen, on Bluetooth
+ * devices and in Android Auto-style controllers. Settings come from the shared preferences the app writes.
+ */
+class PlaybackService : MediaSessionService() {
+    private var session: MediaSession? = null
+    private lateinit var player: ExoPlayer
+    private lateinit var prefs: SharedPreferences
+    private var equalizer: Equalizer? = null
+    private var appliedPreset = Int.MIN_VALUE
+
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        when (key) {
+            Keys.SKIP_SILENCE -> applySkipSilence()
+            Keys.EQ_ENABLED, Keys.EQ_PRESET, Keys.EQ_LEVELS -> applyEqualizer()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        prefs = getSharedPreferences(Keys.PREFS, MODE_PRIVATE)
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+                /* handleAudioFocus = */ true,
+            )
+            .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
+        player.addListener(object : Player.Listener {
+            override fun onAudioSessionIdChanged(audioSessionId: Int) = attachEqualizer(audioSessionId)
+        })
+
+        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: Intent(this, MainActivity::class.java)
+        val openApp = PendingIntent.getActivity(
+            this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        session = MediaSession.Builder(this, player)
+            .setSessionActivity(openApp)
+            .setCallback(object : MediaSession.Callback {
+                override fun onAddMediaItems(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    mediaItems: MutableList<MediaItem>,
+                ): ListenableFuture<MutableList<MediaItem>> {
+                    val resolved = mediaItems.map { item ->
+                        val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
+                        if (uri == null) item else item.buildUpon().setUri(uri).build()
+                    }.toMutableList()
+                    return Futures.immediateFuture(resolved)
+                }
+            })
+            .build()
+
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener)
+        applySkipSilence()
+        attachEqualizer(player.audioSessionId)
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+
+    // Swiping the app away keeps the music going; it only stops if nothing is playing.
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val p = session?.player
+        if (p == null || !p.playWhenReady || p.mediaItemCount == 0 || p.playbackState == Player.STATE_ENDED) stopSelf()
+    }
+
+    override fun onDestroy() {
+        prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
+        equalizer?.release()
+        equalizer = null
+        session?.run {
+            player.release()
+            release()
+        }
+        session = null
+        super.onDestroy()
+    }
+
+    private fun applySkipSilence() {
+        player.skipSilenceEnabled = prefs.getBoolean(Keys.SKIP_SILENCE, false)
+    }
+
+    private fun attachEqualizer(audioSessionId: Int) {
+        equalizer?.release()
+        equalizer = null
+        appliedPreset = Int.MIN_VALUE
+        if (audioSessionId != C.AUDIO_SESSION_ID_UNSET && audioSessionId != 0) {
+            equalizer = try {
+                Equalizer(0, audioSessionId)
+            } catch (e: Exception) {
+                null
+            }
+        }
+        publishEqualizerInfo()
+        applyEqualizer()
+    }
+
+    // Tells the app which bands and presets this phone's equalizer has.
+    private fun publishEqualizerInfo() {
+        val eq = equalizer
+        val info = if (eq == null) "" else try {
+            val range = eq.bandLevelRange
+            val bands = (0 until eq.numberOfBands).map { eq.getCenterFreq(it.toShort()) / 1000 }
+            val presets = (0 until eq.numberOfPresets).map {
+                eq.getPresetName(it.toShort()).replace(";", " ").replace("|", " ")
+            }
+            "${range[0]},${range[1]}|${bands.joinToString(",")}|${presets.joinToString(";")}"
+        } catch (e: Exception) {
+            ""
+        }
+        prefs.edit().putString(Keys.EQ_INFO, info).apply()
+    }
+
+    private fun applyEqualizer() {
+        val eq = equalizer ?: return
+        try {
+            val preset = prefs.getInt(Keys.EQ_PRESET, -1)
+            if (preset >= 0 && preset < eq.numberOfPresets) {
+                if (preset != appliedPreset) {
+                    eq.usePreset(preset.toShort())
+                    appliedPreset = preset
+                    // Show the preset's band levels on the sliders.
+                    val levels = (0 until eq.numberOfBands).map { eq.getBandLevel(it.toShort()).toInt() }
+                    prefs.edit().putString(Keys.EQ_LEVELS, levels.joinToString(",")).apply()
+                }
+            } else {
+                appliedPreset = -1
+                val range = eq.bandLevelRange
+                parseLevels(prefs.getString(Keys.EQ_LEVELS, "")).forEachIndexed { band, level ->
+                    if (band < eq.numberOfBands) {
+                        eq.setBandLevel(band.toShort(), level.coerceIn(range[0].toInt(), range[1].toInt()).toShort())
+                    }
+                }
+            }
+            eq.setEnabled(prefs.getBoolean(Keys.EQ_ENABLED, false))
+        } catch (e: Exception) {
+            // Some phones refuse equalizer changes while another app owns the audio effects.
+        }
+    }
+}

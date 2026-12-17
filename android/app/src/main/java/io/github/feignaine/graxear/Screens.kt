@@ -1,0 +1,945 @@
+package io.github.feignaine.graxear
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.media3.common.Player
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+const val ProjectUrl = "https://github.com/Feignaine/Graxear"
+
+@Composable
+fun GraxearApp(state: AppState) {
+    CompositionLocalProvider(LocalLang provides state.store.language) {
+        val context = LocalContext.current
+        val audioPermission =
+            if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+        fun granted() = ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED
+        var hasPermission by remember { mutableStateOf(granted()) }
+        var asked by rememberSaveable { mutableStateOf(false) }
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            hasPermission = granted()
+            asked = true
+        }
+        val request = {
+            launcher.launch(
+                if (Build.VERSION.SDK_INT >= 33) arrayOf(audioPermission, Manifest.permission.POST_NOTIFICATIONS)
+                else arrayOf(audioPermission)
+            )
+        }
+        // Coming back from the system settings page picks up a permission granted there.
+        LifecycleResumeEffect(Unit) {
+            hasPermission = granted()
+            onPauseOrDispose { }
+        }
+        LaunchedEffect(Unit) { if (!hasPermission && !asked) request() }
+        LaunchedEffect(hasPermission) { if (hasPermission && !state.loaded) state.reload() }
+
+        if (!hasPermission) {
+            PermissionScreen(asked, onAllow = request, onSettings = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            })
+        } else {
+            val screen = state.stack.last()
+            BackHandler(enabled = state.stack.size > 1) { state.back() }
+            Scaffold(
+                containerColor = GxBg,
+                bottomBar = { if (screen != Screen.Player && state.player.current != null) MiniPlayer(state) },
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    when (screen) {
+                        Screen.Home -> HomeScreen(state)
+                        Screen.Search -> SearchScreen(state)
+                        Screen.Player -> PlayerScreen(state)
+                        Screen.Queue -> QueueScreen(state)
+                        Screen.Settings -> SettingsScreen(state)
+                        Screen.Equalizer -> EqualizerScreen(state)
+                        Screen.Favorites -> FavoritesScreen(state)
+                        is Screen.AlbumPage -> AlbumScreen(state, screen.albumId)
+                        is Screen.ArtistPage -> ArtistScreen(state, screen.name)
+                        is Screen.PlaylistPage -> PlaylistScreen(state, screen.id)
+                    }
+                }
+            }
+            PlaylistDialogs(state)
+        }
+    }
+}
+
+@Composable
+fun PermissionScreen(asked: Boolean, onAllow: () -> Unit, onSettings: () -> Unit) {
+    Box(Modifier.fillMaxSize().background(GxBg)) {
+        Centered {
+            Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = GxLime, modifier = Modifier.size(72.dp))
+            Spacer(Modifier.height(20.dp))
+            Text("Graxear", color = GxText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(16.dp))
+            Text(tr("permissionTitle"), color = GxText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text(tr("permissionMessage"), color = GxMuted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+            Spacer(Modifier.height(24.dp))
+            Button(onClick = onAllow, colors = ButtonDefaults.buttonColors(containerColor = GxLime, contentColor = GxOnLime)) {
+                Text(tr("permissionButton"), fontWeight = FontWeight.SemiBold)
+            }
+            if (asked) TextButton(onClick = onSettings) { Text(tr("permissionSettings"), color = GxLimeText) }
+        }
+    }
+}
+
+// ───── Home: albums, artists, songs, playlists ─────
+
+@Composable
+fun HomeScreen(state: AppState) {
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize()) {
+        TopBar("Graxear", state, back = false) {
+            IconButton(onClick = { state.open(Screen.Search) }) { Icon(Icons.Filled.Search, contentDescription = tr("search")) }
+            IconButton(onClick = { state.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = tr("settings")) }
+        }
+        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"))
+        TabRow(selectedTabIndex = state.homeTab, containerColor = GxBg, contentColor = GxLime) {
+            tabs.forEachIndexed { i, label ->
+                Tab(
+                    selected = state.homeTab == i,
+                    onClick = { state.homeTab = i },
+                    text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    selectedContentColor = GxLime,
+                    unselectedContentColor = GxMuted,
+                )
+            }
+        }
+        val library = state.library
+        when {
+            library.songs.isEmpty() && state.homeTab != 3 && (state.loading || !state.loaded) -> Centered {
+                CircularProgressIndicator(color = GxLime)
+                Text(tr("loading"), color = GxMuted, modifier = Modifier.padding(top = 16.dp))
+            }
+            library.songs.isEmpty() && state.homeTab != 3 -> Centered {
+                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = GxMuted, modifier = Modifier.size(56.dp))
+                Text(tr("emptyTitle"), color = GxText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
+                Text(tr("emptyMessage"), color = GxMuted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+                Button(
+                    onClick = { scope.launch { state.reload() } },
+                    colors = ButtonDefaults.buttonColors(containerColor = GxLime, contentColor = GxOnLime),
+                    modifier = Modifier.padding(top = 20.dp),
+                ) { Text(tr("rescan")) }
+            }
+            else -> when (state.homeTab) {
+                0 -> AlbumGrid(state, library.albums)
+                1 -> ArtistList(state)
+                2 -> SongList(state, library.songsByTitle)
+                else -> PlaylistList(state)
+            }
+        }
+    }
+}
+
+@Composable
+fun AlbumGrid(state: AppState, albums: List<Album>, header: (LazyGridScope.() -> Unit)? = null) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(150.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        header?.invoke(this)
+        items(albums, key = { it.id }) { album ->
+            Column(Modifier.clip(RoundedCornerShape(10.dp)).clickable { state.open(Screen.AlbumPage(album.id)) }) {
+                Cover(album.artworkUri, Modifier.fillMaxWidth().aspectRatio(1f), 10.dp)
+                Text(
+                    albumLabel(album.title),
+                    color = GxText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Text(artistLabel(album.artist), color = GxMuted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+fun ArtistList(state: AppState) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 6.dp)) {
+        items(state.library.artists, key = { it.name }) { artist ->
+            Row(
+                Modifier.fillMaxWidth().clickable { state.open(Screen.ArtistPage(artist.name)) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Cover(artist.albums.firstOrNull()?.artworkUri, Modifier.size(52.dp), 26.dp)
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text(artistLabel(artist.name), color = GxText, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        trf("albumCount", artist.albums.size) + " · " + trf("songCount", artist.songCount),
+                        color = GxMuted,
+                        fontSize = 12.5.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SongList(state: AppState, songs: List<Song>) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
+        itemsIndexed(songs, key = { _, song -> song.id }) { index, song ->
+            SongRow(state, song, onClick = { state.player.play(songs, index) })
+        }
+    }
+}
+
+@Composable
+fun PlaylistList(state: AppState) {
+    val library = state.library
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 6.dp)) {
+        item {
+            PlaylistRow(Icons.Filled.Add, tr("newPlaylist"), null) { state.newPlaylistRequest = emptyList() }
+        }
+        item {
+            val count = state.store.favorites.count { it in library.byPath }
+            PlaylistRow(Icons.Filled.Favorite, tr("favorites"), trf("songCount", count)) { state.open(Screen.Favorites) }
+        }
+        items(state.store.playlists, key = { it.id }) { playlist ->
+            val count = playlist.paths.count { it in library.byPath }
+            PlaylistRow(Icons.AutoMirrored.Filled.QueueMusic, playlist.name, trf("songCount", count)) {
+                state.open(Screen.PlaylistPage(playlist.id))
+            }
+        }
+        if (state.store.playlists.isEmpty()) item { Hint(tr("noPlaylists")) }
+    }
+}
+
+@Composable
+private fun PlaylistRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String?, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp)).background(GxCard), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = GxLime)
+        }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(title, color = GxText, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail != null) Text(detail, color = GxMuted, fontSize = 12.5.sp)
+        }
+    }
+}
+
+// ───── Album, artist, playlist, favorites ─────
+
+@Composable
+fun AlbumScreen(state: AppState, albumId: Long) {
+    val album = state.library.albumById[albumId]
+    Column(Modifier.fillMaxSize()) {
+        TopBar(album?.let { albumLabel(it.title) } ?: "", state, back = true)
+        if (album == null) {
+            Hint(tr("noResults"))
+        } else {
+            val details = listOfNotNull(
+                album.year.takeIf { it > 0 }?.toString(),
+                trf("songCount", album.songs.size),
+                formatTime(album.durationMs),
+            ).joinToString(" · ")
+            LazyColumn(Modifier.fillMaxSize()) {
+                item {
+                    CollectionHeader(
+                        cover = album.artworkUri,
+                        title = albumLabel(album.title),
+                        subtitle = artistLabel(album.artist),
+                        detail = details,
+                        onSubtitle = { state.open(Screen.ArtistPage(album.artist)) },
+                        onPlay = { state.player.play(album.songs) },
+                        onShuffle = { state.player.play(album.songs, shuffled = true) },
+                    )
+                }
+                itemsIndexed(album.songs, key = { _, song -> song.id }) { index, song ->
+                    SongRow(state, song, onClick = { state.player.play(album.songs, index) }, trackNumber = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ArtistScreen(state: AppState, name: String) {
+    val artist = state.library.artist(name)
+    Column(Modifier.fillMaxSize()) {
+        TopBar(artistLabel(name), state, back = true)
+        if (artist == null) {
+            Hint(tr("noResults"))
+        } else {
+            AlbumGrid(state, artist.albums) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    CollectionHeader(
+                        cover = null,
+                        title = artistLabel(artist.name),
+                        subtitle = null,
+                        detail = trf("albumCount", artist.albums.size) + " · " + trf("songCount", artist.songCount),
+                        onSubtitle = null,
+                        onPlay = { state.player.play(artist.songs) },
+                        onShuffle = { state.player.play(artist.songs, shuffled = true) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaylistScreen(state: AppState, id: String) {
+    val playlist = state.store.playlist(id)
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(playlist?.name ?: "", state, back = true) {
+            if (playlist != null) {
+                IconButton(onClick = { renaming = true }) { Icon(Icons.Filled.Edit, contentDescription = tr("rename")) }
+                IconButton(onClick = { deleting = true }) { Icon(Icons.Filled.Delete, contentDescription = tr("delete")) }
+            }
+        }
+        if (playlist == null) {
+            Hint(tr("noResults"))
+            return@Column
+        }
+        val songs = playlist.paths.mapNotNull { state.library.byPath[it] }
+        SongCollection(
+            state,
+            songs,
+            title = playlist.name,
+            empty = tr("emptyPlaylist"),
+            extra = { song -> listOf(tr("removeFromPlaylist") to { state.store.removeFromPlaylist(playlist.id, song.path) }) },
+        )
+        if (renaming) {
+            TextInputDialog(tr("rename"), playlist.name, tr("save"), onDismiss = { renaming = false }) { name ->
+                state.store.renamePlaylist(playlist.id, name)
+                renaming = false
+            }
+        }
+        if (deleting) {
+            AlertDialog(
+                onDismissRequest = { deleting = false },
+                title = { Text(tr("deletePlaylistTitle")) },
+                text = { Text(trf("deletePlaylistMessage", playlist.name)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        deleting = false
+                        state.back()
+                        state.store.deletePlaylist(playlist.id)
+                    }) { Text(tr("delete"), color = androidx.compose.ui.graphics.Color(0xFFF0A0A0)) }
+                },
+                dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("cancel")) } },
+            )
+        }
+    }
+}
+
+@Composable
+fun FavoritesScreen(state: AppState) {
+    Column(Modifier.fillMaxSize()) {
+        TopBar(tr("favorites"), state, back = true)
+        val songs = state.library.songsByTitle.filter { state.store.isFavorite(it) }
+        SongCollection(state, songs, title = tr("favorites"), empty = tr("noFavorites"), extra = { emptyList() })
+    }
+}
+
+@Composable
+private fun SongCollection(
+    state: AppState,
+    songs: List<Song>,
+    title: String,
+    empty: String,
+    extra: @Composable (Song) -> List<Pair<String, () -> Unit>>,
+) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            CollectionHeader(
+                cover = songs.firstOrNull()?.artworkUri,
+                title = title,
+                subtitle = null,
+                detail = trf("songCount", songs.size) + " · " + formatTime(songs.sumOf { it.durationMs }),
+                onSubtitle = null,
+                onPlay = { state.player.play(songs) },
+                onShuffle = { state.player.play(songs, shuffled = true) },
+            )
+        }
+        if (songs.isEmpty()) item { Hint(empty) }
+        itemsIndexed(songs, key = { index, song -> "$index:${song.id}" }) { index, song ->
+            SongRow(state, song, onClick = { state.player.play(songs, index) }, extra = extra(song))
+        }
+    }
+}
+
+@Composable
+fun PlaylistDialogs(state: AppState) {
+    val pending = state.playlistRequest
+    if (pending != null) {
+        AlertDialog(
+            onDismissRequest = { state.playlistRequest = null },
+            title = { Text(tr("addToPlaylist")) },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    item {
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                state.playlistRequest = null
+                                state.newPlaylistRequest = pending
+                            }.padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, tint = GxLime)
+                            Text(tr("newPlaylist"), color = GxLimeText, modifier = Modifier.padding(start = 12.dp))
+                        }
+                    }
+                    items(state.store.playlists, key = { it.id }) { playlist ->
+                        Text(
+                            playlist.name,
+                            color = GxText,
+                            fontSize = 16.sp,
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                state.store.addToPlaylist(playlist.id, pending.map { it.path })
+                                state.playlistRequest = null
+                                state.toast(String.format(state.t("addedToPlaylist"), playlist.name))
+                            }.padding(vertical = 12.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { state.playlistRequest = null }) { Text(tr("cancel")) } },
+        )
+    }
+    val forNew = state.newPlaylistRequest
+    if (forNew != null) {
+        TextInputDialog(tr("newPlaylist"), tr("newPlaylist"), tr("create"), onDismiss = { state.newPlaylistRequest = null }) { name ->
+            state.store.createPlaylist(name, forNew.map { it.path })
+            state.newPlaylistRequest = null
+            if (forNew.isNotEmpty()) state.toast(String.format(state.t("addedToPlaylist"), name))
+        }
+    }
+}
+
+// ───── Search ─────
+
+@Composable
+fun SearchScreen(state: AppState) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val library = state.library
+    Column(Modifier.fillMaxSize()) {
+        TopBar(tr("search"), state, back = true)
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            singleLine = true,
+            placeholder = { Text(tr("searchHint")) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, contentDescription = null) }
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
+        )
+        LaunchedEffect(Unit) {
+            delay(100)
+            try {
+                focus.requestFocus()
+            } catch (e: IllegalStateException) {
+            }
+        }
+        val q = query.trim()
+        if (q.isEmpty()) return@Column
+        val albums = remember(q, library) { library.albums.filter { it.title.contains(q, true) || it.artist.contains(q, true) }.take(20) }
+        val artists = remember(q, library) { library.artists.filter { it.name.contains(q, true) }.take(10) }
+        val songs = remember(q, library) {
+            library.songsByTitle.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }.take(200)
+        }
+        if (albums.isEmpty() && artists.isEmpty() && songs.isEmpty()) {
+            Hint(tr("noResults"))
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
+            if (artists.isNotEmpty()) item { SectionHeading(tr("tabArtists").uppercase()) }
+            items(artists, key = { "artist:" + it.name }) { artist ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { state.open(Screen.ArtistPage(artist.name)) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(artist.albums.firstOrNull()?.artworkUri, Modifier.size(46.dp), 23.dp)
+                    Text(artistLabel(artist.name), color = GxText, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+            if (albums.isNotEmpty()) item { SectionHeading(tr("tabAlbums").uppercase()) }
+            items(albums, key = { "album:" + it.id }) { album ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { state.open(Screen.AlbumPage(album.id)) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(album.artworkUri, Modifier.size(46.dp), 6.dp)
+                    Column(Modifier.padding(start = 12.dp)) {
+                        Text(albumLabel(album.title), color = GxText, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(artistLabel(album.artist), color = GxMuted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            if (songs.isNotEmpty()) item { SectionHeading(tr("tabSongs").uppercase()) }
+            itemsIndexed(songs, key = { _, song -> "song:" + song.id }) { index, song ->
+                SongRow(state, song, onClick = { state.player.play(songs, index) })
+            }
+        }
+    }
+}
+
+// ───── Player ─────
+
+@Composable
+fun MiniPlayer(state: AppState) {
+    val player = state.player
+    val item = player.current ?: return
+    var progress by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(item) {
+        while (true) {
+            val duration = player.duration
+            progress = if (duration > 0) (player.position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+            delay(500)
+        }
+    }
+    Column(Modifier.fillMaxWidth().background(GxPanel).navigationBarsPadding()) {
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxWidth().height(2.dp),
+            color = GxLime,
+            trackColor = GxCard,
+        )
+        Row(
+            Modifier.fillMaxWidth().clickable { state.open(Screen.Player) }.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Cover(item.mediaMetadata.artworkUri, Modifier.size(46.dp), 6.dp)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(item.mediaMetadata.title?.toString() ?: "", color = GxText, fontSize = 14.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    item.mediaMetadata.artist?.toString() ?: tr("unknownArtist"),
+                    color = GxMuted,
+                    fontSize = 12.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = { player.togglePlay() }) {
+                Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = tr("play"), tint = GxText)
+            }
+            IconButton(onClick = { player.next() }) {
+                Icon(Icons.Filled.SkipNext, contentDescription = null, tint = GxText)
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayerScreen(state: AppState) {
+    val player = state.player
+    val item = player.current
+    val song = state.songOf(item)
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            position = player.position
+            duration = player.duration
+            delay(250)
+        }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { state.back() }) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("back"), tint = GxText) }
+            Text(tr("nowPlaying"), color = GxMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            IconButton(onClick = { state.open(Screen.Queue) }) {
+                Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = tr("queue"), tint = GxText)
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Cover(item?.mediaMetadata?.artworkUri, Modifier.fillMaxWidth().widthIn(max = 420.dp).aspectRatio(1f), 16.dp)
+        Spacer(Modifier.height(24.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    item?.mediaMetadata?.title?.toString() ?: tr("nothingPlaying"),
+                    color = GxText,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val album = song?.let { state.library.albumOf(it) }
+                Text(
+                    song?.let { artistLabel(it.artist) } ?: item?.mediaMetadata?.artist?.toString() ?: "",
+                    color = GxLimeText,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp).clickable(enabled = album != null) {
+                        if (album != null) state.open(Screen.ArtistPage(album.artist))
+                    },
+                )
+                if (song != null) {
+                    Text(
+                        albumLabel(song.album),
+                        color = GxMuted,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp).clickable { state.open(Screen.AlbumPage(song.albumId)) },
+                    )
+                }
+            }
+            if (song != null) {
+                val favorite = state.store.isFavorite(song)
+                IconButton(onClick = { state.store.toggleFavorite(song) }) {
+                    Icon(
+                        if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = tr(if (favorite) "removeFavorite" else "addFavorite"),
+                        tint = if (favorite) GxLime else GxText,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+        Slider(
+            value = dragging ?: fraction,
+            onValueChange = { dragging = it },
+            onValueChangeFinished = {
+                dragging?.let { player.seekTo((it * duration).toLong()) }
+                dragging = null
+            },
+            colors = SliderDefaults.colors(thumbColor = GxLime, activeTrackColor = GxLime, inactiveTrackColor = GxCard),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            Text(formatTime(((dragging ?: fraction) * duration).toLong()), color = GxMuted, fontSize = 12.sp)
+            Spacer(Modifier.weight(1f))
+            Text(formatTime(duration), color = GxMuted, fontSize = 12.sp)
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { player.toggleShuffle() }) {
+                Icon(Icons.Filled.Shuffle, contentDescription = tr("shuffle"), tint = if (player.shuffle) GxLime else GxMuted)
+            }
+            IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Filled.SkipPrevious, contentDescription = null, tint = GxText, modifier = Modifier.size(36.dp))
+            }
+            Box(
+                Modifier.size(72.dp).clip(CircleShape).background(GxLime).clickable { player.togglePlay() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = tr("play"),
+                    tint = GxOnLime,
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+            IconButton(onClick = { player.next() }, modifier = Modifier.size(56.dp)) {
+                Icon(Icons.Filled.SkipNext, contentDescription = null, tint = GxText, modifier = Modifier.size(36.dp))
+            }
+            IconButton(onClick = { player.cycleRepeat() }) {
+                Icon(
+                    if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
+                    contentDescription = null,
+                    tint = if (player.repeatMode == Player.REPEAT_MODE_OFF) GxMuted else GxLime,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        TextButton(onClick = { state.open(Screen.Equalizer) }) {
+            Icon(Icons.Filled.Equalizer, contentDescription = null, tint = if (state.store.eqEnabled) GxLime else GxMuted)
+            Spacer(Modifier.width(8.dp))
+            Text(tr("equalizer"), color = if (state.store.eqEnabled) GxLimeText else GxMuted)
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+@Composable
+fun QueueScreen(state: AppState) {
+    val player = state.player
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (player.queueIndex - 1).coerceAtLeast(0))
+    Column(Modifier.fillMaxSize()) {
+        TopBar(tr("queue"), state, back = true)
+        if (player.queue.isEmpty()) {
+            Hint(tr("nothingPlaying"))
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize(), state = list) {
+            itemsIndexed(player.queue) { index, item ->
+                val current = index == player.queueIndex
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(if (current) GxLimeDark else GxBg)
+                        .clickable { player.skipTo(index) }
+                        .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Cover(item.mediaMetadata.artworkUri, Modifier.size(44.dp), 6.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(
+                            item.mediaMetadata.title?.toString() ?: "",
+                            color = if (current) GxLime else GxText,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(item.mediaMetadata.artist?.toString() ?: tr("unknownArtist"), color = GxMuted, fontSize = 12.5.sp, maxLines = 1)
+                    }
+                    if (!current) {
+                        IconButton(onClick = { player.removeAt(index) }) { Icon(Icons.Filled.Close, contentDescription = null, tint = GxMuted) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ───── Settings and equalizer ─────
+
+@Composable
+fun SettingsScreen(state: AppState) {
+    val store = state.store
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize()) {
+        TopBar(tr("settings"), state, back = true)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            SectionHeading(tr("general"))
+            SettingRow(tr("language"), below = {
+                ChoiceChips(listOf("English", "Bahasa Indonesia"), if (store.language == "id") 1 else 0) {
+                    store.setLanguage(if (it == 1) "id" else "en")
+                }
+            })
+
+            SectionHeading(tr("playback"))
+            SettingRow(tr("equalizer"), tr("equalizerHint"), onClick = { state.open(Screen.Equalizer) }, trailing = {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = GxMuted)
+            })
+            SettingRow(tr("skipSilence"), tr("skipSilenceHint"), trailing = {
+                Switch(
+                    checked = store.skipSilence,
+                    onCheckedChange = { store.setSkipSilence(it) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = GxLime, checkedThumbColor = GxOnLime),
+                )
+            })
+
+            SectionHeading(tr("library"))
+            SettingRow(trf("librarySummary", state.library.songs.size), tr("rescanHint"), trailing = {
+                if (state.loading) {
+                    CircularProgressIndicator(color = GxLime, modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
+                    OutlinedButton(onClick = { scope.launch { state.reload() } }) { Text(tr("rescan"), color = GxText) }
+                }
+            })
+            val durations = listOf(0, 30, 60)
+            SettingRow(tr("hideShort"), tr("hideShortHint"), below = {
+                ChoiceChips(listOf(tr("off"), "30 s", "60 s"), durations.indexOf(store.minDurationSec).coerceAtLeast(0)) {
+                    store.setMinDuration(durations[it])
+                    state.rebuild()
+                }
+            })
+
+            SectionHeading(tr("about"))
+            SettingRow("Graxear " + BuildConfig.VERSION_NAME, tr("aboutHint"), trailing = {
+                OutlinedButton(onClick = {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ProjectUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }) { Text("GitHub", color = GxText) }
+            })
+            SettingRow(tr("discordNote"))
+        }
+    }
+}
+
+@Composable
+fun EqualizerScreen(state: AppState) {
+    val store = state.store
+    val info = store.eqInfo
+    Column(Modifier.fillMaxSize()) {
+        TopBar(tr("equalizer"), state, back = true) {
+            if (info != null) TextButton(onClick = { store.resetEq(info.bandsHz.size) }) { Text(tr("eqReset"), color = GxText) }
+        }
+        if (info == null) {
+            Hint(tr("eqUnavailable"))
+            return@Column
+        }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            SettingRow(tr("eqEnable"), trailing = {
+                Switch(
+                    checked = store.eqEnabled,
+                    onCheckedChange = { store.setEqEnabled(it) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = GxLime, checkedThumbColor = GxOnLime),
+                )
+            })
+            if (info.presets.isNotEmpty()) {
+                SectionHeading(tr("eqPresets"))
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        PresetChip(tr("eqCustom"), store.eqPreset < 0) { store.resetEq(info.bandsHz.size) }
+                    }
+                    itemsIndexed(info.presets) { index, name ->
+                        PresetChip(name, store.eqPreset == index) { store.setEqPreset(index) }
+                    }
+                }
+            }
+            SectionHeading(tr("eqBands"))
+            info.bandsHz.forEachIndexed { band, hz ->
+                val level = store.eqLevels.getOrElse(band) { 0 }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(bandLabel(hz), color = GxMuted, fontSize = 12.sp, modifier = Modifier.width(64.dp))
+                    Slider(
+                        value = level.toFloat().coerceIn(info.min.toFloat(), info.max.toFloat()),
+                        onValueChange = { store.setEqLevel(band, ((it / 50f).roundToInt() * 50), info.bandsHz.size) },
+                        valueRange = info.min.toFloat()..info.max.toFloat(),
+                        enabled = store.eqEnabled,
+                        colors = SliderDefaults.colors(thumbColor = GxLime, activeTrackColor = GxLime, inactiveTrackColor = GxCard),
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        "%+.1f dB".format(level / 100f),
+                        color = if (level == 0) GxMuted else GxLimeText,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.width(64.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresetChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label) },
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = GxLimeDark, selectedLabelColor = GxLimeText, labelColor = GxText),
+    )
+}
+
+private fun bandLabel(hz: Int): String = when {
+    hz >= 1000 && hz % 1000 == 0 -> "${hz / 1000} kHz"
+    hz >= 1000 -> "%.1f kHz".format(hz / 1000f)
+    else -> "$hz Hz"
+}

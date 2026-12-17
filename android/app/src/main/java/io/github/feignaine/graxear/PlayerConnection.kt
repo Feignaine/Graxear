@@ -1,0 +1,128 @@
+package io.github.feignaine.graxear
+
+import android.content.ComponentName
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import kotlin.random.Random
+
+/** The app's remote control for [PlaybackService], with the player state as Compose state. */
+class PlayerConnection(private val context: Context) {
+    private var future: ListenableFuture<MediaController>? = null
+    private var controller: MediaController? = null
+
+    var current by mutableStateOf<MediaItem?>(null)
+        private set
+    var isPlaying by mutableStateOf(false)
+        private set
+    var shuffle by mutableStateOf(false)
+        private set
+    var repeatMode by mutableIntStateOf(Player.REPEAT_MODE_OFF)
+        private set
+    var queue by mutableStateOf<List<MediaItem>>(emptyList())
+        private set
+    var queueIndex by mutableIntStateOf(0)
+        private set
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = sync()
+    }
+
+    val position: Long get() = controller?.currentPosition ?: 0L
+    val duration: Long get() = controller?.duration?.takeIf { it > 0 } ?: 0L
+
+    fun connect() {
+        if (future != null) return
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val pending = MediaController.Builder(context, token).buildAsync()
+        future = pending
+        pending.addListener({
+            try {
+                val c = pending.get()
+                c.addListener(listener)
+                controller = c
+                sync()
+            } catch (e: Exception) {
+                future = null
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    fun disconnect() {
+        controller?.removeListener(listener)
+        controller = null
+        future?.let { MediaController.releaseFuture(it) }
+        future = null
+    }
+
+    private fun sync() {
+        val c = controller ?: return
+        current = c.currentMediaItem
+        isPlaying = c.isPlaying
+        shuffle = c.shuffleModeEnabled
+        repeatMode = c.repeatMode
+        queue = (0 until c.mediaItemCount).map { c.getMediaItemAt(it) }
+        queueIndex = c.currentMediaItemIndex
+    }
+
+    fun play(songs: List<Song>, start: Int = 0, shuffled: Boolean = false) {
+        val c = controller ?: return
+        if (songs.isEmpty()) return
+        c.shuffleModeEnabled = shuffled
+        val index = if (shuffled) Random.nextInt(songs.size) else start.coerceIn(songs.indices)
+        c.setMediaItems(songs.map { it.toMediaItem() }, index, 0L)
+        c.prepare()
+        c.play()
+    }
+
+    fun playNext(songs: List<Song>) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return play(songs)
+        c.addMediaItems(c.currentMediaItemIndex + 1, songs.map { it.toMediaItem() })
+    }
+
+    fun addToQueue(songs: List<Song>) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return play(songs)
+        c.addMediaItems(songs.map { it.toMediaItem() })
+    }
+
+    fun togglePlay() {
+        val c = controller ?: return
+        if (c.isPlaying) {
+            c.pause()
+            return
+        }
+        if (c.playbackState == Player.STATE_IDLE) c.prepare()
+        if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition(0)
+        c.play()
+    }
+
+    fun next() = controller?.seekToNext() ?: Unit
+    fun previous() = controller?.seekToPrevious() ?: Unit
+    fun seekTo(positionMs: Long) = controller?.seekTo(positionMs) ?: Unit
+    fun skipTo(index: Int) = controller?.seekToDefaultPosition(index) ?: Unit
+    fun removeAt(index: Int) = controller?.removeMediaItem(index) ?: Unit
+
+    fun toggleShuffle() {
+        val c = controller ?: return
+        c.shuffleModeEnabled = !c.shuffleModeEnabled
+    }
+
+    fun cycleRepeat() {
+        val c = controller ?: return
+        c.repeatMode = when (c.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
+}

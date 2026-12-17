@@ -1,0 +1,29 @@
+package io.github.feignaine.graxear
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+
+class MainActivity : ComponentActivity() {
+    private val model: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            GraxearTheme {
+                GraxearApp(model.state)
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        model.state.player.connect()
+    }
+
+    override fun onStop() {
+        model.state.player.disconnect()
+        super.onStop()
+    }
+}
