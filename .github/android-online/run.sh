@@ -92,6 +92,44 @@ ui tap Saved
 if python3 .github/android-online/ui.py wait "~Groove Salad" 10; then pass "station saved"; else fail "station not in Saved"; fi
 ui shot 09-radio-saved
 
+echo "== Calls =="
+# The helper app behaves like Discord or WhatsApp: it takes the audio focus and switches to call mode.
+call() { adb shell am start -W -n io.github.feignaine.fakecall/.Main --es do "$1" > /dev/null; sleep "${2:-5}"; }
+expect_state() { local s; s=$(session_state); if [ "$s" = "$1" ]; then pass "$2"; else fail "$2 (session state '$s')"; fi; }
+# Graxear's own audio player as Android sees it: usage, state and whether it is muted.
+graxear_audio() {
+  local uid; uid=$(adb shell pm list packages -U $PKG | grep -oE 'uid:[0-9]+' | head -1 | cut -d: -f2)
+  adb shell dumpsys audio | grep 'AudioPlaybackConfiguration' | grep "u/pid:$uid/" | grep 'state:started' | tail -1
+}
+adb install -r fakecall.apk
+expect_playing "radio before the calls"
+call call
+expect_state 2 "setting off: a call pauses the music"
+call end
+ui tap Settings
+ui tap "Keep playing during calls"
+ui shot 11-settings-calls
+adb shell input keyevent 4
+for kind in call call-transient; do
+  adb shell input keyevent 126
+  expect_playing "radio before $kind"
+  call $kind 6
+  adb shell dumpsys audio > "out/audio-$kind.txt"
+  grep -iq "mode.*MODE_IN_COMMUNICATION" "out/audio-$kind.txt" || fail "the helper app is not in call mode"
+  expect_state 3 "setting on: music goes on during $kind"
+  line=$(graxear_audio); echo "audio: $line"
+  if echo "$line" | grep -q USAGE_UNKNOWN; then pass "sound is really coming out during $kind"; else fail "no sound during $kind"; fi
+  call end 9
+  expect_state 3 "music goes on after $kind"
+  line=$(graxear_audio); echo "audio: $line"
+  if echo "$line" | grep -q USAGE_MEDIA; then pass "normal sound after $kind"; else fail "not back to normal after $kind"; fi
+done
+call video
+expect_state 2 "setting on: another app's video still pauses the music"
+call end 1
+adb shell am start -W -n $PKG/.MainActivity > /dev/null
+sleep 2
+
 echo "== Indonesian =="
 ui tap Settings
 ui tap "Bahasa Indonesia" 10

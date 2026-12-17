@@ -3,7 +3,11 @@ package io.github.feignaine.graxear
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.SharedPreferences
+import android.media.AudioManager
 import android.media.audiofx.Equalizer
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -35,9 +39,22 @@ class PlaybackService : MediaSessionService() {
     private var equalizer: Equalizer? = null
     private var appliedPreset = Int.MIN_VALUE
 
+    private lateinit var audioManager: AudioManager
+    private val handler = Handler(Looper.getMainLooper())
+    private var sharingWithCall = false
+    private var lastCallSeen = 0L
+    private var focusLostAt = 0L
+    private val callCheck = object : Runnable {
+        override fun run() {
+            checkCall()
+            if (prefs.getBoolean(Keys.PLAY_IN_CALLS, false)) handler.postDelayed(this, 1000)
+        }
+    }
+
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         when (key) {
             Keys.SKIP_SILENCE -> applySkipSilence()
+            Keys.PLAY_IN_CALLS -> watchCalls()
             Keys.EQ_ENABLED, Keys.EQ_PRESET, Keys.EQ_LEVELS -> applyEqualizer()
         }
     }
@@ -45,6 +62,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         prefs = getSharedPreferences(Keys.PREFS, MODE_PRIVATE)
+        audioManager = getSystemService(AudioManager::class.java)
         // Streams (music server, radio): a clear user agent, and redirects between http and https are followed.
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent("Graxear/${BuildConfig.VERSION_NAME} (Android; +$ProjectUrl)")
@@ -53,15 +71,17 @@ class PlaybackService : MediaSessionService() {
             .setReadTimeoutMs(20000)
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-                /* handleAudioFocus = */ true,
-            )
+            .setAudioAttributes(musicAttributes(C.USAGE_MEDIA), /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
             .setWakeMode(C.WAKE_MODE_NETWORK) // keeps Wi-Fi awake while streaming with the screen off
             .build()
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) = attachEqualizer(audioSessionId)
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                val lost = !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
+                focusLostAt = if (lost) SystemClock.elapsedRealtime() else 0L
+            }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
                 if (shuffleModeEnabled) shuffleFromCurrent()
@@ -114,6 +134,7 @@ class PlaybackService : MediaSessionService() {
 
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
         applySkipSilence()
+        watchCalls()
         attachEqualizer(player.audioSessionId)
     }
 
@@ -136,6 +157,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
+        handler.removeCallbacksAndMessages(null)
         equalizer?.release()
         equalizer = null
         session?.run {
@@ -144,6 +166,41 @@ class PlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
+    }
+
+    private fun musicAttributes(usage: Int) =
+        AudioAttributes.Builder().setUsage(usage).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+
+    private fun watchCalls() {
+        handler.removeCallbacks(callCheck)
+        callCheck.run()
+    }
+
+    /**
+     * "Keep playing during calls": a call in an app such as Discord or WhatsApp takes the audio focus, which
+     * pauses music. While such a call runs, Graxear plays without audio focus. Outside calls (and in normal phone
+     * calls, where Android silences music anyway) other apps pause it as usual.
+     */
+    private fun checkCall() {
+        val now = SystemClock.elapsedRealtime()
+        val enabled = prefs.getBoolean(Keys.PLAY_IN_CALLS, false)
+        val mode = audioManager.mode
+        val inCall = enabled && mode == AudioManager.MODE_IN_COMMUNICATION
+        if (inCall) lastCallSeen = now
+        if (inCall && !sharingWithCall) {
+            sharingWithCall = true
+            // The call may have paused the music just before it was noticed (or while the phone was ringing).
+            val pausedByCall = focusLostAt != 0L && now - focusLostAt < 60_000
+            // Android can mute "media" sound for calls, so the music is not labelled as such here.
+            player.setAudioAttributes(musicAttributes(C.USAGE_UNKNOWN), /* handleAudioFocus = */ false)
+            if (pausedByCall) player.play()
+        } else if (sharingWithCall && !inCall &&
+            // Call apps can leave the call mode for a moment; taking the focus back then would disturb the call.
+            (!enabled || mode == AudioManager.MODE_IN_CALL || now - lastCallSeen > 5_000)
+        ) {
+            sharingWithCall = false
+            player.setAudioAttributes(musicAttributes(C.USAGE_MEDIA), /* handleAudioFocus = */ true)
+        }
     }
 
     private fun applySkipSilence() {

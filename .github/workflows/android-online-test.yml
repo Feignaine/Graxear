@@ -28,6 +28,19 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --no-daemon
 
+      - name: Build the helper app that imitates a call
+        run: |
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          platform="$ANDROID_HOME/platforms/android-34/android.jar"
+          src=.github/android-online/fakecall; work="$RUNNER_TEMP/fakecall"; mkdir -p "$work"
+          "$tools/aapt2" link -o "$work/app.apk" --manifest $src/AndroidManifest.xml -I "$platform"
+          javac --release 11 -cp "$platform" -d "$work/classes" $src/Main.java
+          "$tools/d8" --lib "$platform" --min-api 26 --output "$work" $(find "$work/classes" -name '*.class')
+          (cd "$work" && zip -q app.apk classes.dex)
+          "$tools/zipalign" -f 4 "$work/app.apk" "$work/aligned.apk"
+          keytool -genkeypair -keystore "$work/test.p12" -storetype pkcs12 -storepass android -alias test -keyalg RSA -dname CN=test
+          "$tools/apksigner" sign --ks "$work/test.p12" --ks-pass pass:android --out fakecall.apk "$work/aligned.apk"
+
       - name: Start a Navidrome server with test music
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null

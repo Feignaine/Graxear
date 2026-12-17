@@ -894,6 +894,14 @@ fun SettingsScreen(state: AppState) {
                 )
             })
 
+            SettingRow(tr("playInCalls"), tr("playInCallsHint"), onClick = { store.changePlayInCalls(!store.playInCalls) }, trailing = {
+                Switch(
+                    checked = store.playInCalls,
+                    onCheckedChange = { store.changePlayInCalls(it) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = GxLime, checkedThumbColor = GxOnLime),
+                )
+            })
+
             OnlineSettings(state)
 
             SectionHeading(tr("library"))

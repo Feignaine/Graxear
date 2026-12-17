@@ -15,6 +15,7 @@ object Keys {
     const val PREFS = "graxear"
     const val LANGUAGE = "language"
     const val SKIP_SILENCE = "skip_silence"
+    const val PLAY_IN_CALLS = "play_in_calls"
     const val MIN_DURATION = "min_duration"
     const val FAVORITES = "favorites"
     const val PLAYLISTS = "playlists"
@@ -65,6 +66,8 @@ class Store(context: Context) {
     var language by mutableStateOf(prefs.getString(Keys.LANGUAGE, null) ?: defaultLanguage())
         private set
     var skipSilence by mutableStateOf(prefs.getBoolean(Keys.SKIP_SILENCE, false))
+        private set
+    var playInCalls by mutableStateOf(prefs.getBoolean(Keys.PLAY_IN_CALLS, false))
         private set
     var minDurationSec by mutableIntStateOf(prefs.getInt(Keys.MIN_DURATION, 30))
         private set
@@ -117,6 +120,11 @@ class Store(context: Context) {
     fun changeSkipSilence(value: Boolean) {
         skipSilence = value
         prefs.edit().putBoolean(Keys.SKIP_SILENCE, value).apply()
+    }
+
+    fun changePlayInCalls(value: Boolean) {
+        playInCalls = value
+        prefs.edit().putBoolean(Keys.PLAY_IN_CALLS, value).apply()
     }
 
     fun setMinDuration(seconds: Int) {
