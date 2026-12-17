@@ -107,6 +107,7 @@ ui tap Albums
 ui tap "Server Album"
 ui tap Play
 expect_playing "song before the calls"
+adb shell input keyevent 4 # back to the home page, which has the Settings button
 call call
 expect_state 2 "setting off: a call pauses the music"
 call end
