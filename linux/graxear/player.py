@@ -249,8 +249,13 @@ class Player(GObject.Object):
         if self.current is None:
             return
         seconds = max(0.0, seconds)
-        self.playbin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(seconds * Gst.SECOND))
+        if not self._seek_now(seconds):
+            # Right after a song change the pipeline may refuse a seek for a moment; try again shortly.
+            GLib.timeout_add(150, lambda: self._seek_now(seconds) and False)
         self.emit("seeked", seconds)
+
+    def _seek_now(self, seconds):
+        return self.playbin.seek_simple(Gst.Format.TIME, Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE, int(seconds * Gst.SECOND))
 
     def jump(self, index):
         self._load(index)

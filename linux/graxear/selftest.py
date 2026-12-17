@@ -13,7 +13,7 @@ import subprocess
 import threading
 import traceback
 
-from gi.repository import Gio, GLib, Gtk
+from gi.repository import Gio, GLib
 
 from .mpris import BUS_NAME, OBJECT_PATH, PLAYER
 
@@ -50,8 +50,6 @@ class SelfTest:
 
     def shot(self, name, window=None):
         """Photographs the whole (virtual) screen with ImageMagick, so menus and popovers are included."""
-        while Gtk.events_pending():
-            Gtk.main_iteration_do(False)
         path = os.path.join(self.folder, name + ".png")
         if shutil.which("xwd"):
             # xwd is instant; the pictures are turned into PNG files at the end.
@@ -139,6 +137,7 @@ class SelfTest:
         self.check("no playback errors", not self.errors, self.errors)
         gain = player.gain.get_property("volume")
         self.check("ReplayGain follows the song", abs(gain - 1.0) < 0.01, gain)
+        yield 0.5
         player.seek(2.0)
         yield 0.5
         self.check("seek", 1.9 < player.position() < 3.2 and player.index == 1, "%.2f s in song %d" % (player.position(), player.index))
