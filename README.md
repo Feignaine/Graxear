@@ -1,6 +1,6 @@
-﻿# Graxear — hi-fi local music player
+# Graxear — hi-fi local music player
 
-A free music player for Windows, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
+A free music player for **Windows** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
 
 ## Download
 
@@ -10,13 +10,14 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 |---|---|
 | `Graxear-<version>-Setup.exe` | **Installer.** Installs for your Windows account only, so no administrator rights are needed. Adds Start menu and (optional) desktop shortcuts and an entry in *Settings → Apps* for uninstalling. Running a newer installer updates Graxear and keeps your settings. |
 | `Graxear-<version>-portable.zip` | **Portable.** Unzip anywhere (even a USB stick) and run `Graxear.exe`. Settings stay in a `Graxear-data` folder next to it. |
-| `SHA256SUMS.txt` | Checksums of the files above. |
+| `Graxear-<version>-android.apk` | **Android** app (Android 8.0 or newer). See [Android](#android). |
+| `SHA256SUMS.txt` | Checksums of the Windows files (the APK has its own `.sha256`). |
 
 **Requirements:** Windows 10 or 11, 64-bit. Graxear uses .NET Framework 4.8, which is already part of Windows 10 (version 1903 and later) and Windows 11.
 
 > **"Windows protected your PC"?** Graxear is not code-signed (a certificate costs money), so Microsoft Defender SmartScreen may warn about it the first time. Click **More info → Run anyway**. You can compare the file with `SHA256SUMS.txt`, or build it yourself from this source code (see *Building*).
 
-**macOS / Android:** not available. Graxear is built on Windows-only technology (WPF, WASAPI). A Mac or Android version would be a separate app; see [Other platforms](#other-platforms).
+**macOS:** not available yet; see [Other platforms](#other-platforms).
 
 ## Features
 
@@ -60,6 +61,22 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 
   Covers are only looked up or uploaded while Graxear is connected to Discord. Uploaded covers are public to anyone who has the link and cannot be deleted without a freeimage.host account. Turn *Album covers (automatic)* off in Settings if you prefer.
 
+## Android
+
+`Graxear-<version>-android.apk` on the [Releases](../../releases/latest) page is the Android version (Android 8.0 or newer). It is a separate app in the `android` folder, written in Kotlin with Jetpack Compose and AndroidX Media3.
+
+**Installing:** open the APK on the phone. Android asks to allow installing apps from your browser or file manager the first time; allow it, then tap *Install*. Google Play Protect may say the app is unknown, because it is not from the Play Store. Updates install over the old version and keep your playlists, as long as they come from this project.
+
+**Features**
+- Finds all music on the phone and SD card (FLAC, MP3, M4A/AAC, OGG/Opus, WAV…) and shows it as an album grid, an artist list and a song list, with search.
+- Plays in the background with gapless transitions, notification and lock-screen controls, Bluetooth and headset buttons, and pauses when headphones are unplugged.
+- Full-screen player with shuffle, repeat, seek and a play queue (*Play next*, *Add to queue*, remove songs).
+- Favorites and playlists (by file, so they survive a rescan).
+- The phone's built-in equalizer, with its presets and band sliders.
+- Settings: language (English / Bahasa Indonesia), skip silence, hide short clips such as ringtones (30 s by default), rescan.
+- The Discord "Listening to" card is not available on Android: Discord's local connection only exists in the desktop app.
+
+**Building:** open the `android` folder in Android Studio, or run `gradle assembleRelease` (Gradle 8.9, JDK 17). GitHub Actions builds the APK on every push and adds it to the release when a version tag is pushed. Release builds are signed with the key in the `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` repository secrets; without them the APK is signed with a debug key. The Android version number is `versionName` / `versionCode` in `android/app/build.gradle.kts`.
 ## Keyboard
 
 | Key | Action |
@@ -109,7 +126,7 @@ The installer's source is `installer\Setup.cs`. The version number is `AppInfo.V
 Graxear's player, interface and audio output are built on Windows-only parts (WPF, WASAPI, Media Foundation). Bringing it to other systems means writing a new app:
 
 - **macOS / Linux**: a port to a cross-platform toolkit (for example Avalonia UI on .NET 8) with a cross-platform audio backend. Discord Rich Presence works the same way there.
-- **Android**: a separate phone app (for example Kotlin with Media3/ExoPlayer, which plays FLAC). The local Discord connection Graxear uses only exists on desktop; on a phone, a "Listening to" card would need Discord's Social SDK and a Discord sign-in inside the app.
+- **Android**: available; see [Android](#android).
 
 ## License
 
