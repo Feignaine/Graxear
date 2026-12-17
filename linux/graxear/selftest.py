@@ -230,7 +230,7 @@ class SelfTest:
 
         app.settings["language"] = "id"
         app.change_language()
-        yield 1.5
+        yield 2.5
         self.shot("12-settings-id", app.settings_window)
         app.settings_window.destroy()
         win = app.window

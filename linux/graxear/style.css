@@ -186,11 +186,24 @@ scale highlight {
     border: none;
 }
 
+scale trough {
+    min-width: 4px;
+    min-height: 4px;
+}
+
 scale slider {
     background-image: none;
     background-color: #f2f4f4;
     border: none;
+    border-radius: 999px;
     box-shadow: none;
+    min-width: 14px;
+    min-height: 14px;
+    margin: -6px;
+}
+
+scale slider:hover {
+    background-color: @gx_lime;
 }
 
 scale marks indicator {
@@ -425,10 +438,16 @@ treeview.gx-table:selected {
 treeview.gx-table header button {
     background-image: none;
     background-color: @gx_bg;
-    border-color: @gx_border;
+    border: none;
+    border-bottom: 1px solid @gx_border;
+    border-radius: 0;
     color: @gx_muted;
     font-size: 12px;
     font-weight: bold;
+}
+
+treeview.gx-table header button:hover {
+    color: @gx_text;
 }
 
 /* Player bar */

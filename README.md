@@ -1,6 +1,6 @@
 # Graxear — hi-fi local music player
 
-A free music player for **Windows** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
+A free music player for **Windows**, **Linux** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
 
 ## Download
 
@@ -11,7 +11,10 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 | `Graxear-<version>-Setup.exe` | **Installer.** Installs for your Windows account only, so no administrator rights are needed. Adds Start menu and (optional) desktop shortcuts and an entry in *Settings → Apps* for uninstalling. Running a newer installer updates Graxear and keeps your settings. |
 | `Graxear-<version>-portable.zip` | **Portable.** Unzip anywhere (even a USB stick) and run `Graxear.exe`. Settings stay in a `Graxear-data` folder next to it. |
 | `Graxear-<version>-android.apk` | **Android** app (Android 8.0 or newer). See [Android](#android). |
-| `SHA256SUMS.txt` | Checksums of the Windows files (the APK has its own `.sha256`). |
+| `Graxear-<version>-linux.deb` | **Linux**: Ubuntu, Debian, Linux Mint, Pop!_OS, Zorin, elementary. See [Linux](#linux). |
+| `Graxear-<version>-linux.rpm` | **Linux**: Fedora. |
+| `Graxear-<version>-linux.tar.gz` | **Linux**: any distribution (Arch, Manjaro, openSUSE…). Run it from the folder or install it for your user. |
+| `SHA256SUMS.txt` | Checksums of the Windows files (the APK has its own `.sha256`, the Linux files are in `SHA256SUMS-linux.txt`). |
 
 **Requirements:** Windows 10 or 11, 64-bit. Graxear uses .NET Framework 4.8, which is already part of Windows 10 (version 1903 and later) and Windows 11.
 
@@ -77,6 +80,30 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 - The Discord "Listening to" card is not available on Android: Discord's local connection only exists in the desktop app.
 
 **Building:** open the `android` folder in Android Studio, or run `gradle assembleRelease` (Gradle 8.9, JDK 17). GitHub Actions builds the APK on every push and adds it to the release when a version tag is pushed. Release builds are signed with the key in the `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` repository secrets; without them the APK is signed with a debug key. The Android version number is `versionName` / `versionCode` in `android/app/build.gradle.kts`.
+## Linux
+
+The Linux version is a separate program in the `linux` folder, written in Python with GTK 3 and GStreamer. It has the same look and the same features as the Windows version, with Linux's own sound system underneath.
+
+**Installing**
+
+- **Ubuntu, Debian, Mint and other Debian-based systems:** download `Graxear-<version>-linux.deb` and open it with the Software app, or run `sudo apt install ./Graxear-<version>-linux.deb` in the download folder. Everything Graxear needs is installed with it.
+- **Fedora:** `sudo dnf install ./Graxear-<version>-linux.rpm`
+- **Any other distribution:** unpack `Graxear-<version>-linux.tar.gz`, then run `./graxear.sh` to start it straight from the folder, or `./install.sh` to add it to your applications menu (for your user only; `./uninstall.sh` removes it). It needs Python 3.8+, GTK 3, GStreamer and Mutagen; on Arch / Manjaro: `sudo pacman -S python-gobject python-cairo gtk3 gst-plugins-good python-mutagen`. If something is missing, Graxear says what to install.
+- For **AAC / ALAC (.m4a) and WMA** files, also install GStreamer's libav plugin (`gstreamer1.0-libav`, `gstreamer1-plugin-libav` or `gst-libav`). FLAC, MP3, Ogg Vorbis, Opus and WAV work out of the box.
+
+**Features**
+- Album grid with covers (embedded or `cover.jpg` / `folder.jpg`), artist pages, a sortable song list and search.
+- Gapless playback, ReplayGain (per song or per album, with clipping protection), and the 10-band equalizer with a preamp and the same presets as on Windows.
+- Playlists with M3U import and export, favorites, and a play queue (*Play next*, *Add to queue*, Alt+Up / Alt+Down, Delete).
+- **Media keys and desktop media controls** (MPRIS): GNOME and KDE show the song with its cover, and headset buttons and `playerctl` work.
+- The Discord *Listening to* card, as on Windows (works with the normal, Flatpak and Snap versions of Discord).
+- Settings window (Ctrl+,), the same keyboard shortcuts as on Windows, English and Bahasa Indonesia.
+- Sound goes through GStreamer to PipeWire or PulseAudio at each file's own sample rate. The WASAPI exclusive mode of the Windows version has no Linux equivalent here; choose the output device in the system's sound settings.
+
+**Your data:** settings, favorites and playlists are in `~/.config/graxear`, the song list and cover thumbnails in `~/.cache/graxear`. With a `portable.txt` file next to `graxear.sh` (from the .tar.gz), everything stays in a `Graxear-data` folder there instead.
+
+**Building:** `bash linux/build-packages.sh` makes the .deb (needs `dpkg-deb`), the .rpm (needs `rpmbuild`) and the .tar.gz in `dist-linux`. To run from the source: `cd linux && python3 -m graxear`. GitHub Actions also runs a self-test on every push: it starts the real window on a virtual screen, plays test files (gapless join, ReplayGain, equalizer, seeking), talks to it through MPRIS, and test-installs the packages on Ubuntu, Debian, Fedora and Arch. The Linux version number is `VERSION` in `linux/graxear/__init__.py`.
+
 ## Keyboard
 
 | Key | Action |
@@ -125,9 +152,10 @@ The installer's source is `installer\Setup.cs`. The version number is `AppInfo.V
 
 Graxear's player, interface and audio output are built on Windows-only parts (WPF, WASAPI, Media Foundation). Bringing it to other systems means writing a new app:
 
-- **macOS / Linux**: a port to a cross-platform toolkit (for example Avalonia UI on .NET 8) with a cross-platform audio backend. Discord Rich Presence works the same way there.
+- **macOS**: not available yet. It would need its own app (the Linux version's GTK and GStreamer can run on a Mac, but not as a normal Mac app).
+- **Linux**: available; see [Linux](#linux).
 - **Android**: available; see [Android](#android).
 
 ## License
 
-[MIT](LICENSE). Graxear uses [NAudio](https://github.com/naudio/NAudio) (MIT); see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). Graxear is not affiliated with Discord, Spotify, YouTube, Apple, Deezer or freeimage.host.
+[MIT](LICENSE). Graxear uses [NAudio](https://github.com/naudio/NAudio) (MIT); see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The Linux version uses the system's GTK and PyGObject (LGPL), GStreamer (LGPL) and [Mutagen](https://github.com/quodlibet/mutagen) (GPL-2.0-or-later); they are installed by your distribution, not included in Graxear's files. Graxear is not affiliated with Discord, Spotify, YouTube, Apple, Deezer or freeimage.host.

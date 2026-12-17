@@ -36,3 +36,13 @@ Online services used by Graxear (only while Discord Rich Presence is on)
 
 Graxear is not affiliated with or endorsed by Discord, Apple, Deezer, Spotify,
 YouTube or freeimage.host.
+
+Linux version
+-------------
+The Linux version (the "linux" folder and the .deb / .rpm / .tar.gz downloads) contains only Graxear's own
+code and icons. It uses these libraries from the user's Linux distribution, which are not included in
+Graxear's files:
+  - GTK 3 and PyGObject (GNU LGPL 2.1 or later)
+  - GStreamer and its plugins (GNU LGPL 2.1 or later)
+  - Mutagen (GNU GPL 2.0 or later), https://github.com/quodlibet/mutagen
+  - pycairo (GNU LGPL 2.1 / MPL 1.1)
