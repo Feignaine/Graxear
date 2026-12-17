@@ -78,6 +78,9 @@ def wait(text, seconds=20, last=False):
         point = find(text, last)
         if point:
             return point
+        if find("~isn't responding"): # the emulator's own apps; not ours
+            x, y = find("Wait") or (0, 0)
+            adb("shell", "input", "tap", str(x), str(y))
         if time.time() > deadline:
             print(f"NOT FOUND: {text!r}. On screen: {texts()}")
             sys.exit(1)
@@ -93,10 +96,10 @@ def main():
         adb("shell", "input", "tap", str(x), str(y))
         time.sleep(1.2)
     elif command == "scrollto":
-        for _ in range(8):
+        for _ in range(14):
             if find(args[0]):
                 return
-            adb("shell", "input", "swipe", "540", "1500", "540", "700", "400")
+            adb("shell", "input", "swipe", "540", "1500", "540", "1000", "700")
             time.sleep(1)
         wait(args[0], 2)
     elif command == "shot":
@@ -110,7 +113,7 @@ def main():
         adb("shell", "input", "swipe", str(width // 2), str(int(height * start)), str(width // 2), str(int(height * end)), "200")
         time.sleep(1.5)
     elif command == "selected":
-        print(next((n.get("text") for n in nodes() if n.get("selected") == "true" and n.get("text")), ""))
+        print(next((n.get("text") for n in nodes() if "true" in (n.get("selected"), n.get("checked")) and n.get("text")), ""))
     elif command == "texts":
         print(texts())
     else:

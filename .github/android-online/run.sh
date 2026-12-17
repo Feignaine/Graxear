@@ -10,6 +10,7 @@ pass() { echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
 # "PlaybackState {state=PLAYING(3), ..." (newer Android) or "PlaybackState {state=3, ..." (older).
 session_state() { adb shell dumpsys media_session | grep -oE 'PlaybackState \{state=[A-Z_]*\(?[0-9]+' | head -1 | grep -oE '[0-9]+$'; }
+home() { for _ in 1 2 3 4 5; do [ -n "$(python3 .github/android-online/ui.py texts | grep "'Albums'")" ] && return; adb shell input keyevent 4; sleep 1; done; }
 expect_playing() {
   local state=""
   for _ in $(seq 1 20); do
@@ -26,6 +27,8 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 # Two songs on the phone: one with timed lyrics inside, one whose lyrics are only on lrclib.net.
 adb push local-music /sdcard/Music/
 adb shell content call --method scan_volume --uri content://media --arg external_primary > /dev/null
+# No "Pixel Launcher isn't responding" dialogs over the app on a slow emulator.
+adb shell settings put global hide_error_dialogs 1
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity
 sleep 6
@@ -69,32 +72,6 @@ for _ in 1 2; do adb shell input keyevent 87; sleep 2; seen="$seen
 $(now_playing)"; done
 if [ "$(echo "$seen" | sort -u | grep -c Cloud)" = "3" ]; then pass "shuffle played all three songs"; else fail "shuffle played:" $seen; fi
 
-echo "== Radio =="
-adb shell input keyevent 4
-sleep 1
-ui tap Radio
-ui tap "Search stations"
-adb shell input text "groove%ssalad"
-adb shell input keyevent 66
-ui wait "~Groove Salad" 60
-ui shot 07-radio-list
-ui tap "~Groove Salad"
-expect_playing "radio station"
-sleep 8
-ui tap "~Groove Salad" 10 last
-sleep 2
-if python3 .github/android-online/ui.py wait "● LIVE" 10; then pass "player shows LIVE"; else fail "player does not show LIVE"; fi
-ui shot 08-radio-player
-adb shell dumpsys media_session | grep -i -m3 "metadata\|description" | tee out/radio-metadata.txt
-
-echo "== Saved stations =="
-adb shell input keyevent 4
-sleep 1
-ui tap "Save station"
-ui tap Saved
-if python3 .github/android-online/ui.py wait "~Groove Salad" 10; then pass "station saved"; else fail "station not in Saved"; fi
-ui shot 09-radio-saved
-
 echo "== Calls =="
 # The helper app behaves like Discord or WhatsApp: it takes the audio focus and switches to call mode.
 call() { adb shell am start -W -n io.github.feignaine.fakecall/.Main --es do "$1" > /dev/null; sleep "${2:-5}"; }
@@ -106,6 +83,7 @@ graxear_audio() {
 }
 adb install -r fakecall.apk
 # A song from the server: public radio stations sometimes refuse GitHub's computers.
+home
 ui tap Albums
 ui tap "Server Album"
 ui tap Play
@@ -140,8 +118,31 @@ call end 1
 adb shell am start -W -n $PKG/.MainActivity > /dev/null
 sleep 2
 
+echo "== Radio =="
+home
+ui tap Radio
+ui tap "Search stations"
+adb shell input text "groove%ssalad"
+adb shell input keyevent 66
+ui wait "~Groove Salad" 60
+ui shot 07-radio-list
+ui tap "~Groove Salad"
+expect_playing "radio station"
+sleep 8
+ui tap "~Groove Salad" 10 last
+sleep 2
+if python3 .github/android-online/ui.py wait "● LIVE" 10; then pass "player shows LIVE"; else fail "player does not show LIVE"; fi
+ui shot 08-radio-player
+adb shell dumpsys media_session | grep -i -m3 "metadata\|description" | tee out/radio-metadata.txt
+
+echo "== Saved stations =="
+home
+ui tap "Save station"
+ui tap Saved
+if python3 .github/android-online/ui.py wait "~Groove Salad" 10; then pass "station saved"; else fail "station not in Saved"; fi
+ui shot 09-radio-saved
+
 echo "== Swiping, file name and sound device =="
-home() { for _ in 1 2 3 4 5; do [ -n "$(python3 .github/android-online/ui.py texts | grep "'Albums'")" ] && return; adb shell input keyevent 4; sleep 1; done; }
 see() { if python3 .github/android-online/ui.py wait "$1" "${3:-15}"; then pass "$2"; else fail "$2"; fi; }
 home
 ui tap Albums
@@ -177,6 +178,29 @@ tapped=$(line_number)
 if [ "$tapped" -ge "${next#Baris }" ] 2> /dev/null || [ "$tapped" = "$(echo "${next#Baris }" | sed 's/^0*//')" ]; then pass "tapping a line jumps to it"; else fail "tapped '$next', now at '$tapped'"; fi
 ui swipe down 0.12
 ui shot 14-after-lyrics
+home
+ui tap Settings
+ui scrollto "Folder with .lrc files"
+ui tap Choose
+ui tap "~use this folder"
+ui tap "~allow"
+see "~Music" "the .lrc folder is chosen"
+ui shot 14b-lrc-folder
+home
+ui tap Songs
+ui tap "Punya LRC"
+ui swipe up 0.94
+ui tap Lyrics
+see "~Samping 0" "lyrics from an .lrc file next to the song"
+check_lyrics "the .lrc file"
+see "Lyrics options" "lyrics menu"
+ui tap "Lyrics options"
+ui tap "Adjust timing"
+before=$(line_number)
+for _ in 1 2 3 4 5 6 7 8; do ui tap Earlier; done # 4 seconds: one line further, besides the time that passed
+see "+4.0 s" "the timing can be adjusted"
+echo "line before: $before, after: $(line_number)"
+ui shot 14c-timing
 home
 ui tap Albums
 ui tap "Server Album"
@@ -252,12 +276,14 @@ sleep 2
 ui shot 29-bar-wave
 adb shell input keyevent 127
 sleep 1
+ui swipe up 0.6
 ui tap Classic
 adb shell input keyevent 4
 adb shell input keyevent 4
 sleep 1
 
 echo "== Indonesian =="
+home
 ui tap Settings
 ui tap "Bahasa Indonesia" 10
 sleep 1

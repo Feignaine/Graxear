@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -969,7 +970,9 @@ fun SettingsScreen(state: AppState) {
             // "…/tree/primary%3AMusic" is shown as "Music".
             val folder = store.lyricsFolder.takeIf { it.isNotEmpty() }?.let { Uri.parse(it).lastPathSegment?.substringAfter(':')?.ifEmpty { "/" } }
             SettingRow(tr("lyricsFolder"), (folder?.let { "$it\n" } ?: "") + tr("lyricsFolderHint"), trailing = {
-                OutlinedButton(onClick = { folderPicker.launch(null) }) { Text(tr("chooseFolder"), color = GxText) }
+                OutlinedButton(onClick = { folderPicker.launch(
+                    DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Music")
+                ) }) { Text(tr("chooseFolder"), color = GxText) }
             })
 
             OnlineSettings(state)

@@ -53,8 +53,9 @@ import kotlin.math.sin
 // ───── Swiping ─────
 
 /**
- * Swipe down to close a page, and optionally swipe up for [onUp]. Works together with the page's own scrolling: only a
- * swipe that starts where the content cannot scroll any further counts.
+ * Swipe down to close a page, and optionally swipe up for [onUp]. Works together with the page's own scrolling: in a
+ * list, only a swipe that starts where it cannot scroll any further counts. A page with [onUp] hardly scrolls (it is the
+ * player on a small screen), so there the rest of the same swipe counts too.
  */
 fun Modifier.swipeToClose(onDown: () -> Unit, onUp: (() -> Unit)? = null): Modifier = composed {
     val scope = rememberCoroutineScope()
@@ -79,7 +80,8 @@ fun Modifier.swipeToClose(onDown: () -> Unit, onUp: (() -> Unit)? = null): Modif
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput) return Offset.Zero
                 if (consumed.y != 0f) scrolledContent = true
-                if (scrolledContent || available.y == 0f || (available.y < 0f && up == null)) return Offset.Zero
+                if (available.y == 0f) return Offset.Zero
+                if (up == null && (scrolledContent || available.y < 0f)) return Offset.Zero
                 settling?.cancel()
                 offset += available.y
                 return Offset(0f, available.y)

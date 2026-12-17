@@ -39,8 +39,13 @@ jobs:
           echo "$long" > long.lrc
           ffmpeg -loglevel error -f lavfi -i "sine=frequency=200:duration=300" -metadata title="Lagu Lokal" -metadata artist="Artis Lokal" \
             -metadata album="Album Lokal" -metadata track=1 -metadata LYRICS="$long" "local-music/Lokal/01 - Lagu Lokal.flac"
+          # A song with an .lrc file next to it.
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=250:duration=300" -metadata title="Punya LRC" -metadata artist="Artis Lokal" \
+            -metadata album="Album LRC" "local-music/Lokal/03 - Punya LRC.mp3"
+          sed 's/Baris/Samping/' long.lrc > "local-music/Lokal/03 - Punya LRC.lrc"
+          ffmpeg -loglevel error -f lavfi -i color=c=0xC03028:s=400x400 -frames:v 1 cover.jpg
           # Only the tags matter to lrclib.net: this is a tone as long as the real song.
-          ffmpeg -loglevel error -f lavfi -i "sine=frequency=150:duration=355" -metadata title="Bohemian Rhapsody" -metadata artist="Queen" \
+          ffmpeg -loglevel error -f lavfi -i "sine=frequency=150:duration=355" -i cover.jpg -map 0 -map 1 -disposition:v attached_pic -metadata title="Bohemian Rhapsody" -metadata artist="Queen" \
             -metadata album="A Night at the Opera" "local-music/Lokal/02 - Online.flac"
 
       - name: Run the unit tests and build a debug APK
