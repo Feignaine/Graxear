@@ -102,7 +102,11 @@ graxear_audio() {
   adb shell dumpsys audio | grep 'AudioPlaybackConfiguration' | grep "u/pid:$uid/" | grep 'state:started' | tail -1
 }
 adb install -r fakecall.apk
-expect_playing "radio before the calls"
+# A song from the server: public radio stations sometimes refuse GitHub's computers.
+ui tap Albums
+ui tap "Server Album"
+ui tap Play
+expect_playing "song before the calls"
 call call
 expect_state 2 "setting off: a call pauses the music"
 call end
@@ -114,7 +118,7 @@ ui shot 11-settings-calls
 adb shell input keyevent 4
 for kind in call call-transient; do
   adb shell input keyevent 126
-  expect_playing "radio before $kind"
+  expect_playing "song before $kind"
   call $kind 6
   adb shell dumpsys audio > "out/audio-$kind.txt"
   grep -iq "mode.*MODE_IN_COMMUNICATION" "out/audio-$kind.txt" || fail "the helper app is not in call mode"

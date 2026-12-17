@@ -47,7 +47,7 @@ jobs:
           album="music/Cloud Artist/Server Album"
           mkdir -p "$album"
           for i in 1 2 3; do
-            ffmpeg -loglevel error -f lavfi -i "sine=frequency=$((220 * i)):duration=40" -ac 2 \
+            ffmpeg -loglevel error -f lavfi -i "sine=frequency=$((220 * i)):duration=400" -ac 2 \
               -metadata title="Cloud Song $i" -metadata artist="Cloud Artist" -metadata album_artist="Cloud Artist" \
               -metadata album="Server Album" -metadata track=$i -metadata date=2024 "$album/0$i.flac"
           done
