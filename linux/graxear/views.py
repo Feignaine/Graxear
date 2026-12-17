@@ -255,7 +255,7 @@ class SongTable(Gtk.ScrolledWindow):
         icon.set_padding(6, 0)
         column = Gtk.TreeViewColumn("", icon, icon_name=C_ICON)
         column.set_fixed_width(30)
-        column.set_sizing(Gtk.TreeViewColumnSizingMode.FIXED)
+        column.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
         self.view.append_column(column)
         specs = {
             "num": ("#", C_NUM, C_NUM_SORT, False, 1.0, 44),
