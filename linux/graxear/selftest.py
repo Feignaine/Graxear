@@ -8,10 +8,12 @@ screenshot of every screen. Results go to results.json in the given folder.
 import json
 import math
 import os
+import shutil
+import subprocess
 import threading
 import traceback
 
-from gi.repository import Gdk, Gio, GLib
+from gi.repository import Gio, GLib, Gtk
 
 from .mpris import BUS_NAME, OBJECT_PATH, PLAYER
 
@@ -47,14 +49,19 @@ class SelfTest:
         print("%s  %s  %s" % ("PASS" if ok else "FAIL", name, detail), flush=True)
 
     def shot(self, name, window=None):
-        window = window or self.app.window
-        gdk_window = window.get_window()
-        if gdk_window is None:
+        """Photographs the whole (virtual) screen with ImageMagick, so menus and popovers are included."""
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        path = os.path.join(self.folder, name + ".png")
+        if shutil.which("import"):
+            subprocess.run(["import", "-window", "root", path], check=False, timeout=30)
             return
-        width, height = gdk_window.get_width(), gdk_window.get_height()
-        pixbuf = Gdk.pixbuf_get_from_window(gdk_window, 0, 0, width, height)
-        if pixbuf is not None:
-            pixbuf.savev(os.path.join(self.folder, name + ".png"), "png", [], [])
+        import cairo
+        window = window or self.app.window
+        width, height = window.get_allocated_width(), window.get_allocated_height()
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
+        window.draw(cairo.Context(surface))
+        surface.write_to_png(path)
 
     def dbus(self, method, *args):
         """Calls our own MPRIS object from another thread (the main loop must keep running to answer)."""
@@ -93,8 +100,10 @@ class SelfTest:
                    mp3.to_dict() if mp3 else "")
         self.check("albums grouped", len(library.albums) == int(os.environ.get("GRAXEAR_SELFTEST_ALBUMS", "0")),
                    [(a.title, a.artist, len(a.tracks)) for a in library.albums])
-        yield 2.0
         win = app.window
+        win.resize(1400, 860)
+        win.move(20, 20)
+        yield 2.0
         self.shot("01-albums")
 
         album = next(a for a in library.albums if a.title == "Sunrise Sessions")
