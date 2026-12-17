@@ -22,7 +22,7 @@ install -m 755 packaging/graxear-system.sh "$ROOT/usr/bin/graxear"
 install -m 644 "data/$APP_ID.desktop" "$ROOT/usr/share/applications/"
 install -m 644 "data/$APP_ID.metainfo.xml" "$ROOT/usr/share/metainfo/"
 for icon in data/icons/hicolor/*/apps/$APP_ID.png; do
-    install -D -m 644 "$icon" "$ROOT/usr/share/$icon"
+    install -D -m 644 "$icon" "$ROOT/usr/share/${icon#data/}"
 done
 install -m 644 ../LICENSE "$ROOT/usr/share/doc/graxear/copyright"
 install -m 644 packaging/README-linux.txt "$ROOT/usr/share/doc/graxear/README"
