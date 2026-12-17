@@ -111,7 +111,6 @@ class PlayerConnection(private val context: Context) {
                     .build()
             )
             .build()
-        c.shuffleModeEnabled = false
         c.setMediaItem(item)
         c.prepare()
         c.play()
@@ -120,7 +119,8 @@ class PlayerConnection(private val context: Context) {
     fun play(songs: List<Song>, start: Int = 0, shuffled: Boolean = false) {
         val c = controller ?: return
         if (songs.isEmpty()) return
-        c.shuffleModeEnabled = shuffled
+        // Playing an album or song keeps the shuffle button as the user set it; only "Shuffle" turns it on.
+        if (shuffled) c.shuffleModeEnabled = true
         val index = if (shuffled) Random.nextInt(songs.size) else start.coerceIn(songs.indices)
         c.setMediaItems(songs.map { it.toMediaItem() }, index, 0L)
         c.prepare()

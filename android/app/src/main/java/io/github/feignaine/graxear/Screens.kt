@@ -106,7 +106,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -1112,7 +1112,7 @@ private fun ServerDialog(state: AppState, onDismiss: () -> Unit) {
 @Composable
 fun RadioTab(state: AppState) {
     val store = state.store
-    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(state.radioMode) { state.loadStations() }
     // Searching waits until typing pauses.
     LaunchedEffect(state.radioQuery) {
@@ -1127,7 +1127,7 @@ fun RadioTab(state: AppState) {
                 singleLine = true,
                 placeholder = { Text(tr("radioSearch")) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.radioQuery.isNotEmpty()) {

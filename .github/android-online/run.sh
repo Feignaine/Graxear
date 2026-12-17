@@ -56,6 +56,16 @@ sleep 4
 ui shot 06-server-playing
 if docker logs navidrome 2>&1 | grep -q "/rest/stream"; then pass "the server streamed a song"; else fail "the server got no stream request"; fi
 
+echo "== Shuffle =="
+# With shuffle on, all three songs must play, whichever comes first, and Play must leave shuffle on.
+now_playing() { adb shell dumpsys media_session | grep -o 'description=Cloud Song [0-9]' | head -1; }
+ui tap Shuffle
+sleep 2
+seen=$(now_playing)
+for _ in 1 2; do adb shell input keyevent 87; sleep 2; seen="$seen
+$(now_playing)"; done
+if [ "$(echo "$seen" | sort -u | grep -c Cloud)" = "3" ]; then pass "shuffle played all three songs"; else fail "shuffle played:" $seen; fi
+
 echo "== Radio =="
 adb shell input keyevent 4
 sleep 1

@@ -8,11 +8,13 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.ShuffleOrder
 import androidx.media3.common.MediaMetadata
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
@@ -28,6 +30,7 @@ import com.google.common.util.concurrent.ListenableFuture
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
+    private var newPlaylist = false
     private lateinit var prefs: SharedPreferences
     private var equalizer: Equalizer? = null
     private var appliedPreset = Int.MIN_VALUE
@@ -59,6 +62,16 @@ class PlaybackService : MediaSessionService() {
             .build()
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) = attachEqualizer(audioSessionId)
+
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                if (shuffleModeEnabled) shuffleFromCurrent()
+            }
+
+            override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+                if (!newPlaylist || reason != Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) return
+                newPlaylist = false
+                if (player.shuffleModeEnabled) shuffleFromCurrent()
+            }
         })
 
         val launch = packageManager.getLaunchIntentForPackage(packageName) ?: Intent(this, MainActivity::class.java)
@@ -68,6 +81,17 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             .setSessionActivity(openApp)
             .setCallback(object : MediaSession.Callback {
+                override fun onSetMediaItems(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    mediaItems: MutableList<MediaItem>,
+                    startIndex: Int,
+                    startPositionMs: Long,
+                ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+                    newPlaylist = true
+                    return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+                }
+
                 override fun onAddMediaItems(
                     mediaSession: MediaSession,
                     controller: MediaSession.ControllerInfo,
@@ -91,6 +115,15 @@ class PlaybackService : MediaSessionService() {
         prefs.registerOnSharedPreferenceChangeListener(prefsListener)
         applySkipSilence()
         attachEqualizer(player.audioSessionId)
+    }
+
+    /** The current song first, then all others in random order. Otherwise songs "before" it would never play. */
+    private fun shuffleFromCurrent() {
+        val count = player.mediaItemCount
+        if (count < 2) return
+        val current = player.currentMediaItemIndex
+        val order = intArrayOf(current) + (0 until count).filter { it != current }.shuffled()
+        player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order, System.nanoTime()))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
