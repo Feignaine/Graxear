@@ -86,7 +86,7 @@ echo "== Indonesian =="
 ui tap Settings
 ui tap "Bahasa Indonesia" 10
 sleep 1
-ui scrollto "Server musik"
+ui scrollto "3 lagu di server"
 ui shot 10-settings-id
 
 adb logcat -d > out/logcat.txt

@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -105,6 +106,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -667,7 +669,7 @@ fun MiniPlayer(state: AppState) {
             IconButton(onClick = { player.togglePlay() }) {
                 Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = tr("play"), tint = GxText)
             }
-            IconButton(onClick = { player.next() }) {
+            if (!player.isRadio) IconButton(onClick = { player.next() }) {
                 Icon(Icons.Filled.SkipNext, contentDescription = null, tint = GxText)
             }
         }
@@ -782,11 +784,13 @@ fun PlayerScreen(state: AppState) {
             Text(formatTime(duration), color = GxMuted, fontSize = 12.sp)
         }
         Spacer(Modifier.height(12.dp))
+        // A radio station is one endless stream: only play/pause makes sense.
+        val radio = player.isRadio
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { player.toggleShuffle() }) {
+            if (!radio) IconButton(onClick = { player.toggleShuffle() }) {
                 Icon(Icons.Filled.Shuffle, contentDescription = tr("shuffle"), tint = if (player.shuffle) GxLime else GxMuted)
             }
-            IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {
+            if (!radio) IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {
                 Icon(Icons.Filled.SkipPrevious, contentDescription = null, tint = GxText, modifier = Modifier.size(36.dp))
             }
             Box(
@@ -800,10 +804,10 @@ fun PlayerScreen(state: AppState) {
                     modifier = Modifier.size(40.dp),
                 )
             }
-            IconButton(onClick = { player.next() }, modifier = Modifier.size(56.dp)) {
+            if (!radio) IconButton(onClick = { player.next() }, modifier = Modifier.size(56.dp)) {
                 Icon(Icons.Filled.SkipNext, contentDescription = null, tint = GxText, modifier = Modifier.size(36.dp))
             }
-            IconButton(onClick = { player.cycleRepeat() }) {
+            if (!radio) IconButton(onClick = { player.cycleRepeat() }) {
                 Icon(
                     if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
                     contentDescription = null,
@@ -1108,6 +1112,7 @@ private fun ServerDialog(state: AppState, onDismiss: () -> Unit) {
 @Composable
 fun RadioTab(state: AppState) {
     val store = state.store
+    val focus = LocalFocusManager.current
     LaunchedEffect(state.radioMode) { state.loadStations() }
     // Searching waits until typing pauses.
     LaunchedEffect(state.radioQuery) {
@@ -1121,6 +1126,8 @@ fun RadioTab(state: AppState) {
                 onValueChange = { state.radioQuery = it },
                 singleLine = true,
                 placeholder = { Text(tr("radioSearch")) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.radioQuery.isNotEmpty()) {
