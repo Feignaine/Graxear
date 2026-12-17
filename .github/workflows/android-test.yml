@@ -1,0 +1,61 @@
+# Installs a released Graxear APK on Android emulators and opens it, to check that it installs and starts.
+name: Android install test
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to test
+        default: v1.0.0
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [26, 34]
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Download the APK from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern '*.apk' --dir apk
+          ls -la apk
+
+      - name: Install and start on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: ${{ matrix.api-level >= 30 && 'google_apis' || 'default' }}
+          disable-animations: true
+          script: |
+            mkdir -p out
+            adb install -r apk/*.apk 2>&1 | tee out/install.txt
+            adb shell pm list packages | grep graxear | tee out/package.txt
+            adb logcat -c
+            adb shell am start -W -n io.github.feignaine.graxear/.MainActivity 2>&1 | tee out/start.txt
+            sleep 8
+            adb exec-out screencap -p > out/screen-1.png
+            adb shell pm grant io.github.feignaine.graxear android.permission.READ_MEDIA_AUDIO 2>/dev/null || adb shell pm grant io.github.feignaine.graxear android.permission.READ_EXTERNAL_STORAGE
+            adb shell am force-stop io.github.feignaine.graxear
+            adb shell am start -W -n io.github.feignaine.graxear/.MainActivity
+            sleep 8
+            adb exec-out screencap -p > out/screen-2.png
+            adb shell pidof io.github.feignaine.graxear | tee out/pid.txt
+            adb logcat -d -b crash > out/crash.txt || true
+            adb logcat -d > out/logcat.txt || true
+            grep -E "FATAL|AndroidRuntime" out/logcat.txt | head -40 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-test-api${{ matrix.api-level }}
+          path: out/
