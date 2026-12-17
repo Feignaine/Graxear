@@ -86,9 +86,8 @@ class LyricsTest {
         val files = System.getenv("GRAXEAR_TEST_MEDIA")?.let { File(it).listFiles() }
         assumeTrue(files != null)
         assertEquals(setOf("flac", "mp3", "m4a", "ogg", "opus"), files!!.map { it.extension }.toSet())
-        for (file in files) {
-            val text = file.inputStream().channel.use { TagLyrics.read(it) }
-            assertEquals(file.name, listOf(1000L, 3000L, 5500L), Lrc.parse(text ?: "")?.lines?.map { it.timeMs })
-        }
+        val expected = listOf(1000L, 3000L, 5500L)
+        val found = files.associate { file -> file.extension to Lrc.parse(file.inputStream().channel.use { TagLyrics.read(it) } ?: "")?.lines?.map { it.timeMs } }
+        assertEquals(files.associate { it.extension to expected }, found)
     }
 }

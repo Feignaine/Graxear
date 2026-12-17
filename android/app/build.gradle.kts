@@ -52,6 +52,9 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        unitTests.all { it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+    }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }

@@ -31,8 +31,9 @@ jobs:
           lyrics=$'[00:01.00]Satu\n[00:03.00]Dua\n[00:05.50]Tiga'
           for type in flac mp3 m4a ogg opus; do
             codec=""; [ $type = ogg ] && codec="-c:a libvorbis"
-            ffmpeg -loglevel error -f lavfi -i "sine=duration=7" $codec -metadata title=Tes -metadata LYRICS="$lyrics" tag-test/tes.$type
+            ffmpeg -nostdin -loglevel error -f lavfi -i "sine=duration=7" $codec -metadata title=Tes -metadata LYRICS="$lyrics" tag-test/tes.$type
           done
+          mkdir -p out && cp -r tag-test out/
           # "Baris 01" at 0:04, "Baris 02" at 0:08 and so on.
           long=$(for i in $(seq 1 99); do printf '[%02d:%02d.00]Baris %02d\n' $((i * 4 / 60)) $((i * 4 % 60)) $i; done)
           echo "$long" > long.lrc
