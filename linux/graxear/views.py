@@ -365,6 +365,8 @@ class SongTable(Gtk.ScrolledWindow):
         return [self.tracks[i] for i in self.selected()]
 
     def select_indexes(self, indexes):
+        if self.view.get_model() is None:
+            return
         selection = self.view.get_selection()
         selection.unselect_all()
         first = None
@@ -378,6 +380,8 @@ class SongTable(Gtk.ScrolledWindow):
             self.view.set_cursor(first, None, False)
 
     def scroll_to_playing(self):
+        if self.view.get_model() is None:
+            return
         for row in self.store:
             if row[C_ICON]:
                 self.view.scroll_to_cell(row.path, None, True, 0.3, 0)
@@ -485,9 +489,11 @@ def collection_detail(tracks, year=0):
         parts.append(str(year))
     parts.append(tf("songCount", len(tracks)))
     total = sum(t_.duration for t_ in tracks)
-    if total:
+    if total >= 60:
         minutes = int(round(total / 60.0))
         parts.append(tf("hoursMinutes", minutes // 60, minutes % 60) if minutes >= 60 else tf("minutes", minutes))
+    elif total > 0:
+        parts.append(format_time(total))
     codecs = sorted({t_.codec for t_ in tracks if t_.codec})
     if codecs and len(codecs) <= 2:
         parts.append(" / ".join(codecs))

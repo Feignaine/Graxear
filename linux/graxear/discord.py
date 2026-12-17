@@ -89,10 +89,17 @@ class DiscordPresence:
             if self.on_status is not None:
                 self.on_status(status)
 
-    def _wait(self, seconds=None):
+    def _wait(self, seconds=None, wake_on_activity=True):
+        """Sleeps until the time is up, the settings change, Graxear closes, or (optionally) a new
+        activity arrives. Never returns early otherwise, so the thread does not spin."""
+        deadline = None if seconds is None else time.monotonic() + seconds
         with self.gate:
-            if not self.dirty and not self.closing:
-                self.gate.wait(seconds)
+            version = self.version
+            while not self.closing and self.version == version and not (wake_on_activity and self.dirty):
+                remaining = None if deadline is None else deadline - time.monotonic()
+                if remaining is not None and remaining <= 0:
+                    break
+                self.gate.wait(remaining)
 
     def _run(self):
         connected_version = -1
@@ -128,7 +135,7 @@ class DiscordPresence:
                     continue
                 delay = next_attempt - time.monotonic()
                 if delay > 0:
-                    self._wait(delay)
+                    self._wait(delay, wake_on_activity=False)
                     continue
                 result = self._connect(client_id)
                 if result is None:
@@ -153,7 +160,7 @@ class DiscordPresence:
             while self.send_times and now - self.send_times[0] > 20:
                 self.send_times.popleft()
             if len(self.send_times) >= 5:
-                self._wait(self.send_times[0] + 20.5 - now)
+                self._wait(self.send_times[0] + 20.5 - now, wake_on_activity=False)
                 continue
             with self.gate:
                 self.dirty = False

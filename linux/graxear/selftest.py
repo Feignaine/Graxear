@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 import traceback
 
 from gi.repository import Gio, GLib
@@ -32,6 +33,11 @@ class SelfTest:
         GLib.timeout_add(300, self.step)
 
     def step(self):
+        started = time.monotonic()
+        late = started - getattr(self, "due", started)
+        if late > 1.0:
+            # The main loop was blocked; the program would feel stuck. Report it.
+            self.check("main loop responsive", False, "a step started %.1f s late" % late)
         try:
             delay = next(self.steps)
         except StopIteration:
@@ -41,6 +47,7 @@ class SelfTest:
             self.check("no exception", False, traceback.format_exc())
             self.finish()
             return False
+        self.due = time.monotonic() + delay
         GLib.timeout_add(int(delay * 1000), self.step)
         return False
 
@@ -54,6 +61,7 @@ class SelfTest:
         if shutil.which("xwd"):
             # xwd is instant; the pictures are turned into PNG files at the end.
             subprocess.run(["xwd", "-root", "-silent", "-out", path[:-4] + ".xwd"], check=False, timeout=30)
+            self.due = time.monotonic()
             return
         import cairo
         window = window or self.app.window

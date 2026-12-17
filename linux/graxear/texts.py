@@ -19,6 +19,9 @@ def t(key):
 
 
 def tf(key, *args):
+    """Formats a text; counts of exactly one use the "...One" text when there is one (1 album, not 1 albums)."""
+    if args and args[0] == 1 and (key + "One") in EN:
+        key = key + "One"
     try:
         return t(key) % args
     except (TypeError, ValueError):
@@ -32,6 +35,7 @@ EN = {
     "settings": "Settings", "settingsTip": "Settings (Ctrl+,)", "addFolderTip": "Add a music folder (Ctrl+O)",
     "albumKicker": "ALBUM", "artistKicker": "ARTIST", "playlistKicker": "PLAYLIST",
     "albumCount": "%d albums", "artistCount": "%d artists", "songCount": "%d songs",
+    "albumCountOne": "1 album", "artistCountOne": "1 artist", "songCountOne": "1 song",
     "minutes": "%d min", "hoursMinutes": "%d h %d min",
     "unknownArtist": "Unknown artist", "unknownAlbum": "Unknown album", "variousArtists": "Various artists",
     "colTitle": "Title", "colArtist": "Artist", "colAlbum": "Album", "colYear": "Year", "colFormat": "Format", "colTime": "Time",
@@ -113,6 +117,7 @@ ID = {
     "settings": "Pengaturan", "settingsTip": "Pengaturan (Ctrl+,)", "addFolderTip": "Tambah folder musik (Ctrl+O)",
     "albumKicker": "ALBUM", "artistKicker": "ARTIS", "playlistKicker": "PLAYLIST",
     "albumCount": "%d album", "artistCount": "%d artis", "songCount": "%d lagu",
+    "albumCountOne": "1 album", "artistCountOne": "1 artis", "songCountOne": "1 lagu",
     "minutes": "%d mnt", "hoursMinutes": "%d j %d mnt",
     "unknownArtist": "Artis tidak diketahui", "unknownAlbum": "Album tidak diketahui", "variousArtists": "Berbagai artis",
     "colTitle": "Judul", "colArtist": "Artis", "colAlbum": "Album", "colYear": "Tahun", "colFormat": "Format", "colTime": "Durasi",

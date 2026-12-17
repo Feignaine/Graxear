@@ -15,6 +15,230 @@
 @define-color theme_selected_bg_color @gx_lime_dark;
 @define-color theme_selected_fg_color @gx_text;
 
+/* Graxear's style sheet only applies inside Graxear, so common widgets are styled here too:
+   the program then looks the same on every desktop theme, light or dark. */
+
+window, dialog, messagedialog, .background {
+    background-color: @gx_bg;
+    color: @gx_text;
+}
+
+headerbar, .titlebar {
+    background-image: none;
+    background-color: @gx_panel;
+    border-color: @gx_border;
+    color: @gx_text;
+    box-shadow: none;
+}
+
+headerbar .title {
+    color: @gx_text;
+    font-weight: bold;
+}
+
+headerbar .subtitle {
+    color: @gx_muted;
+}
+
+button {
+    background-image: none;
+    background-color: #262c31;
+    color: @gx_text;
+    border: 1px solid #343a40;
+    border-radius: 8px;
+    box-shadow: none;
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+}
+
+button:hover {
+    background-color: #2f363c;
+}
+
+button:active, button:checked {
+    background-color: #353d44;
+}
+
+button:disabled {
+    background-color: #1d2125;
+    color: #5f686e;
+}
+
+button.flat, button.titlebutton {
+    background-color: transparent;
+    border-color: transparent;
+}
+
+button.flat:hover, button.titlebutton:hover {
+    background-color: alpha(@gx_text, 0.08);
+}
+
+button.flat:disabled {
+    background-color: transparent;
+}
+
+button.suggested-action {
+    background-color: @gx_lime;
+    border-color: @gx_lime;
+    color: @gx_on_lime;
+}
+
+button.suggested-action:hover {
+    background-color: #c8f78d;
+}
+
+button.suggested-action image {
+    color: @gx_on_lime;
+}
+
+button.destructive-action {
+    background-color: #b8413a;
+    border-color: #b8413a;
+    color: #ffffff;
+}
+
+entry {
+    background-image: none;
+    background-color: @gx_card;
+    color: @gx_text;
+    border: 1px solid #343a40;
+    box-shadow: none;
+}
+
+entry:focus {
+    border-color: @gx_lime;
+}
+
+entry image {
+    color: @gx_muted;
+}
+
+popover, popover.background {
+    background-color: @gx_card;
+    color: @gx_text;
+    border: 1px solid #343a40;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+menu, .menu, .context-menu {
+    background-color: @gx_card;
+    color: @gx_text;
+    border: 1px solid #343a40;
+    padding: 4px 0;
+}
+
+menuitem {
+    padding: 6px 14px;
+    color: @gx_text;
+}
+
+menuitem:hover {
+    background-color: @gx_lime_dark;
+    color: @gx_text;
+}
+
+menuitem:disabled, menuitem:disabled label {
+    color: #5f686e;
+}
+
+menu separator, .menu separator {
+    background-color: #343a40;
+    margin: 4px 0;
+}
+
+menu arrow {
+    color: @gx_muted;
+}
+
+tooltip, tooltip.background {
+    background-color: #262c31;
+    color: @gx_text;
+    border: 1px solid #343a40;
+}
+
+tooltip label {
+    color: @gx_text;
+}
+
+switch {
+    background-image: none;
+    background-color: #33393e;
+    border-color: #343a40;
+    color: @gx_text;
+}
+
+switch slider {
+    background-image: none;
+    background-color: #f2f4f4;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+scale trough {
+    background-image: none;
+    background-color: #33393e;
+    border: none;
+}
+
+scale highlight {
+    background-image: none;
+    background-color: @gx_lime;
+    border: none;
+}
+
+scale slider {
+    background-image: none;
+    background-color: #f2f4f4;
+    border: none;
+    box-shadow: none;
+}
+
+scale marks indicator {
+    color: #5a636a;
+}
+
+scrollbar, scrollbar trough {
+    background-color: transparent;
+    border: none;
+}
+
+scrollbar slider {
+    background-color: #3a4147;
+    border: none;
+    border-radius: 4px;
+    min-width: 7px;
+    min-height: 7px;
+}
+
+scrollbar slider:hover, scrollbar slider:active {
+    background-color: #5a636a;
+}
+
+check, radio {
+    background-image: none;
+    background-color: @gx_card;
+    border-color: #5a636a;
+    color: @gx_on_lime;
+}
+
+check:checked, radio:checked {
+    background-color: @gx_lime;
+    border-color: @gx_lime;
+}
+
+separator {
+    background-color: @gx_border;
+}
+
+list, row {
+    background-color: transparent;
+}
+
+selection {
+    background-color: @gx_lime_dark;
+    color: @gx_text;
+}
+
 window.gx-window, .gx-settings, .gx-content, .gx-content scrolledwindow, .gx-content viewport {
     background-color: @gx_bg;
     color: @gx_text;
