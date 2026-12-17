@@ -106,6 +106,8 @@ expect_playing "radio before the calls"
 call call
 expect_state 2 "setting off: a call pauses the music"
 call end
+adb shell am start -W -n $PKG/.MainActivity > /dev/null # the helper app covers the screen
+sleep 2
 ui tap Settings
 ui tap "Keep playing during calls"
 ui shot 11-settings-calls
