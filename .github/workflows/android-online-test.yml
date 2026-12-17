@@ -1,0 +1,75 @@
+# Tests streaming on an Android emulator: a Navidrome music server with three test songs runs on the host,
+# Graxear connects to it and plays an album, then plays an internet radio station. See .github/android-online.
+name: Android online test
+
+on:
+  push:
+    branches: [online]
+    paths: ['android/**', '.github/android-online/**', '.github/workflows/android-online-test.yml']
+  workflow_dispatch:
+
+jobs:
+  online:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build a debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Start a Navidrome server with test music
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          album="music/Cloud Artist/Server Album"
+          mkdir -p "$album"
+          for i in 1 2 3; do
+            ffmpeg -loglevel error -f lavfi -i "sine=frequency=$((220 * i)):duration=40" -ac 2 \
+              -metadata title="Cloud Song $i" -metadata artist="Cloud Artist" -metadata album_artist="Cloud Artist" \
+              -metadata album="Server Album" -metadata track=$i -metadata date=2024 "$album/0$i.flac"
+          done
+          docker run -d --name navidrome -p 4533:4533 -v "$PWD/music:/music:ro" -e ND_LOGLEVEL=debug deluan/navidrome:latest
+          for i in $(seq 1 60); do curl -sf http://localhost:4533/ping > /dev/null && break; sleep 1; done
+          curl -sf -X POST -H 'Content-Type: application/json' \
+            -d '{"username":"graxear","password":"graxearTest1"}' http://localhost:4533/auth/createAdmin > /dev/null
+          api="u=graxear&p=graxearTest1&v=1.16.1&c=ci&f=json"
+          curl -sf "http://localhost:4533/rest/startScan.view?$api" > /dev/null || true
+          for i in $(seq 1 60); do
+            count=$(curl -sf "http://localhost:4533/rest/search3.view?$api&query=&songCount=50" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['subsonic-response'].get('searchResult3',{}).get('song',[])))" || echo 0)
+            [ "$count" = "3" ] && break
+            sleep 2
+          done
+          echo "Songs on the server: $count"
+          [ "$count" = "3" ]
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the test on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash .github/android-online/run.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-online-test
+          path: out/
