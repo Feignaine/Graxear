@@ -292,7 +292,7 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         if self.window is not None:
             track = self.player.current
             name = track.name if track else ""
-            if "not a bot" in message.lower():
+            if "not a bot" in message.lower() or "web page instead" in message.lower():
                 message = t("ytBlocked")
             self.window.toast(tf("playError", name, message) if name else message)
 

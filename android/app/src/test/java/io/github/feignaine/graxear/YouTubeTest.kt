@@ -51,6 +51,10 @@ class YouTubeTest {
         } catch (e: org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException) {
             // YouTube refuses to play for data-center addresses such as GitHub's; phones are not affected.
             println("SKIPPED streaming: " + e.message)
+        } catch (e: org.schabi.newpipe.extractor.exceptions.ParsingException) {
+            // The same refusal can also come as a web page ("Got HTML document") instead of a message.
+            if (e.message?.contains("HTML", ignoreCase = true) != true) throw e
+            println("SKIPPED streaming: " + e.message)
         }
 
         val radio = YouTube.radio(first)

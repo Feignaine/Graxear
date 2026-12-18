@@ -322,7 +322,7 @@ python3 .github/android-online/ui.py texts | tee out/online-results.txt
 ui tap "~Kali Kedua"
 sleep 10
 # YouTube refuses to play for data-center addresses such as GitHub's ("confirm you're not a bot"); phones are not affected.
-yt_blocked() { adb logcat -d | grep -qiE "not a bot|blocked anonymous"; }
+yt_blocked() { adb logcat -d | grep -qiE "not a bot|blocked anonymous|Got HTML document"; }
 if yt_blocked; then
   echo "SKIP: YouTube blocks playback from GitHub's network; checking the message instead"
   ui shot 31b-online-blocked

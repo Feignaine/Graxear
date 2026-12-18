@@ -136,11 +136,18 @@ def _post(url, body, headers):
         request.add_header(key, value)
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
-            return json.loads(response.read().decode("utf-8"))
+            text = response.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as error:
         if error.code == 429:
             raise YouTubeBlocked("HTTP 429") from error
         raise
+    if text.lstrip().startswith("<"):
+        # A web page instead of an answer: YouTube refuses this network (as with "confirm you're not a bot").
+        raise YouTubeBlocked("YouTube sent a web page instead of an answer.")
+    try:
+        return json.loads(text)
+    except ValueError as error:
+        raise OSError("YouTube sent an answer Graxify does not understand.") from error
 
 
 def _dig(node, *path):

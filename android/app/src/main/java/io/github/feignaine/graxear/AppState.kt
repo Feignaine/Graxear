@@ -118,7 +118,8 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         // Server songs at full quality on Wi-Fi, at the chosen bit rate on mobile data.
         ServerLinks.maxBitRateProvider = { if (isMetered()) store.mobileBitRate else 0 }
         player.onError = { message ->
-            val blocked = message.contains("not a bot", true) || message.contains("blocked anonymous", true)
+            val blocked = message.contains("not a bot", true) || message.contains("blocked anonymous", true) ||
+                message.contains("Got HTML document", true)
             toast(t("playError") + ": " + if (blocked) t("ytBlocked") else message)
         }
         if (store.server != null && serverCache.exists()) {

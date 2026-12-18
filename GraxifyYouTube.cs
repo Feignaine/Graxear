@@ -394,7 +394,12 @@ internal static class YouTubeMusic
         {
             using (WebResponse response = request.GetResponse())
             using (StreamReader reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
-                return Web.ParseJson(reader.ReadToEnd());
+            {
+                string text = reader.ReadToEnd();
+                // A web page instead of an answer: YouTube refuses this network (as with "confirm you're not a bot").
+                if (text.TrimStart().StartsWith("<")) throw new YouTubeBlockedException("YouTube sent a web page instead of an answer.");
+                return Web.ParseJson(text);
+            }
         }
         catch (WebException ex)
         {
