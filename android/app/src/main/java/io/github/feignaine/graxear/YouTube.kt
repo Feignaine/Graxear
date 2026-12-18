@@ -1,0 +1,241 @@
+package io.github.feignaine.graxear
+
+import android.net.Uri
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
+import org.schabi.newpipe.extractor.InfoItem
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.Page
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request
+import org.schabi.newpipe.extractor.downloader.Response
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
+import org.schabi.newpipe.extractor.linkhandler.SearchQueryHandler
+import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
+import org.schabi.newpipe.extractor.search.SearchInfo
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
+import java.util.zip.GZIPInputStream
+
+/** Paths of songs from YouTube Music start with this, followed by the video ID. */
+const val YouTubePrefix = "yt:"
+
+/** Media URIs of those songs ("ytm:<video ID>"); the player turns them into a real stream link just before playing. */
+const val YouTubeScheme = "ytm"
+
+/** One page of search results; [more] fetches the next one. */
+class YouTubeResults(val songs: List<Song>, private val handler: SearchQueryHandler?, private val next: Page?) {
+    val hasMore: Boolean get() = handler != null && Page.isValid(next)
+
+    fun more(): YouTubeResults {
+        val h = handler ?: return YouTubeResults(emptyList(), null, null)
+        val page = SearchInfo.getMoreItems(ServiceList.YouTube, h, next)
+        return YouTubeResults(page.items.mapNotNull(YouTube::toSong), h, page.nextPage)
+    }
+}
+
+/**
+ * Streaming from YouTube Music through NewPipeExtractor: search, song radio and the audio link of a song.
+ * Nothing is downloaded to files; the player streams the audio like any other online song.
+ */
+object YouTube {
+    private const val BrowserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+
+    @Volatile
+    private var ready = false
+
+    private fun init() {
+        if (ready) return
+        synchronized(this) {
+            if (ready) return
+            val locale = Locale.getDefault()
+            val country = locale.country.takeIf { it.length == 2 } ?: "ID"
+            NewPipe.init(Fetcher, Localization(if (locale.language == "in") "id" else locale.language, country), ContentCountry(country))
+            ready = true
+        }
+    }
+
+    /** The video ID of a YouTube song, or null for other songs. */
+    fun idOf(song: Song): String? = if (song.path.startsWith(YouTubePrefix)) song.path.removePrefix(YouTubePrefix) else null
+
+    fun search(query: String): YouTubeResults {
+        init()
+        val service = ServiceList.YouTube
+        val handler = service.searchQHFactory.fromQuery(query, listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS), "")
+        val info = SearchInfo.getInfo(service, handler)
+        if (info.relatedItems.isEmpty() && info.errors.isNotEmpty()) throw IOException(info.errors.first().message ?: "Search failed")
+        return YouTubeResults(info.relatedItems.mapNotNull(::toSong), handler, info.nextPage)
+    }
+
+    /** Songs like this one (YouTube Music's "song radio"), starting with the song itself. */
+    fun radio(song: Song): List<Song> {
+        init()
+        val id = idOf(song) ?: return listOf(song)
+        val info = PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$id&list=RDAMVM$id")
+        val songs = info.relatedItems.mapNotNull(::toSong).filter { it.path != song.path }
+        return listOf(song) + songs.distinctBy { it.path }
+    }
+
+    fun toSong(item: InfoItem): Song? {
+        if (item !is StreamInfoItem) return null
+        val id = videoId(item.url) ?: return null
+        val artist = (item.uploaderName ?: "").removeSuffix(" - Topic").trim()
+        val cover = item.thumbnails.maxByOrNull { it.height * it.width }?.url?.let(::bigCover)
+        return song(id, item.name ?: id, artist, item.duration.coerceAtLeast(0) * 1000, cover)
+    }
+
+    fun song(id: String, title: String, artist: String, durationMs: Long, cover: String?): Song = Song(
+        id = remoteId(YouTubePrefix + id),
+        title = title,
+        artist = artist,
+        album = "",
+        albumArtist = "",
+        albumId = remoteId("ytalbum:$id"),
+        durationMs = durationMs,
+        track = 0,
+        disc = 0,
+        year = 0,
+        mime = "",
+        path = YouTubePrefix + id,
+        coverId = cover,
+    )
+
+    private val VideoIdPattern = Regex("(?:[?&]v=|youtu\\.be/|/shorts/)([A-Za-z0-9_-]{11})")
+
+    fun videoId(url: String?): String? = url?.let { VideoIdPattern.find(it)?.groupValues?.get(1) }
+
+    /** YouTube Music covers come small ("=w120-h120-…"); ask for a big square one. */
+    fun bigCover(url: String): String =
+        if (url.contains("googleusercontent.com")) url.replace(Regex("=w\\d+-h\\d+.*$"), "=w544-h544-l90-rj") else url
+
+    // ── The audio link of a song ──
+
+    private class Resolved(val url: String, val maxKbps: Int, val time: Long)
+
+    private val links = ConcurrentHashMap<String, Resolved>()
+    private val requestNumber = AtomicLong()
+
+    /** Forget a song's link (it expired or was refused), so the next try fetches a new one. */
+    fun forget(id: String) {
+        links.remove(id)
+    }
+
+    /** The best audio stream of a video: the highest bit rate, or the highest up to [maxKbps] (0 = no limit). */
+    fun audioUrl(id: String, maxKbps: Int): String {
+        links[id]?.let { if (it.maxKbps == maxKbps && System.currentTimeMillis() - it.time < 2 * 3600_000L) return it.url }
+        init()
+        val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$id")
+        val streams = info.audioStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl }
+        // Dubbed videos have several languages; keep the original one.
+        val original = streams.filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }.ifEmpty { streams }
+        val best = pick(original, maxKbps) ?: throw IOException("No audio stream for this song")
+        links[id] = Resolved(best.content, maxKbps, System.currentTimeMillis())
+        return best.content
+    }
+
+    private fun pick(streams: List<AudioStream>, maxKbps: Int): AudioStream? {
+        val sorted = streams.sortedByDescending { it.averageBitrate }
+        if (maxKbps <= 0) return sorted.firstOrNull()
+        return sorted.firstOrNull { it.averageBitrate in 1..maxKbps } ?: sorted.lastOrNull()
+    }
+
+    /** Turns "ytm:<id>" into the request the player sends to YouTube's servers (the way NewPipe's player does). */
+    @UnstableApi
+    fun resolve(spec: DataSpec, maxKbps: Int): DataSpec {
+        val id = spec.uri.schemeSpecificPart ?: throw IOException("No video ID")
+        val url = audioUrl(id, maxKbps)
+        return spec.buildUpon()
+            .setUri(Uri.parse(url + "&rn=" + requestNumber.incrementAndGet()))
+            .setHttpMethod(DataSpec.HTTP_METHOD_POST)
+            .setHttpBody(StreamBody)
+            .setHttpRequestHeaders(HashMap(spec.httpRequestHeaders) + streamHeaders(url))
+            .build()
+    }
+
+    /** Stream links are fetched with a POST request with this body. */
+    val StreamBody = byteArrayOf(0x78, 0)
+
+    /** The headers YouTube expects with a stream link from the client that made it. */
+    fun streamHeaders(url: String): Map<String, String> {
+        val headers = HashMap<String, String>()
+        headers["User-Agent"] = if (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) YoutubeParsingHelper.getVisionOsUserAgent(null) else BrowserAgent
+        if (YoutubeParsingHelper.isWebStreamingUrl(url)) {
+            headers["Origin"] = "https://www.youtube.com"
+            headers["Referer"] = "https://www.youtube.com"
+        }
+        headers["TE"] = "trailers"
+        return headers
+    }
+
+    // Saving the songs the user keeps (favorites, playlists, recently played).
+    fun toJson(songs: Collection<Song>): String {
+        val array = JSONArray()
+        songs.forEach { s ->
+            array.put(
+                JSONObject().put("id", idOf(s)).put("title", s.title).put("artist", s.artist)
+                    .put("duration", s.durationMs).put("cover", s.coverId ?: "")
+            )
+        }
+        return array.toString()
+    }
+
+    fun fromJson(text: String): List<Song> = try {
+        val array = JSONArray(text)
+        (0 until array.length()).mapNotNull { i ->
+            val o = array.getJSONObject(i)
+            val id = o.optString("id").ifEmpty { return@mapNotNull null }
+            song(id, o.optString("title"), o.optString("artist"), o.optLong("duration"), o.optString("cover").ifEmpty { null })
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** NewPipeExtractor's HTTP requests. */
+    private object Fetcher : Downloader() {
+        override fun execute(request: Request): Response {
+            val connection = URL(request.url()).openConnection() as HttpURLConnection
+            try {
+                connection.connectTimeout = 15000
+                connection.readTimeout = 20000
+                connection.requestMethod = request.httpMethod()
+                connection.setRequestProperty("User-Agent", BrowserAgent)
+                for ((name, values) in request.headers()) {
+                    values.forEachIndexed { i, value ->
+                        if (i == 0) connection.setRequestProperty(name, value) else connection.addRequestProperty(name, value)
+                    }
+                }
+                val body = request.dataToSend()
+                if (body != null) {
+                    connection.doOutput = true
+                    connection.setFixedLengthStreamingMode(body.size)
+                    connection.outputStream.use { it.write(body) }
+                }
+                val code = connection.responseCode
+                if (code == 429) throw ReCaptchaException("YouTube asks to confirm you are not a bot", request.url())
+                val raw = (if (code >= 400) connection.errorStream else connection.inputStream)
+                val input = if (raw != null && connection.contentEncoding.equals("gzip", true)) GZIPInputStream(raw) else raw
+                val text = input?.bufferedReader()?.use { it.readText() } ?: ""
+                val headers = connection.headerFields.filterKeys { it != null }
+                return Response(code, connection.responseMessage, headers, text, connection.url.toString())
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
+}

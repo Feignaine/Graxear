@@ -104,6 +104,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -243,7 +244,7 @@ fun HomeScreen(state: AppState) {
             IconButton(onClick = { state.open(Screen.Search) }) { Icon(Icons.Filled.Search, contentDescription = tr("search")) }
             IconButton(onClick = { state.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = tr("settings")) }
         }
-        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"), tr("tabRadio"))
+        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"), tr("tabOnline"), tr("tabRadio"))
         ScrollableTabRow(selectedTabIndex = state.homeTab, containerColor = GxBg, contentColor = GxLime, edgePadding = 8.dp) {
             tabs.forEachIndexed { i, label ->
                 Tab(
@@ -258,7 +259,8 @@ fun HomeScreen(state: AppState) {
         val library = state.library
         val collectionTab = state.homeTab < 3
         when {
-            state.homeTab == 4 -> RadioTab(state)
+            state.homeTab == 4 -> YouTubeTab(state)
+            state.homeTab == 5 -> RadioTab(state)
             library.songs.isEmpty() && collectionTab && (state.loading || !state.loaded || state.serverBusy) -> Centered {
                 CircularProgressIndicator(color = GxLime)
                 Text(tr("loading"), color = GxMuted, modifier = Modifier.padding(top = 16.dp))
@@ -281,7 +283,10 @@ fun HomeScreen(state: AppState) {
                     }
                     OutlinedButton(onClick = { state.open(Screen.Settings) }) { Text(tr("connectServer"), color = GxText) }
                 }
-                TextButton(onClick = { state.homeTab = 4 }) { Text(tr("tryRadio"), color = GxLimeText) }
+                Row {
+                    TextButton(onClick = { state.homeTab = 4 }) { Text(tr("tryOnline"), color = GxLimeText) }
+                    TextButton(onClick = { state.homeTab = 5 }) { Text(tr("tryRadio"), color = GxLimeText) }
+                }
             }
             else -> when (state.homeTab) {
                 0 -> AlbumGrid(state, library.albums)
@@ -360,11 +365,11 @@ fun PlaylistList(state: AppState) {
             PlaylistRow(Icons.Filled.Add, tr("newPlaylist"), null) { state.newPlaylistRequest = emptyList() }
         }
         item {
-            val count = state.store.favorites.count { it in library.byPath }
+            val count = state.store.favorites.count { state.songByPath(it) != null }
             PlaylistRow(Icons.Filled.Favorite, tr("favorites"), trf("songCount", count)) { state.open(Screen.Favorites) }
         }
         items(state.store.playlists, key = { it.id }) { playlist ->
-            val count = playlist.paths.count { it in library.byPath }
+            val count = playlist.paths.count { state.songByPath(it) != null }
             PlaylistRow(Icons.AutoMirrored.Filled.QueueMusic, playlist.name, trf("songCount", count)) {
                 state.open(Screen.PlaylistPage(playlist.id))
             }
@@ -465,7 +470,7 @@ fun PlaylistScreen(state: AppState, id: String) {
             Hint(tr("noResults"))
             return@Column
         }
-        val songs = playlist.paths.mapNotNull { state.library.byPath[it] }
+        val songs = playlist.paths.mapNotNull { state.songByPath(it) }
         SongCollection(
             state,
             songs,
@@ -501,7 +506,7 @@ fun PlaylistScreen(state: AppState, id: String) {
 fun FavoritesScreen(state: AppState) {
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("favorites"), state, back = true)
-        val songs = state.library.songsByTitle.filter { state.store.isFavorite(it) }
+        val songs = state.favoriteSongs()
         SongCollection(state, songs, title = tr("favorites"), empty = tr("noFavorites"), extra = { emptyList() })
     }
 }
@@ -560,6 +565,7 @@ fun PlaylistDialogs(state: AppState) {
                             color = GxText,
                             fontSize = 16.sp,
                             modifier = Modifier.fillMaxWidth().clickable {
+                                state.keep(pending)
                                 state.store.addToPlaylist(playlist.id, pending.map { it.path })
                                 state.playlistRequest = null
                                 state.toast(String.format(state.t("addedToPlaylist"), playlist.name))
@@ -575,6 +581,7 @@ fun PlaylistDialogs(state: AppState) {
     val forNew = state.newPlaylistRequest
     if (forNew != null) {
         TextInputDialog(tr("newPlaylist"), tr("newPlaylist"), tr("create"), onDismiss = { state.newPlaylistRequest = null }) { name ->
+            state.keep(forNew)
             state.store.createPlaylist(name, forNew.map { it.path })
             state.newPlaylistRequest = null
             if (forNew.isNotEmpty()) state.toast(String.format(state.t("addedToPlaylist"), name))
@@ -768,7 +775,18 @@ fun PlayerScreen(state: AppState) {
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                if (song != null) {
+                if (song?.youtube == true) {
+                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("▶ YouTube Music", color = GxMuted, fontSize = 12.sp)
+                        Text(
+                            "  ·  " + tr("songRadio"),
+                            color = GxLimeText,
+                            fontSize = 12.sp,
+                            modifier = Modifier.clickable { state.startYouTubeRadio(song) },
+                        )
+                    }
+                }
+                if (song != null && !song.youtube) {
                     Text(
                         albumLabel(song.album),
                         color = GxMuted,
@@ -791,7 +809,7 @@ fun PlayerScreen(state: AppState) {
             }
             if (song != null) {
                 val favorite = state.store.isFavorite(song)
-                IconButton(onClick = { state.store.toggleFavorite(song) }) {
+                IconButton(onClick = { state.toggleFavorite(song) }) {
                     Icon(
                         if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = tr(if (favorite) "removeFavorite" else "addFavorite"),
@@ -1124,7 +1142,7 @@ fun OnlineSettings(state: AppState) {
             }
         })
     }
-    SettingRow(tr("radio"), tr("radioHint"), onClick = { state.homeTab = 4; state.back() }, trailing = {
+    SettingRow(tr("radio"), tr("radioHint"), onClick = { state.homeTab = 5; state.back() }, trailing = {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = GxMuted)
     })
     if (dialog) ServerDialog(state, onDismiss = { dialog = false })
@@ -1281,5 +1299,80 @@ fun RadioTab(state: AppState) {
             }
         }
         item { Hint(tr("radioCredit")) }
+    }
+}
+
+// ───── Online: YouTube Music ─────
+
+@Composable
+fun YouTubeTab(state: AppState) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Searching waits until typing pauses.
+    LaunchedEffect(state.ytQuery) {
+        if (state.ytQuery.isNotBlank()) delay(600)
+        state.searchYouTube()
+    }
+    val list = rememberLazyListState()
+    // More results when the end of the list comes into view.
+    LaunchedEffect(list) {
+        snapshotFlow { list.layoutInfo.let { (it.visibleItemsInfo.lastOrNull()?.index ?: 0) >= it.totalItemsCount - 4 } }
+            .collect { nearEnd -> if (nearEnd && state.ytSongs.isNotEmpty()) state.moreYouTube() }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 8.dp)) {
+        item {
+            OutlinedTextField(
+                value = state.ytQuery,
+                onValueChange = { state.ytQuery = it },
+                singleLine = true,
+                placeholder = { Text(tr("ytSearch")) },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {
+                    keyboard?.hide()
+                    state.searchYouTube()
+                }),
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (state.ytQuery.isNotEmpty()) {
+                        IconButton(onClick = { state.ytQuery = "" }) { Icon(Icons.Filled.Close, contentDescription = tr("clearSearch")) }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+            )
+        }
+        when {
+            state.ytQuery.isBlank() -> {
+                val recent = state.recentYouTube
+                if (recent.isEmpty()) {
+                    item { Hint(tr("ytIntro")) }
+                } else {
+                    item { SectionHeading(tr("ytRecent")) }
+                    itemsIndexed(recent, key = { _, song -> "recent:" + song.path }) { index, song ->
+                        SongRow(state, song, onClick = { state.playYouTube(recent, index) })
+                    }
+                }
+            }
+            state.ytLoading -> item {
+                Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = GxLime) }
+            }
+            state.ytError != null -> item {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Hint(tr("ytError") + "\n" + state.ytError)
+                    OutlinedButton(onClick = { state.searchYouTube(force = true) }) { Text(tr("retry"), color = GxText) }
+                }
+            }
+            state.ytSongs.isEmpty() -> item { Hint(tr("noResults")) }
+            else -> {
+                val songs = state.ytSongs
+                itemsIndexed(songs, key = { _, song -> "result:" + song.path }) { index, song ->
+                    SongRow(state, song, onClick = { state.playYouTube(songs, index) })
+                }
+                if (state.ytMoreLoading) item {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = GxLime, modifier = Modifier.size(28.dp))
+                    }
+                }
+            }
+        }
+        item { Hint(tr("ytCredit")) }
     }
 }

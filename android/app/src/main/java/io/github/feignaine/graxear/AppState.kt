@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 sealed interface Screen {
     data object Home : Screen
@@ -86,6 +88,29 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     var radioError by mutableStateOf<String?>(null)
         private set
     private var radioJob: Job? = null
+
+    // ── YouTube Music ──
+    /** YouTube songs the user keeps (in favorites or playlists), by path. Saved, because they are not in the library. */
+    private val keptYouTube = ConcurrentHashMap<String, Song>()
+    private val keptFile = File(context.filesDir, "youtube-songs.json")
+    private val recentFile = File(context.filesDir, "youtube-recent.json")
+    /** Every YouTube song shown or played in this session, so the player screen knows them. */
+    private val seenYouTube = ConcurrentHashMap<Long, Song>()
+    var recentYouTube by mutableStateOf<List<Song>>(emptyList())
+        private set
+    var ytQuery by mutableStateOf("")
+    var ytSongs by mutableStateOf<List<Song>>(emptyList())
+        private set
+    var ytLoading by mutableStateOf(false)
+        private set
+    var ytMoreLoading by mutableStateOf(false)
+        private set
+    var ytError by mutableStateOf<String?>(null)
+        private set
+    private var ytResults: YouTubeResults? = null
+    private var ytSearched: String? = null
+    private var ytJob: Job? = null
+
     val countryCode: String = Locale.getDefault().country.takeIf { it.length == 2 } ?: "ID"
 
     init {
@@ -100,6 +125,15 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
                 emptyList()
             }
             serverSongCount = serverSongs.size
+        }
+        if (keptFile.exists()) YouTube.fromJson(keptFile.readText()).forEach { keptYouTube[it.path] = it }
+        if (recentFile.exists()) recentYouTube = YouTube.fromJson(recentFile.readText())
+        // Every YouTube song that starts playing goes to the top of "Recently played".
+        scope.launch {
+            snapshotFlow { player.current }.collect { item ->
+                val song = songOf(item)
+                if (song != null && song.youtube) addRecent(song)
+            }
         }
     }
 
@@ -334,7 +368,135 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         lyricsKey = null
     }
 
-    fun songOf(item: MediaItem?): Song? = item?.mediaId?.toLongOrNull()?.let { library.byId[it] }
+    fun songOf(item: MediaItem?): Song? {
+        val id = item?.mediaId?.toLongOrNull() ?: return null
+        library.byId[id]?.let { return it }
+        seenYouTube[id]?.let { return it }
+        // A YouTube song still in the player's queue from before the app was closed.
+        val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
+        if (uri?.scheme != YouTubeScheme) return null
+        val meta = item.mediaMetadata
+        return YouTube.song(
+            uri.schemeSpecificPart, (meta.title ?: "").toString(), (meta.artist ?: "").toString(),
+            meta.durationMs ?: 0L, meta.artworkUri?.toString(),
+        ).also { seenYouTube[id] = it }
+    }
+
+    /** A song by its path: from the library, or a YouTube song the user kept. */
+    fun songByPath(path: String): Song? = library.byPath[path] ?: keptYouTube[path]
+
+    /** Favorite songs: from the library and from YouTube. */
+    fun favoriteSongs(): List<Song> {
+        val favorites = store.favorites
+        val youtube = favorites.filter { it.startsWith(YouTubePrefix) }.mapNotNull { keptYouTube[it] }
+        return (library.songsByTitle.filter { it.path in favorites } + youtube)
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, Song::title))
+    }
+
+    /** Remembers YouTube songs that go into favorites or playlists. */
+    fun keep(songs: List<Song>) {
+        val added = songs.filter { it.youtube && keptYouTube.put(it.path, it) == null }
+        if (added.isEmpty()) return
+        val all = keptYouTube.values.toList()
+        scope.launch(Dispatchers.IO) { keptFile.writeText(YouTube.toJson(all)) }
+    }
+
+    fun toggleFavorite(song: Song) {
+        keep(listOf(song))
+        store.toggleFavorite(song)
+    }
+
+    private fun addRecent(song: Song) {
+        if (recentYouTube.firstOrNull()?.path == song.path) return
+        recentYouTube = (listOf(song) + recentYouTube.filter { it.path != song.path }).take(50)
+        val list = recentYouTube
+        scope.launch(Dispatchers.IO) { recentFile.writeText(YouTube.toJson(list)) }
+    }
+
+    private fun seen(songs: List<Song>) = songs.forEach { seenYouTube[it.id] = it }
+
+    private fun describeYouTube(e: Exception): String = when (e) {
+        is java.net.UnknownHostException, is java.net.ConnectException, is java.net.SocketTimeoutException -> t("ytOffline")
+        is org.schabi.newpipe.extractor.exceptions.ReCaptchaException,
+        is org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException -> t("ytBlocked")
+        else -> e.message ?: e.toString()
+    }
+
+    /** Searches YouTube Music for [ytQuery] (unless that search is already shown). */
+    fun searchYouTube(force: Boolean = false) {
+        val query = ytQuery.trim()
+        if (!force && query == ytSearched && (ytLoading || ytError == null)) return
+        ytJob?.cancel()
+        ytSearched = query
+        ytError = null
+        ytMoreLoading = false
+        if (query.isEmpty()) {
+            ytSongs = emptyList()
+            ytResults = null
+            ytLoading = false
+            return
+        }
+        ytLoading = true
+        ytJob = scope.launch {
+            try {
+                val results = withContext(Dispatchers.IO) { YouTube.search(query) }
+                seen(results.songs)
+                ytResults = results
+                ytSongs = results.songs
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ytSongs = emptyList()
+                ytResults = null
+                ytError = describeYouTube(e)
+            } finally {
+                ytLoading = false
+            }
+        }
+    }
+
+    /** The next page of results, when scrolling reaches the end. */
+    fun moreYouTube() {
+        val results = ytResults ?: return
+        if (ytMoreLoading || ytLoading || !results.hasMore) return
+        ytMoreLoading = true
+        ytJob = scope.launch {
+            try {
+                val more = withContext(Dispatchers.IO) { results.more() }
+                seen(more.songs)
+                ytResults = more
+                ytSongs = (ytSongs + more.songs).distinctBy { it.path }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ytResults = null // stop asking
+            } finally {
+                ytMoreLoading = false
+            }
+        }
+    }
+
+    fun playYouTube(songs: List<Song>, index: Int) {
+        seen(songs)
+        player.play(songs, index)
+    }
+
+    /** Plays songs like this one after it ("song radio"). The song keeps playing if it already is. */
+    fun startYouTubeRadio(song: Song) {
+        toast(t("songRadioLoading"))
+        scope.launch {
+            try {
+                val songs = withContext(Dispatchers.IO) { YouTube.radio(song) }
+                seen(songs)
+                if (player.current?.mediaId == song.id.toString()) player.replaceUpcoming(songs.drop(1))
+                else player.play(songs, 0)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast(t("songRadioError") + ": " + describeYouTube(e))
+            }
+        }
+    }
 
     fun t(key: String): String = Texts.get(store.language, key)
 

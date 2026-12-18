@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -169,11 +170,19 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (trackNumber) artistLabel(song.artist) else artistLabel(song.artist) + " · " + albumLabel(song.album),
+                if (trackNumber || song.youtube) artistLabel(song.artist) else artistLabel(song.artist) + " · " + albumLabel(song.album),
                 color = GxMuted,
                 fontSize = 12.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (song.youtube) {
+            Icon(
+                Icons.Filled.Public,
+                contentDescription = "YouTube Music",
+                tint = GxMuted,
+                modifier = Modifier.padding(start = 8.dp).size(14.dp),
             )
         }
         if (song.remote) {
@@ -208,15 +217,18 @@ fun SongMenu(state: AppState, song: Song, extra: List<Pair<String, () -> Unit>> 
             },
             tr("addToPlaylist") to { state.playlistRequest = listOf(song) },
             tr(if (favorite) "removeFavorite" else "addFavorite") to {
-                state.store.toggleFavorite(song)
+                state.toggleFavorite(song)
                 state.toast(state.t(if (favorite) "removedFromFavorites" else "addedToFavorites"))
             },
+        ) + (if (song.youtube) listOf(
+            tr("songRadio") to { state.startYouTubeRadio(song) },
+        ) else listOf(
             tr("goToAlbum") to { state.open(Screen.AlbumPage(song.albumId)) },
             tr("goToArtist") to {
                 val album = state.library.albumOf(song)
                 if (album != null) state.open(Screen.ArtistPage(album.artist))
             },
-        ) + extra
+        )) + extra
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             entries.forEach { (label, action) ->
                 DropdownMenuItem(text = { Text(label) }, onClick = {

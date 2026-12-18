@@ -11,11 +11,14 @@ import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.ShuffleOrder
@@ -44,6 +47,7 @@ class PlaybackService : MediaSessionService() {
     private var sharingWithCall = false
     private var lastCallSeen = 0L
     private var focusLostAt = 0L
+    private var retriedLink: String? = null
     private val callCheck = object : Runnable {
         override fun run() {
             checkCall()
@@ -64,13 +68,18 @@ class PlaybackService : MediaSessionService() {
         prefs = getSharedPreferences(Keys.PREFS, MODE_PRIVATE)
         audioManager = getSystemService(AudioManager::class.java)
         // Streams (music server, radio): a clear user agent, and redirects between http and https are followed.
+        // The user agent is a default header so YouTube streams can send their own.
         val http = DefaultHttpDataSource.Factory()
-            .setUserAgent("Graxear/${BuildConfig.VERSION_NAME} (Android; +$ProjectUrl)")
+            .setDefaultRequestProperties(mapOf("User-Agent" to "Graxear/${BuildConfig.VERSION_NAME} (Android; +$ProjectUrl)"))
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15000)
             .setReadTimeoutMs(20000)
+        // YouTube Music songs ("ytm:<id>") get their stream link only when they are about to play.
+        val sources = ResolvingDataSource.Factory(DefaultDataSource.Factory(this, http)) { spec ->
+            if (spec.uri.scheme == YouTubeScheme) YouTube.resolve(spec, youTubeKbps()) else spec
+        }
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
             .setAudioAttributes(musicAttributes(C.USAGE_MEDIA), /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
             .setWakeMode(C.WAKE_MODE_NETWORK) // keeps Wi-Fi awake while streaming with the screen off
@@ -81,6 +90,23 @@ class PlaybackService : MediaSessionService() {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 val lost = !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
                 focusLostAt = if (lost) SystemClock.elapsedRealtime() else 0L
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                retriedLink = null
+            }
+
+            // A YouTube link expired or was refused: get a new one once and carry on where it stopped.
+            override fun onPlayerError(error: PlaybackException) {
+                val uri = player.currentMediaItem?.localConfiguration?.uri ?: return
+                if (uri.scheme != YouTubeScheme) return
+                val id = uri.schemeSpecificPart
+                val refused = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode in listOf(403, 410)
+                if (!refused || retriedLink == id) return
+                retriedLink = id
+                YouTube.forget(id)
+                player.prepare()
+                player.play()
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -166,6 +192,16 @@ class PlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
+    }
+
+    /** YouTube audio quality: the best on Wi-Fi, up to the "mobile data" bit rate otherwise. */
+    private fun youTubeKbps(): Int {
+        val metered = try {
+            getSystemService(android.net.ConnectivityManager::class.java).isActiveNetworkMetered
+        } catch (e: Exception) {
+            false
+        }
+        return if (metered) prefs.getInt(Keys.MOBILE_BITRATE, 192) else 0
     }
 
     private fun musicAttributes(usage: Int) =

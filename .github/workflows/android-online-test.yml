@@ -1,5 +1,5 @@
 # Tests streaming on an Android emulator: a Navidrome music server with three test songs runs on the host,
-# Graxear connects to it and plays an album, then plays an internet radio station. See .github/android-online.
+# Graxear connects to it and plays an album, then plays an internet radio station and YouTube Music. See .github/android-online.
 name: Android online test
 
 on:
@@ -52,6 +52,7 @@ jobs:
         working-directory: android
         env:
           GRAXEAR_TEST_MEDIA: ${{ github.workspace }}/tag-test
+          GRAXEAR_LIVE_YT: '1'
         run: gradle testDebugUnitTest assembleDebug --no-daemon
 
       - name: Build the helper app that imitates a call

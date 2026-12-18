@@ -139,6 +139,15 @@ class PlayerConnection(private val context: Context) {
         c.addMediaItems(songs.map { it.toMediaItem() })
     }
 
+    /** Replaces everything after the playing song. */
+    fun replaceUpcoming(songs: List<Song>) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return play(songs)
+        val next = c.currentMediaItemIndex + 1
+        if (next < c.mediaItemCount) c.removeMediaItems(next, c.mediaItemCount)
+        c.addMediaItems(songs.map { it.toMediaItem() })
+    }
+
     fun togglePlay() {
         val c = controller ?: return
         if (c.isPlaying) {

@@ -295,6 +295,56 @@ adb shell input keyevent 4
 adb shell input keyevent 4
 sleep 1
 
+echo "== YouTube Music =="
+position() { adb shell dumpsys media_session | grep -oE 'PlaybackState \{state=[A-Z_]*\(?[0-9]+\)?, position=[0-9]+' | head -1 | grep -oE '[0-9]+$'; }
+home
+ui tap Online
+ui shot 30-online-empty
+ui tap "Search songs on YouTube Music"
+adb shell input text "raisa%skali%skedua"
+adb shell input keyevent 66
+if python3 .github/android-online/ui.py wait "~Kali Kedua" 60; then pass "YouTube Music search found the song"; else fail "YouTube Music search found nothing"; fi
+ui shot 31-online-results
+python3 .github/android-online/ui.py texts | tee out/online-results.txt
+ui tap "~Kali Kedua"
+expect_playing "YouTube Music song"
+sleep 3
+p1=$(position); sleep 6; p2=$(position)
+echo "YouTube position: $p1 -> $p2"
+if [ -n "$p1" ] && [ -n "$p2" ] && [ "$p2" -gt "$((p1 + 3000))" ]; then pass "the YouTube song keeps playing"; else fail "the YouTube song does not move ($p1 -> $p2)"; fi
+ui swipe up 0.94
+see "▶ YouTube Music" "the player shows YouTube Music"
+ui shot 32-online-player
+ui tap "Add to favorites"
+ui tap "~Song radio"
+sleep 12
+ui tap Queue
+ui shot 33-online-radio-queue
+count=$(python3 .github/android-online/ui.py texts | python3 -c "import ast,sys; print(len(ast.literal_eval(sys.stdin.read())))")
+echo "queue screen texts: $count"
+if [ "$count" -gt 12 ]; then pass "the song radio filled the queue"; else fail "the song radio did not fill the queue"; fi
+ui tap "~Kali Kedua"
+expect_playing "YouTube song after the radio"
+adb shell input keyevent 4
+ui swipe up 0.7
+sleep 6
+ui shot 34-online-lyrics
+adb shell input keyevent 4
+adb shell input keyevent 4
+home
+ui tap Playlists
+ui tap Favorites
+see "~Kali Kedua" "the YouTube song is in Favorites"
+ui shot 35-online-favorites
+home
+ui tap Online
+ui tap "Clear search"
+adb shell input keyevent 4
+see "Recently played" "Online shows recently played songs"
+ui shot 36-online-recent
+adb logcat -d | grep -iE "YouTube|newpipe|ExoPlayer.*Error|PlaybackException" | tail -40 > out/online-log.txt
+adb shell input keyevent 127
+
 echo "== Indonesian =="
 home
 ui tap Settings

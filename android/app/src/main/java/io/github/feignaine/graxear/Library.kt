@@ -37,18 +37,28 @@ data class Song(
     /** True for a song streamed from the music server rather than stored on the phone. */
     val remote: Boolean get() = path.startsWith(RemotePrefix)
 
+    /** True for a song streamed from YouTube Music. */
+    val youtube: Boolean get() = path.startsWith(YouTubePrefix)
+
+    /** True for a file on this phone. */
+    val local: Boolean get() = !remote && !youtube
+
     /** "01 - Song.flac" */
-    val fileName: String? get() = if (remote) serverFile else path.substringAfterLast('/').ifEmpty { null }
+    val fileName: String? get() = if (youtube) null else if (remote) serverFile else path.substringAfterLast('/').ifEmpty { null }
 
     val uri: Uri
-        get() = if (remote) {
+        get() = if (youtube) {
+            Uri.fromParts(YouTubeScheme, path.removePrefix(YouTubePrefix), null)
+        } else if (remote) {
             Uri.parse(ServerLinks.config?.streamUrl(path.removePrefix(RemotePrefix), ServerLinks.maxBitRate) ?: "about:blank")
         } else {
             ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
         }
 
     val artworkUri: Uri?
-        get() = if (remote) {
+        get() = if (youtube) {
+            coverId?.let { Uri.parse(it) }
+        } else if (remote) {
             val cover = coverId
             val config = ServerLinks.config
             if (cover == null || config == null) null else Uri.parse(config.coverUrl(cover))
@@ -68,6 +78,7 @@ data class Song(
                 .setAlbumTitle(album.ifEmpty { null })
                 .setAlbumArtist(albumArtist.ifEmpty { null })
                 .setArtworkUri(artworkUri)
+                .setDurationMs(durationMs.takeIf { it > 0 })
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .build()

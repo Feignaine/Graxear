@@ -123,7 +123,7 @@ class LyricsRepository(private val context: Context, private val store: Store) {
 
         val song = query.song
         var plain: FoundLyrics? = null
-        if (song != null && !song.remote) {
+        if (song != null && song.local) {
             sideFile(song)?.let { Lrc.parse(it) }?.let { return FoundLyrics(it, LyricsSource.FILE) }
             val inside = tags(song)?.let { Lrc.parse(it) }?.let { FoundLyrics(it, LyricsSource.TAGS) }
             if (inside?.lyrics?.synced == true) return inside

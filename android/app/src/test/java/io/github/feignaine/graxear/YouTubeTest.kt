@@ -1,0 +1,60 @@
+package io.github.feignaine.graxear
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.net.HttpURLConnection
+import java.net.URL
+
+class YouTubeTest {
+    @Test
+    fun findsVideoIds() {
+        assertEquals("dQw4w9WgXcQ", YouTube.videoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=RDAMVM"))
+        assertEquals("dQw4w9WgXcQ", YouTube.videoId("https://music.youtube.com/watch?v=dQw4w9WgXcQ"))
+        assertEquals("dQw4w9WgXcQ", YouTube.videoId("https://youtu.be/dQw4w9WgXcQ"))
+        assertEquals(null, YouTube.videoId("https://www.youtube.com/channel/UC123"))
+    }
+
+    @Test
+    fun asksForBigCovers() {
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w544-h544-l90-rj",
+            YouTube.bigCover("https://lh3.googleusercontent.com/abc=w60-h60-l90-rj"),
+        )
+        assertEquals("https://i.ytimg.com/vi/x/hqdefault.jpg", YouTube.bigCover("https://i.ytimg.com/vi/x/hqdefault.jpg"))
+    }
+
+    /** Talks to YouTube for real; runs only when GRAXEAR_LIVE_YT is set (in CI). */
+    @Test
+    fun searchesAndStreams() {
+        assumeTrue(System.getenv("GRAXEAR_LIVE_YT") != null)
+        val results = YouTube.search("Raisa Kali Kedua")
+        println("Search: " + results.songs.take(5).joinToString { "${it.title} – ${it.artist} (${it.durationMs / 1000}s) ${it.coverId}" })
+        assertTrue("no songs found", results.songs.isNotEmpty())
+        val first = results.songs.first()
+        assertTrue(first.title.isNotBlank() && first.artist.isNotBlank() && first.durationMs > 0)
+        println("More: " + results.hasMore + " " + (if (results.hasMore) results.more().songs.size else 0))
+
+        val id = YouTube.idOf(first)!!
+        for (limit in listOf(0, 64)) {
+            val url = YouTube.audioUrl(id, limit)
+            println("Stream ($limit kbps): " + url.substringBefore("?") + " itag=" + Regex("itag=(\\d+)").find(url)?.groupValues?.get(1))
+            val connection = URL("$url&rn=1").openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            YouTube.streamHeaders(url).forEach { (k, v) -> connection.setRequestProperty(k, v) }
+            connection.setRequestProperty("Range", "bytes=0-199999")
+            connection.doOutput = true
+            connection.outputStream.use { it.write(YouTube.StreamBody) }
+            val code = connection.responseCode
+            val bytes = connection.inputStream.use { it.readBytes() }.size
+            println("HTTP $code, ${connection.contentType}, $bytes bytes")
+            assertTrue("HTTP $code", code == 200 || code == 206)
+            assertTrue("only $bytes bytes", bytes > 50000)
+        }
+
+        val radio = YouTube.radio(first)
+        println("Radio: " + radio.size + " songs: " + radio.take(5).joinToString { it.title + " – " + it.artist })
+        assertTrue("song radio is empty", radio.size > 5)
+    }
+}
