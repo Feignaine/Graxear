@@ -152,6 +152,8 @@ internal sealed class PlayerState
     [DataMember] public List<string> YouTubeRecent { get; set; }
     [DataMember] public bool? Autoplay { get; set; }
     [DataMember] public bool? LyricsOnline { get; set; }
+    [DataMember] public string JamMember { get; set; }
+    [DataMember] public string JamName { get; set; }
 
     public PlayerState()
     {
@@ -3454,6 +3456,7 @@ internal sealed partial class PlayerWindow : Window
     private MenuItem menuQueue;
     private MenuItem menuFavorite;
     private MenuItem menuSongRadio;
+    private MenuItem menuAddToJam;
     private MenuItem menuOpenFolder;
 
     public PlayerWindow()
@@ -3546,6 +3549,7 @@ internal sealed partial class PlayerWindow : Window
         Closing += delegate
         {
             saveTimer.Stop();
+            if (jam != null) jam.Close();
             SaveState();
             engine.Dispose();
             if (discord != null) discord.Dispose();
@@ -3800,6 +3804,7 @@ internal sealed partial class PlayerWindow : Window
         radioButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         radioButton.Click += delegate { SetLibraryMode("Radio"); };
         top.Children.Add(MakeYouTubeButton());
+        top.Children.Add(MakeJamButton());
         top.Children.Add(radioButton);
 
         // Playlists: heading with a + button, then a scrolling list that fills the free space.
@@ -3981,6 +3986,7 @@ internal sealed partial class PlayerWindow : Window
         libraryContent = content;
         BuildRadioPanel(main);
         BuildYouTubePanel(main);
+        BuildJamPanel(main);
 
         artistPanel = new Border { Background = PanelBrush, CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 10, 2, 4) };
         DockPanel artistDock = new DockPanel();
@@ -4384,6 +4390,9 @@ internal sealed partial class PlayerWindow : Window
         menu.Items.Add(menuPlay);
         menu.Items.Add(menuPlayNext);
         menu.Items.Add(menuQueue);
+        menuAddToJam = new MenuItem();
+        menuAddToJam.Click += delegate { AddToJam(SelectedTracks(), false); };
+        menu.Items.Add(menuAddToJam);
         menu.Items.Add(menuSongRadio);
         menu.Items.Add(menuAddToPlaylist);
         menu.Items.Add(menuRemoveFromPlaylist);
@@ -4400,6 +4409,8 @@ internal sealed partial class PlayerWindow : Window
             }
             FillPlaylistMenu(menuAddToPlaylist, SelectedTracks);
             menuRemoveFromPlaylist.Visibility = IsPlaylistMode() ? Visibility.Visible : Visibility.Collapsed;
+            menuAddToJam.Visibility = InJam ? Visibility.Visible : Visibility.Collapsed;
+            menuAddToJam.Header = TJ("menuAddToJam");
         };
 
         // Dragging songs: onto a playlist in the sidebar, or up and down inside an open playlist.
@@ -4632,7 +4643,8 @@ internal sealed partial class PlayerWindow : Window
         seekSlider.PreviewMouseLeftButtonDown += delegate { isSeeking = true; };
         seekSlider.PreviewMouseLeftButtonUp += delegate
         {
-            if (engine.IsActive) engine.Seek(TimeSpan.FromSeconds(seekSlider.Value));
+            if (JamSeek(seekSlider.Value)) { }
+            else if (engine.IsActive) engine.Seek(TimeSpan.FromSeconds(seekSlider.Value));
             isSeeking = false;
         };
 
@@ -6426,6 +6438,7 @@ internal sealed partial class PlayerWindow : Window
     private void ApplyLanguage()
     {
         ApplyLyricsLanguage();
+        ApplyJamLanguage();
         brandSubtitle.Text = T("brandSubtitle");
         sidebarHeading.Text = T("sidebarHeading");
         libraryButton.Content = T("library");
@@ -6525,6 +6538,7 @@ internal sealed partial class PlayerWindow : Window
         favoritesButton.Foreground = MakeBrush(libraryMode == "Favorites" ? "#C8F393" : "#DDE1E3");
         UpdateRadioPage();
         UpdateYouTubePage();
+        UpdateJamPage();
     }
 
     private void UpdateSettingButtons()
@@ -6847,7 +6861,7 @@ internal sealed partial class PlayerWindow : Window
     {
         bool wasPlaylist = IsPlaylistMode();
         bool toPlaylist = mode == "Playlist" && playlist != null;
-        bool switchesSearch = IsRadioMode != (mode == "Radio") || IsYouTubeMode != (mode == "YouTube");
+        bool switchesSearch = IsRadioMode != (mode == "Radio") || IsYouTubeMode != (mode == "YouTube") || IsJamMode != (mode == "Jam");
         if (toPlaylist)
         {
             if (!wasPlaylist)
@@ -6897,6 +6911,12 @@ internal sealed partial class PlayerWindow : Window
         if (IsYouTubeMode)
         {
             RefreshYouTube();
+            UpdateNowPlaying();
+            return;
+        }
+        if (IsJamMode)
+        {
+            RefreshJamSearch();
             UpdateNowPlaying();
             return;
         }
@@ -7717,6 +7737,7 @@ internal sealed partial class PlayerWindow : Window
 
     private void PlayCore(Track track, bool skipOnFailure)
     {
+        if (JamIntercept(track)) return;
         if (!track.IsOnline && !File.Exists(track.Path))
         {
             SetStatus("fileMissing", track.Path);
@@ -7818,6 +7839,7 @@ internal sealed partial class PlayerWindow : Window
 
     private void HandlePlaybackEnded()
     {
+        if (JamEnded()) return;
         Track next = plannedNext ?? ComputeNext();
         if (next != null)
         {
@@ -7864,6 +7886,8 @@ internal sealed partial class PlayerWindow : Window
     // Decides what plays after the current song: queue first, then repeat/shuffle/list order.
     private Track ComputeNext()
     {
+        // In a Jam the next song comes from the shared queue, never from here.
+        if (InJam) return null;
         if (queue.Count > 0) return queue[0];
         // A station never ends by itself; Next then goes to the following station in the list.
         if (currentTrack == null || currentTrack.IsRadio) return null;
@@ -7907,6 +7931,7 @@ internal sealed partial class PlayerWindow : Window
 
     private void TogglePlayback()
     {
+        if (JamTogglePlayback()) return;
         if (engine.IsOpening || (engine.IsActive && currentTrack != null && currentTrack.IsRadio))
         {
             // Live radio cannot be paused: it stops here and reconnects to what is on air when resumed.
@@ -7939,6 +7964,7 @@ internal sealed partial class PlayerWindow : Window
 
     private void PlayNextManual()
     {
+        if (JamSkip(true)) return;
         Track next = plannedNext ?? ComputeNext();
         if (next == null || next == currentTrack)
         {
@@ -7952,6 +7978,7 @@ internal sealed partial class PlayerWindow : Window
 
     private void PlayPrevious()
     {
+        if (JamSkip(false)) return;
         if (currentTrack == null) return;
         if (engine.IsActive && !currentTrack.IsRadio && engine.Position.TotalSeconds > 3)
         {

@@ -1,0 +1,13 @@
+{
+  "name": "graxify-jam",
+  "private": true,
+  "description": "Relay for Graxify Jam sessions (Cloudflare Worker + Durable Object)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/jam-test.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

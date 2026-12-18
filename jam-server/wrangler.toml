@@ -1,0 +1,13 @@
+# The Graxify Jam relay: one Durable Object per Jam keeps the shared queue and the playback clock,
+# and passes changes to everyone in it over WebSockets. Audio never goes through it.
+name = "graxify-jam"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "JAM"
+class_name = "Jam"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Jam"]

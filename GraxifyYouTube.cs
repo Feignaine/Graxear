@@ -627,6 +627,7 @@ internal sealed partial class PlayerWindow
     {
         autoplay = savedState.Autoplay ?? true;
         lyricsOnline = savedState.LyricsOnline ?? true;
+        LoadJamState();
         if (savedState.YouTubeSongs != null)
             foreach (YouTubeSong song in savedState.YouTubeSongs)
                 if (song != null && !String.IsNullOrEmpty(song.Id)) RememberYouTube(YouTubeMusic.Load(song));
@@ -651,6 +652,7 @@ internal sealed partial class PlayerWindow
     {
         state.Autoplay = autoplay;
         state.LyricsOnline = lyricsOnline;
+        SaveJamState(state);
         HashSet<string> used = new HashSet<string>(favorites.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (PlaylistData playlist in playlists) used.UnionWith(playlist.Paths.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (Track track in recentYouTube) used.Add(track.Path);
@@ -792,6 +794,12 @@ internal sealed partial class PlayerWindow
         MenuItem radio = new MenuItem { Header = T("ytSongRadio") };
         radio.Click += delegate { StartSongRadio(track); };
         menu.Items.Add(radio);
+        if (InJam)
+        {
+            MenuItem toJam = new MenuItem { Header = TJ("menuAddToJam") };
+            toJam.Click += delegate { AddToJam(new List<Track> { track }, false); };
+            menu.Items.Add(toJam);
+        }
         MenuItem playlist = new MenuItem { Header = T("menuAddToPlaylist") };
         FillPlaylistMenu(playlist, delegate { return new List<Track> { track }; });
         menu.Items.Add(playlist);
@@ -1082,7 +1090,7 @@ internal sealed partial class PlayerWindow
     // When the last song of the play order starts, songs like it are added after it, so the music never stops.
     private void ExtendWithAutoplay(Track track)
     {
-        if (!autoplay || track == null || track.IsRadio || repeatMode != 0 || queue.Count > 0) return;
+        if (!autoplay || InJam || track == null || track.IsRadio || repeatMode != 0 || queue.Count > 0) return;
         if (ComputeNext() != null || autoplayFor == track.Path) return;
         autoplayFor = track.Path;
         HashSet<string> played = new HashSet<string>(playbackList.Concat(history).Select(t => t.IsYouTube ? t.Path : Simplify(t.Title)));
