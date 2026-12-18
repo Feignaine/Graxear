@@ -96,7 +96,7 @@ def main():
         adb("shell", "input", "tap", str(x), str(y))
         time.sleep(1.2)
     elif command == "scrollto":
-        for _ in range(14):
+        for _ in range(24):
             if find(args[0]):
                 return
             adb("shell", "input", "swipe", "540", "1500", "540", "1000", "700")
