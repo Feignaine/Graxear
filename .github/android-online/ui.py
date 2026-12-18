@@ -102,6 +102,21 @@ def main():
             adb("shell", "input", "swipe", "540", "1500", "540", "1000", "700")
             time.sleep(1)
         wait(args[0], 2)
+    elif command == "tab":
+        # Home tabs scroll sideways: swipe the tab row until the tab shows up.
+        for i in range(6):
+            point = find(args[0])
+            if point:
+                adb("shell", "input", "tap", str(point[0]), str(point[1]))
+                time.sleep(1.2)
+                return
+            row = find("Songs") or find("Playlists") or find("Online") or find("Artists") or (540, 400)
+            x1, x2 = ("900", "150") if i < 3 else ("150", "900")
+            adb("shell", "input", "swipe", x1, str(row[1]), x2, str(row[1]), "300")
+            time.sleep(1)
+        x, y = wait(args[0], 5)
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(1.2)
     elif command == "shot":
         os.makedirs("out", exist_ok=True)
         with open(f"out/{args[0]}.png", "wb") as f:

@@ -10,7 +10,17 @@ pass() { echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
 # "PlaybackState {state=PLAYING(3), ..." (newer Android) or "PlaybackState {state=3, ..." (older).
 session_state() { adb shell dumpsys media_session | grep -oE 'PlaybackState \{state=[A-Z_]*\(?[0-9]+' | head -1 | grep -oE '[0-9]+$'; }
-home() { for _ in 1 2 3 4 5; do [ -n "$(python3 .github/android-online/ui.py texts | grep "'Albums'")" ] && return; adb shell input keyevent 4; sleep 1; done; }
+# Back to the home page (its tabs scroll sideways); restarts the app if it was left.
+is_home() { python3 .github/android-online/ui.py texts | python3 -c "import ast,sys; t=ast.literal_eval(sys.stdin.read()); sys.exit(0 if 'Graxear' in t and any(x in t for x in ('Albums','Artists','Songs','Playlists','Online','Radio')) else 1)"; }
+home() {
+  for _ in 1 2 3 4 5; do
+    is_home && return
+    python3 .github/android-online/ui.py texts | grep -q "Google app" && break
+    adb shell input keyevent 4; sleep 1
+  done
+  is_home || { adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 2; }
+}
+tab() { ui tab "$1"; }
 expect_playing() {
   local state=""
   for _ in $(seq 1 20); do
@@ -53,7 +63,7 @@ if python3 .github/android-online/ui.py wait "3 songs on the server" 60; then pa
 ui shot 04-server-connected
 adb shell input keyevent 4
 sleep 1
-ui tap Albums
+tab Albums
 ui tap "Server Album" 30
 ui shot 05-server-album
 ui tap Play
@@ -84,7 +94,7 @@ graxear_audio() {
 adb install -r fakecall.apk
 # A song from the server: public radio stations sometimes refuse GitHub's computers.
 home
-ui tap Albums
+tab Albums
 ui tap "Server Album"
 ui tap Play
 expect_playing "song before the calls"
@@ -120,7 +130,7 @@ sleep 2
 
 echo "== Radio =="
 home
-ui tap Radio
+tab Radio
 ui wait "~Prambors" 60
 first=$(python3 .github/android-online/ui.py texts | python3 -c "import ast,sys; t=ast.literal_eval(sys.stdin.read()); i=t.index('Popular'); print(next(x for x in t[i+1:] if x not in ('Saved',)))")
 if echo "$first" | grep -qi prambors; then pass "the Indonesia list starts with Prambors"; else fail "the Indonesia list starts with '$first'"; fi
@@ -153,7 +163,7 @@ ui shot 09-radio-saved
 echo "== Swiping, file name and sound device =="
 see() { if python3 .github/android-online/ui.py wait "$1" "${3:-15}"; then pass "$2"; else fail "$2"; fi; }
 home
-ui tap Albums
+tab Albums
 ui tap "Album Lokal"
 ui tap Play
 expect_playing "song on the phone"
@@ -211,7 +221,7 @@ see "+4.0 s" "the timing can be adjusted"
 echo "line before: $before, after: $(line_number)"
 ui shot 14c-timing
 home
-ui tap Albums
+tab Albums
 ui tap "Server Album"
 ui tap "Cloud Song 1"
 ui swipe up 0.94
@@ -219,7 +229,7 @@ ui tap Lyrics
 see "~Baris 0" "lyrics from the music server"
 check_lyrics "lyrics from the server"
 home
-ui tap Albums
+tab Albums
 ui tap "A Night at the Opera"
 ui tap Play
 ui swipe up 0.94
@@ -298,7 +308,7 @@ sleep 1
 echo "== YouTube Music =="
 position() { adb shell dumpsys media_session | grep -oE 'PlaybackState \{state=[A-Z_]*\(?[0-9]+\)?, position=[0-9]+' | head -1 | grep -oE '[0-9]+$'; }
 home
-ui tap Online
+tab Online
 ui shot 30-online-empty
 ui tap "Search songs on YouTube Music"
 adb shell input text "raisa%skali%skedua"
@@ -338,15 +348,13 @@ adb shell input keyevent 4
 ui swipe up 0.7
 sleep 6
 ui shot 34-online-lyrics
-adb shell input keyevent 4
-adb shell input keyevent 4
 home
-ui tap Playlists
+tab Playlists
 ui tap Favorites
 see "~Kali Kedua" "the YouTube song is in Favorites"
 ui shot 35-online-favorites
 home
-ui tap Online
+tab Online
 ui tap "Clear search"
 adb shell input keyevent 4
 see "Recently played" "Online shows recently played songs"
