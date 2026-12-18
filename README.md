@@ -10,7 +10,7 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 |---|---|
 | `Graxear-<version>-Setup.exe` | **Installer.** Installs for your Windows account only, so no administrator rights are needed. Adds Start menu and (optional) desktop shortcuts and an entry in *Settings → Apps* for uninstalling. Running a newer installer updates Graxear and keeps your settings. |
 | `Graxear-<version>-portable.zip` | **Portable.** Unzip anywhere (even a USB stick) and run `Graxear.exe`. Settings stay in a `Graxear-data` folder next to it. |
-| [`Graxear-1.1.0-android.apk`](https://github.com/Feignaine/Graxear/releases/tag/android-v1.1.0) | **Android** app (Android 8.0 or newer), now with streaming and internet radio. It has its own [release page](https://github.com/Feignaine/Graxear/releases/tag/android-v1.1.0). See [Android](#android). |
+| `Graxear-<version>-android.apk` | **Android** app (Android 8.0 or newer). See [Android](#android). |
 | `Graxear-<version>-linux.deb` | **Linux**: Ubuntu, Debian, Linux Mint, Pop!_OS, Zorin, elementary. See [Linux](#linux). |
 | `Graxear-<version>-linux.rpm` | **Linux**: Fedora. |
 | `Graxear-<version>-linux.tar.gz` | **Linux**: any distribution (Arch, Manjaro, openSUSE…). Run it from the folder or install it for your user. |
@@ -53,7 +53,7 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 
 ## Online: music server and radio
 
-On **Windows** and **Android** (version 1.1.0 and later; not in the Linux version yet). Both are optional: without them Graxear stays a local player.
+On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not in the Linux version yet). Both are optional: without them Graxear stays a local player.
 
 **Your own music server.** Graxear streams from any Subsonic-compatible server, such as [Navidrome](https://www.navidrome.org), Gonic, Airsonic, or Jellyfin with its Subsonic plugin. Open *Settings → Online → Connect a music server* and enter the address (for example `https://music.example.com` or `http://192.168.1.10:4533`), your username and your password.
 - The server's songs appear in the library next to your local ones, with covers, search, favorites and playlists. On Windows they are marked with ☁.
@@ -79,7 +79,7 @@ Graxear is not a way to play Spotify, YouTube Music or other paid services; they
 
 ## Android
 
-The newest Android version is [**Graxear 1.1.0 for Android**](https://github.com/Feignaine/Graxear/releases/tag/android-v1.1.0) (Android 8.0 or newer). It is a separate app in the `android` folder, written in Kotlin with Jetpack Compose and AndroidX Media3.
+`Graxear-<version>-android.apk` on the [Releases](../../releases/latest) page is the Android version (Android 8.0 or newer). It is a separate app in the `android` folder, written in Kotlin with Jetpack Compose and AndroidX Media3.
 
 **Installing:** open the APK on the phone. Android asks to allow installing apps from your browser or file manager the first time; allow it, then tap *Install*. Google Play Protect may say the app is unknown, because it is not from the Play Store. Updates install over the old version and keep your playlists, as long as they come from this project.
 
