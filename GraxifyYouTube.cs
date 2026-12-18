@@ -657,7 +657,11 @@ internal sealed partial class PlayerWindow
         SaveTrayState(state);
         HashSet<string> used = new HashSet<string>(favorites.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (PlaylistData playlist in playlists) used.UnionWith(playlist.Paths.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
-        foreach (Track track in recentYouTube) used.Add(track.Path);
+        foreach (Track track in recentYouTube)
+        {
+            used.Add(track.Path);
+            if (!youTubeTracks.ContainsKey(track.Path)) youTubeTracks[track.Path] = track;
+        }
         state.YouTubeSongs = youTubeTracks.Values.Where(track => used.Contains(track.Path)).Select(YouTubeMusic.Save).ToList();
         state.YouTubeRecent = recentYouTube.Select(YouTubeMusic.IdOf).ToList();
     }
@@ -980,6 +984,8 @@ internal sealed partial class PlayerWindow
         string path = currentTrack != null && currentTrack.IsYouTube && (engine.IsActive || engine.IsOpening) ? currentTrack.Path : null;
         foreach (YouTubeItem item in youTubeItems) item.Playing = item.Track.Path == path;
         if (path == null || (recentYouTube.Count > 0 && recentYouTube[0] == currentTrack)) return;
+        // Songs added by autoplay or song radio were not known yet; without this they were lost on the next start.
+        if (!youTubeTracks.ContainsKey(currentTrack.Path)) youTubeTracks[currentTrack.Path] = currentTrack;
         recentYouTube.Remove(currentTrack);
         recentYouTube.Insert(0, currentTrack);
         if (recentYouTube.Count > RecentLimit) recentYouTube.RemoveRange(RecentLimit, recentYouTube.Count - RecentLimit);
