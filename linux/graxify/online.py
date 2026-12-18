@@ -79,7 +79,8 @@ class YouTubeApp:
             try:
                 result = work()
             except Exception as error:  # network problems, YouTube changes
-                GLib.idle_add(lambda: failed(error) and False)
+                # Bound now: Python forgets "error" when the except block ends, before the idle call runs.
+                GLib.idle_add(lambda problem=error: failed(problem) and False)
                 return
             GLib.idle_add(lambda: done(result) and False)
         threading.Thread(target=run, name="youtube", daemon=True).start()
