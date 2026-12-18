@@ -184,6 +184,20 @@ object YouTube {
     fun resolve(spec: DataSpec, maxKbps: Int): DataSpec {
         val id = spec.uri.schemeSpecificPart ?: throw IOException("No video ID")
         val url = audioUrl(id, maxKbps)
+        // The part of the file goes in the link ("&range=from-to") instead of a Range header, as YouTube's own apps
+        // do: after a while YouTube refuses the header (HTTP 403) but still accepts the link.
+        val size = Regex("[?&]clen=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()
+        if (size != null && size > 0 && spec.position < size) {
+            val end = if (spec.length != androidx.media3.common.C.LENGTH_UNSET.toLong()) minOf(size, spec.position + spec.length) - 1 else size - 1
+            return spec.buildUpon()
+                .setUri(Uri.parse(url + "&range=" + spec.position + "-" + end + "&rn=" + requestNumber.incrementAndGet()))
+                .setPosition(0)
+                .setLength(androidx.media3.common.C.LENGTH_UNSET.toLong())
+                .setHttpMethod(DataSpec.HTTP_METHOD_POST)
+                .setHttpBody(StreamBody)
+                .setHttpRequestHeaders(HashMap(spec.httpRequestHeaders) + streamHeaders(url))
+                .build()
+        }
         return spec.buildUpon()
             .setUri(Uri.parse(url + "&rn=" + requestNumber.incrementAndGet()))
             .setHttpMethod(DataSpec.HTTP_METHOD_POST)

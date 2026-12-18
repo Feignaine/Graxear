@@ -211,9 +211,14 @@ internal static class YouTubeMusic
         return url;
     }
 
+    // A refused link: the next one is asked for with a new visitor too, since YouTube can refuse all links of one.
     public static void Forget(string id)
     {
-        lock (gate) links.Remove(id);
+        lock (gate)
+        {
+            links.Remove(id);
+            visitorData = null;
+        }
     }
 
     private static string Visitor()

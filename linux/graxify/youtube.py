@@ -349,8 +349,108 @@ def audio_url(video_id):
 
 
 def forget(video_id):
+    """Drops a refused link. The next one is asked for with a new visitor too: YouTube can refuse all links of one."""
+    global _visitor
     with _lock:
         _links.pop(video_id, None)
+        _visitor = None
+
+
+# ── A small web server on this computer between GStreamer and YouTube ──
+# GStreamer asks for parts of a file with a Range header; YouTube wants the part in the link ("&range=from-to"),
+# as its own apps do, and may refuse the header. It also fetches a new link when one is refused.
+
+_server = None
+
+
+def local_uri(video_id):
+    global _server
+    with _lock:
+        if _server is None:
+            import http.server
+
+            class Handler(http.server.BaseHTTPRequestHandler):
+                protocol_version = "HTTP/1.1"
+
+                def do_GET(self):
+                    _serve(self)
+
+                def log_message(self, *_):
+                    pass
+
+            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            server.daemon_threads = True
+            threading.Thread(target=server.serve_forever, name="youtube proxy", daemon=True).start()
+            _server = server
+        port = _server.server_port
+    return "http://127.0.0.1:%d/%s" % (port, urllib.parse.quote(video_id))
+
+
+def _serve(handler):
+    video_id = urllib.parse.unquote(handler.path.lstrip("/").split("?")[0])
+    match = re.match(r"bytes=(\d+)-(\d*)", handler.headers.get("Range", ""))
+    start = int(match.group(1)) if match else 0
+    upstream = None
+    for attempt in range(3):
+        try:
+            url = audio_url(video_id)
+        except Exception as error:
+            handler.send_error(502, str(error)[:200])
+            return
+        size = re.search(r"[?&]clen=(\d+)", url)
+        total = int(size.group(1)) if size else None
+        headers = {"User-Agent": VISION_AGENT}
+        if total:
+            if start >= total:
+                handler.send_response(416)
+                handler.send_header("Content-Range", "bytes */%d" % total)
+                handler.send_header("Content-Length", "0")
+                handler.end_headers()
+                return
+            end = min(int(match.group(2)), total - 1) if match and match.group(2) else total - 1
+            link = "%s&range=%d-%d" % (url, start, end)
+        else:
+            link = url
+            if match:
+                headers["Range"] = handler.headers["Range"]
+        try:
+            upstream = urllib.request.urlopen(urllib.request.Request(link, headers=headers), timeout=20)
+            break
+        except urllib.error.HTTPError as error:
+            if error.code in (403, 410) and attempt < 2:
+                forget(video_id)
+                time.sleep(0.4 * (attempt + 1))
+                continue
+            handler.send_error(error.code)
+            return
+        except OSError as error:
+            handler.send_error(502, str(error)[:200])
+            return
+    if upstream is None:
+        handler.send_error(502)
+        return
+    with upstream:
+        if total:
+            handler.send_response(206 if match else 200)
+            handler.send_header("Content-Length", str(end - start + 1))
+            if match:
+                handler.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, total))
+        else:
+            handler.send_response(upstream.status)
+            for name in ("Content-Length", "Content-Range"):
+                if upstream.headers.get(name):
+                    handler.send_header(name, upstream.headers[name])
+        handler.send_header("Content-Type", upstream.headers.get("Content-Type", "audio/webm"))
+        handler.send_header("Accept-Ranges", "bytes" if total else "none")
+        handler.end_headers()
+        try:
+            while True:
+                chunk = upstream.read(65536)
+                if not chunk:
+                    break
+                handler.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass  # GStreamer closed the connection (a seek, or the song changed)
 
 
 def is_stream_link(url):

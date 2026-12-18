@@ -198,7 +198,7 @@ class Player(GObject.Object):
         self.playbin.set_state(Gst.State.READY)
         uri = track.uri
         if youtube.is_youtube(track):
-            uri = youtube.cached_url(track.video_id)
+            uri = youtube.local_uri(track.video_id) if youtube.cached_url(track.video_id) else None
             if uri is None:
                 # Asking YouTube for the link takes a moment: the song shows as current meanwhile.
                 self._resolve(track)
@@ -235,7 +235,7 @@ class Player(GObject.Object):
                 self._failed(problem)
                 return False
             self.playbin.set_state(Gst.State.READY)
-            self.playbin.set_property("uri", url)
+            self.playbin.set_property("uri", youtube.local_uri(track.video_id))
             self.apply_equalizer()
             self.playbin.set_state(Gst.State.PLAYING if self.playing else Gst.State.PAUSED)
             self.emit("state-changed")
@@ -461,7 +461,7 @@ class Player(GObject.Object):
             track = self.items[target]
         uri = track.uri
         if youtube.is_youtube(track):
-            uri = youtube.cached_url(track.video_id)
+            uri = youtube.local_uri(track.video_id) if youtube.cached_url(track.video_id) else None
             if uri is None:
                 return  # not ready: the song starts normally when this one ends
         self._pending = track

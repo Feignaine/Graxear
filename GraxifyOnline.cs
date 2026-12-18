@@ -356,6 +356,8 @@ internal sealed class StreamDownload : Stream
     private readonly object gate = new object();
     private readonly string url;
     private readonly string agent;
+    // YouTube: the part of the file goes in the link ("&range=from-to"), not in a Range header, as its own apps do.
+    private readonly long urlLength = -1;
     private readonly FileStream file;
     private readonly bool ranges;
     private readonly bool[] have;
@@ -379,13 +381,15 @@ internal sealed class StreamDownload : Stream
     {
         this.url = url;
         this.agent = agent;
+        Match size = agent == null ? Match.Empty : Regex.Match(url, @"[?&]clen=(\d+)");
+        if (size.Success) urlLength = Int64.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture);
         HttpWebResponse response = Open(0);
         try
         {
             string type = (response.ContentType ?? "").ToLowerInvariant();
             if (type.Contains("json") || type.Contains("xml") || type.Contains("html")) throw new IOException(ReadError(response));
-            length = response.ContentLength;
-            ranges = response.StatusCode == HttpStatusCode.PartialContent && length > 0;
+            length = urlLength > 0 ? urlLength : response.ContentLength;
+            ranges = urlLength > 0 || (response.StatusCode == HttpStatusCode.PartialContent && length > 0);
             if (ranges) have = new bool[(int)((length + BlockSize - 1) / BlockSize)];
             file = new FileStream(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "graxify-" + Guid.NewGuid().ToString("N") + ".tmp"),
                 FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.DeleteOnClose);
@@ -427,9 +431,10 @@ internal sealed class StreamDownload : Stream
 
     private HttpWebResponse Open(long start)
     {
-        HttpWebRequest request = Web.Create(url, 20000);
+        bool inLink = urlLength > 0;
+        HttpWebRequest request = Web.Create(inLink ? url + "&range=" + start + "-" + (urlLength - 1) : url, 20000);
         if (agent != null) request.UserAgent = agent;
-        request.AddRange(start);
+        if (!inLink) request.AddRange(start);
         lock (gate)
         {
             if (cancelled) throw new OperationCanceledException();
@@ -468,7 +473,7 @@ internal sealed class StreamDownload : Stream
                     if (ranges)
                     {
                         if (response == null) response = Open((long)block * BlockSize);
-                        if (response.StatusCode != HttpStatusCode.PartialContent) throw new IOException("The song changed on the server.");
+                        if (response.StatusCode != HttpStatusCode.PartialContent && urlLength <= 0) throw new IOException("The song changed on the server.");
                         progressed = ReceiveBlocks(response, block);
                     }
                     else
