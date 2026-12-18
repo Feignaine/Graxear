@@ -88,16 +88,40 @@ object YouTube {
         init()
         val id = idOf(song) ?: return listOf(song)
         val info = PlaylistInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$id&list=RDAMVM$id")
-        val songs = info.relatedItems.mapNotNull(::toSong).filter { it.path != song.path }
+        val songs = info.relatedItems.mapNotNull { toSong(it, fromVideos = true) }.filter { it.path != song.path }
         return listOf(song) + songs.distinctBy { it.path }
     }
 
-    fun toSong(item: InfoItem): Song? {
+    fun toSong(item: InfoItem): Song? = toSong(item, fromVideos = false)
+
+    /** [fromVideos]: the item may be a music video, named "Artist - Title (Official Video)" on the singer's channel. */
+    fun toSong(item: InfoItem, fromVideos: Boolean): Song? {
         if (item !is StreamInfoItem) return null
         val id = videoId(item.url) ?: return null
-        val artist = (item.uploaderName ?: "").removeSuffix(" - Topic").trim()
+        val uploader = (item.uploaderName ?: "").trim()
+        var title = item.name ?: id
+        var artist = uploader.removeSuffix(" - Topic").trim()
+        if (fromVideos && !uploader.endsWith(" - Topic")) {
+            val (videoArtist, videoTitle) = splitVideoTitle(title)
+            title = videoTitle
+            if (videoArtist != null) artist = videoArtist
+        }
         val cover = item.thumbnails.maxByOrNull { it.height * it.width }?.url?.let(::bigCover)
-        return song(id, item.name ?: id, artist, item.duration.coerceAtLeast(0) * 1000, cover)
+        return song(id, title, artist, item.duration.coerceAtLeast(0) * 1000, cover)
+    }
+
+    private val VideoWords = Regex(
+        "\\s*[(\\[【][^)\\]】]*(official|video|lyric|lirik|audio|music|mv|visuali[sz]er|live performance|performance video)[^)\\]】]*[)\\]】]",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** "Raisa - Bila (Official Video)" → ("Raisa", "Bila"); a title without " - " keeps its artist unknown. */
+    fun splitVideoTitle(name: String): Pair<String?, String> {
+        val clean = name.replace(VideoWords, "").trim()
+        val dash = Regex("\\s+[-–—|]\\s+").find(clean) ?: return null to clean.ifEmpty { name }
+        val artist = clean.substring(0, dash.range.first).trim()
+        val title = clean.substring(dash.range.last + 1).trim()
+        return if (artist.isEmpty() || title.isEmpty()) null to clean else artist to title
     }
 
     fun song(id: String, title: String, artist: String, durationMs: Long, cover: String?): Song = Song(

@@ -25,6 +25,15 @@ class YouTubeTest {
         assertEquals("https://i.ytimg.com/vi/x/hqdefault.jpg", YouTube.bigCover("https://i.ytimg.com/vi/x/hqdefault.jpg"))
     }
 
+    @Test
+    fun cleansVideoTitles() {
+        assertEquals("Raisa" to "Bila", YouTube.splitVideoTitle("Raisa - Bila (Official Live Performance Video)"))
+        assertEquals("Afgan & Raisa" to "Percayalah", YouTube.splitVideoTitle("Afgan & Raisa - Percayalah (Official Music Video)"))
+        assertEquals("Anggi Marito" to "Tak Segampang Itu", YouTube.splitVideoTitle("Anggi Marito - Tak Segampang Itu [Official Lyric Video]"))
+        assertEquals(null to "Terserah", YouTube.splitVideoTitle("Terserah"))
+        assertEquals(null to "Kali Kedua (Acoustic)", YouTube.splitVideoTitle("Kali Kedua (Acoustic)"))
+    }
+
     /** Talks to YouTube for real; runs only when GRAXEAR_LIVE_YT is set (in CI). */
     @Test
     fun searchesAndStreams() {
