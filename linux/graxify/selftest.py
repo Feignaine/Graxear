@@ -88,6 +88,8 @@ class SelfTest:
 
     def run(self):
         app = self.app
+        # Smart autoplay would add YouTube songs after the test songs; it is tested on its own at the end.
+        app.settings["autoplay"] = False
         expected = int(os.environ.get("GRAXIFY_SELFTEST_EXPECT", "0"))
         for _ in range(300):
             if not app.scanning and len(app.library.tracks) >= max(1, expected):
@@ -255,6 +257,121 @@ class SelfTest:
         yield 0.5
         self.check("remove folder", len(app.library.tracks) == 0 and os.path.exists(mp3.path), "%d -> %d" % (before, len(app.library.tracks)))
         self.shot("15-empty")
+        yield from self.youtube_steps()
+
+    def youtube_steps(self):
+        """YouTube Music: search and song radio for real; the audio itself from a local web server, because
+        YouTube refuses to send audio to data-center addresses such as GitHub's."""
+        from . import youtube
+        app, win, player = self.app, self.app.window, self.app.player
+        player.stop()
+        win.show_root("youtube")
+        yield 1.0
+        self.shot("16-youtube-empty")
+        win.search.set_text("raisa kali kedua")
+        result = None
+        for _ in range(150):
+            result = win.yt_results.get("raisa kali kedua")
+            if result is not None and win.history[-1][0] == "youtube":
+                break
+            yield 0.2
+        tracks = (result or {}).get("tracks") or []
+        self.check("YouTube Music search", len(tracks) >= 5 and any("kali kedua" in t_.name.lower() for t_ in tracks),
+                   result.get("error") if result and "error" in result else [(t_.name, t_.artist) for t_ in tracks[:3]])
+        yield 2.0
+        self.shot("17-youtube-results")
+        if not tracks:
+            return
+
+        # A web server that plays the part of YouTube's audio server and notes the User-Agent it is sent.
+        import http.server
+        folder = os.path.join(self.folder, "stream")
+        os.makedirs(folder, exist_ok=True)
+        song = os.path.join(folder, "videoplayback")
+        encoder = threading.Thread(target=lambda: subprocess.run(
+            ["gst-launch-1.0", "-q", "audiotestsrc", "wave=sine", "freq=330", "volume=0.3", "num-buffers=600",
+             "!", "audioconvert", "!", "audioresample", "!", "opusenc", "!", "webmmux", "!", "filesink",
+             "location=" + song], check=False, timeout=60), daemon=True)
+        encoder.start()
+        while encoder.is_alive():
+            yield 0.2
+        self.check("test stream made", os.path.getsize(song) > 10000 if os.path.exists(song) else False)
+        agents = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                agents.append(self.headers.get("User-Agent", ""))
+                with open(song, "rb") as handle:
+                    data = handle.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/webm")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def log_message(self, *_):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        first = tracks[0]
+        with youtube._lock:
+            youtube._links[first.video_id] = ("http://127.0.0.1:%d/googlevideo.com/videoplayback" % server.server_port, time.time())
+        app.settings["autoplay"] = True
+        self.errors.clear()
+        win.play_tracks([first], 0, False)
+        for _ in range(100):
+            if player.position() > 1.0:
+                break
+            yield 0.1
+        self.check("YouTube song plays (Opus over HTTP)", player.current is first and player.position() > 1.0,
+                   "%.2f s, errors %s" % (player.position(), self.errors))
+        self.check("YouTube links get the app's User-Agent", bool(agents) and agents[0] == youtube.VISION_AGENT, agents[:1])
+        for _ in range(150):
+            if len(player.items) > 1:
+                break
+            yield 0.2
+        self.check("smart autoplay adds similar songs", len(player.items) > 5,
+                   [(t_.name, t_.artist) for t_ in player.items[1:4]])
+        win.show_root("queue")
+        yield 1.5
+        self.shot("18-youtube-autoplay-queue")
+        player.stop()
+        with youtube._lock:
+            youtube._links.pop(first.video_id, None)
+        server.shutdown()
+
+        app.settings.toggle_favorite([first.path])
+        win.show_root("favorites")
+        yield 1.0
+        self.check("YouTube song in favorites", first in win.favorite_tracks())
+        self.shot("19-youtube-favorites")
+        app.settings.save_now()
+        with open(app.paths.settings, encoding="utf-8") as handle:
+            saved = json.load(handle)
+        self.check("YouTube songs saved", any(s.get("id") == first.video_id for s in saved.get("youtube_songs", []))
+                   and saved.get("youtube_recent", [None])[0] == first.video_id,
+                   {k: saved.get(k) for k in ("youtube_recent",)})
+
+        # Real audio from YouTube: GitHub's network is usually refused ("not a bot"), which is then shown instead.
+        self.errors.clear()
+        app.settings["autoplay"] = False
+        second = tracks[1]
+        win.play_tracks([second], 0, False)
+        for _ in range(150):
+            if player.position() > 1.0 or self.errors:
+                break
+            yield 0.1
+        if player.position() > 1.0:
+            self.check("real YouTube audio plays", True, "%.2f s" % player.position())
+        else:
+            blocked = any("bot" in e.lower() for e in self.errors)
+            print("SKIP  real YouTube audio: %s" % ("blocked on this network" if blocked else self.errors), flush=True)
+            self.check("YouTube refusal is reported", bool(self.errors), self.errors)
+        player.stop()
+        win.show_root("youtube")
+        yield 1.0
+        self.shot("20-youtube-recent")
 
     def finish(self):
         for name in sorted(os.listdir(self.folder)):

@@ -1,0 +1,371 @@
+"""Streaming from YouTube Music: search, song radio and the audio link of a song, through YouTube's own web API
+(the requests the YouTube Music website and YouTube's Apple Vision Pro app make). Nothing is downloaded to files."""
+
+import json
+import locale
+import os
+import random
+import re
+import string
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from .library import Track
+
+PREFIX = "youtube:"
+MUSIC_VERSION = "1.20260804.16.00"
+VISION_VERSION = "1.04"
+VISION_MODEL = "RealityDevice17,1"
+VISION_OS = "26.6.0.23O770"
+BROWSER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0"
+SONGS_FILTER = "Eg-KAQwIARAAGAAgACgAMABqChAEEAUQAxAKEAk="  # the "Songs" filter of the search
+ALPHABET = string.ascii_letters + string.digits + "-_"
+# Opus first: GStreamer plays it with its base plug-ins. AAC needs gst-libav or similar, which not every system has.
+AUDIO_ITAGS = ("251", "250", "249", "140", "139")
+LINK_LIFETIME = 2 * 3600
+
+
+class YouTubeBlocked(Exception):
+    """YouTube wants to confirm that the listener is not a bot (it does this for some networks)."""
+
+
+def _country():
+    for variable in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        match = re.match(r"^[a-z]{2,3}_([A-Z]{2})", os.environ.get(variable, ""))
+        if match:
+            return match.group(1)
+    try:
+        match = re.match(r"^[a-z]{2,3}_([A-Z]{2})", locale.getlocale()[0] or "")
+    except ValueError:
+        match = None
+    return match.group(1) if match else "US"
+
+
+COUNTRY = _country()
+VISION_AGENT = "com.google.visionos.youtube/%s(%s; U; CPU visionOS 26_6_0 like Mac OS X; %s)" % (VISION_VERSION, VISION_MODEL, COUNTRY)
+
+_lock = threading.Lock()
+_links = {}
+_visitor = None
+
+
+class YouTubeTrack(Track):
+    __slots__ = ("video_id", "cover_url")
+
+    def __init__(self, video_id):
+        super().__init__(PREFIX + video_id)
+        self.video_id = video_id
+        self.cover_url = ""
+        self.codec = "Opus"
+        self.channels = 2
+
+    @property
+    def folder(self):
+        return ""
+
+    @property
+    def uri(self):
+        return "https://music.youtube.com/watch?v=" + self.video_id
+
+    def format_line(self):
+        return "YouTube Music · Opus"
+
+    def to_dict(self):
+        return {"id": self.video_id, "title": self.title, "artist": self.artist, "album": self.album,
+                "year": self.year, "duration": self.duration, "cover": self.cover_url}
+
+    @staticmethod
+    def from_dict(data):
+        return make(str(data.get("id", "")), data.get("title", ""), data.get("artist", ""), data.get("album", ""),
+                    int(data.get("year") or 0), float(data.get("duration") or 0), data.get("cover") or "")
+
+
+def is_youtube(track):
+    return isinstance(track, YouTubeTrack)
+
+
+def make(video_id, title, artist, album, year, seconds, cover):
+    track = YouTubeTrack(video_id)
+    track.title = title or video_id
+    track.artist = artist or ""
+    track.album = album or ""
+    track.year = year
+    track.duration = seconds
+    track.cover_url = cover or ""
+    return track
+
+
+# ── Requests ──
+
+def _music_client():
+    return {"clientName": "WEB_REMIX", "clientVersion": MUSIC_VERSION, "hl": "id" if os.environ.get("LANG", "").startswith("id") else "en",
+            "gl": COUNTRY, "platform": "DESKTOP", "utcOffsetMinutes": 0}
+
+
+def _vision_client(visitor=None):
+    client = {"clientName": "VISIONOS", "clientVersion": VISION_VERSION, "clientScreen": "WATCH", "platform": "MOBILE",
+              "deviceMake": "Apple", "deviceModel": VISION_MODEL, "osName": "visionOS", "osVersion": VISION_OS,
+              "hl": "en", "gl": COUNTRY, "utcOffsetMinutes": 0}
+    if visitor:
+        client["visitorData"] = visitor
+    return client
+
+
+def _body(client):
+    return {"context": {"client": client, "request": {"internalExperimentFlags": [], "useSsl": True},
+                        "user": {"lockedSafetyMode": False}}}
+
+
+def _music_headers():
+    return {"User-Agent": BROWSER_AGENT, "Origin": "https://music.youtube.com", "Referer": "https://music.youtube.com/",
+            "X-YouTube-Client-Name": "67", "X-YouTube-Client-Version": MUSIC_VERSION}
+
+
+def _vision_headers():
+    return {"User-Agent": VISION_AGENT, "X-Goog-Api-Format-Version": "2"}
+
+
+def _post(url, body, headers):
+    data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(url, data=data, method="POST")
+    request.add_header("Content-Type", "application/json")
+    for key, value in headers.items():
+        request.add_header(key, value)
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code == 429:
+            raise YouTubeBlocked("HTTP 429") from error
+        raise
+
+
+def _dig(node, *path):
+    for step in path:
+        if node is None:
+            return None
+        if isinstance(step, int):
+            node = node[step] if isinstance(node, list) and -len(node) <= step < len(node) else None
+        else:
+            node = node.get(step) if isinstance(node, dict) else None
+    return node
+
+
+def _text(value):
+    return "" if value is None else str(value).strip()
+
+
+def _runs_text(runs):
+    return "".join(_text(_dig(run, "text")) for run in (runs or [])).strip()
+
+
+def _random_text(length):
+    return "".join(random.choice(ALPHABET) for _ in range(length))
+
+
+def _duration(text):
+    if not re.match(r"^\d+(:\d+)+$", text or ""):
+        return 0.0
+    seconds = 0
+    for part in text.split(":"):
+        seconds = seconds * 60 + int(part)
+    return float(seconds)
+
+
+def _best_thumbnail(thumbnails):
+    best = max(thumbnails or [], key=lambda t: t.get("width", 0) if isinstance(t, dict) else 0, default=None)
+    url = _text(_dig(best, "url"))
+    if not url:
+        return ""
+    # YouTube Music covers come small ("=w120-h120-…"); ask for a big square one.
+    return re.sub(r"=w\d+-h\d+.*$", "=w544-h544-l90-rj", url) if "googleusercontent.com" in url else url
+
+
+def _describe(video_id, title, runs, thumbnails):
+    """Runs like "Raisa • Handmade • 4:18": artists, album, length (the album can be missing, a year can come instead)."""
+    artists, album, length, year = [], "", "", 0
+    for run in runs or []:
+        text = _text(_dig(run, "text"))
+        page = _text(_dig(run, "navigationEndpoint", "browseEndpoint", "browseEndpointContextSupportedConfigs",
+                          "browseEndpointContextMusicConfig", "pageType"))
+        if page in ("MUSIC_PAGE_TYPE_ARTIST", "MUSIC_PAGE_TYPE_USER_CHANNEL"):
+            artists.append(text)
+        elif page == "MUSIC_PAGE_TYPE_ALBUM":
+            album = text
+        elif re.match(r"^\d{1,2}(:\d{2}){1,2}$", text):
+            length = text
+        elif re.match(r"^(19|20)\d{2}$", text):
+            year = int(text)
+    if not artists and runs:
+        first = _text(_dig(runs[0], "text"))
+        if first != length and "•" not in first and not first.endswith(" plays"):
+            artists.append(first)
+    return make(video_id, title, ", ".join(artists), album, year, _duration(length), _best_thumbnail(thumbnails))
+
+
+def _from_list_item(item):
+    if not item:
+        return None
+    video_id = _text(_dig(item, "playlistItemData", "videoId")) or _text(_dig(
+        item, "flexColumns", 0, "musicResponsiveListItemFlexColumnRenderer", "text", "runs", 0,
+        "navigationEndpoint", "watchEndpoint", "videoId"))
+    if not video_id:
+        return None
+    title = _runs_text(_dig(item, "flexColumns", 0, "musicResponsiveListItemFlexColumnRenderer", "text", "runs"))
+    runs = _dig(item, "flexColumns", 1, "musicResponsiveListItemFlexColumnRenderer", "text", "runs") or []
+    return _describe(video_id, title, runs, _dig(item, "thumbnail", "musicThumbnailRenderer", "thumbnail", "thumbnails"))
+
+
+def _read_shelf(shelf):
+    tracks = []
+    for entry in _dig(shelf, "contents") or []:
+        track = _from_list_item(_dig(entry, "musicResponsiveListItemRenderer"))
+        if track is not None:
+            tracks.append(track)
+    return tracks, _text(_dig(shelf, "continuations", 0, "nextContinuationData", "continuation")) or None
+
+
+# ── Search and radio ──
+
+def search(query):
+    """Songs on YouTube Music: ([tracks], continuation or None)."""
+    body = _body(_music_client())
+    body["query"] = query
+    body["params"] = SONGS_FILTER
+    reply = _post("https://music.youtube.com/youtubei/v1/search?prettyPrint=false", body, _music_headers())
+    shelf = None
+    for section in _dig(reply, "contents", "tabbedSearchResultsRenderer", "tabs", 0, "tabRenderer", "content",
+                        "sectionListRenderer", "contents") or []:
+        shelf = _dig(section, "musicShelfRenderer")
+        if shelf is not None:
+            break
+    return _read_shelf(shelf)
+
+
+def more(continuation):
+    token = urllib.parse.quote(continuation, safe="")
+    reply = _post("https://music.youtube.com/youtubei/v1/search?prettyPrint=false&ctoken=%s&continuation=%s&type=next" % (token, token),
+                  _body(_music_client()), _music_headers())
+    return _read_shelf(_dig(reply, "continuationContents", "musicShelfContinuation"))
+
+
+def radio(seed):
+    """Songs like this one (YouTube Music's "song radio"), starting with the song itself."""
+    video_id = seed.video_id
+    body = _body(_music_client())
+    body["videoId"] = video_id
+    body["playlistId"] = "RDAMVM" + video_id
+    body["isAudioOnly"] = True
+    reply = _post("https://music.youtube.com/youtubei/v1/next?prettyPrint=false", body, _music_headers())
+    tracks = [seed]
+    seen = {video_id}
+    for entry in _dig(reply, "contents", "singleColumnMusicWatchNextResultsRenderer", "tabbedRenderer",
+                      "watchNextTabbedResultsRenderer", "tabs", 0, "tabRenderer", "content", "musicQueueRenderer",
+                      "content", "playlistPanelRenderer", "contents") or []:
+        video = _dig(entry, "playlistPanelVideoRenderer")
+        other = _text(_dig(video, "videoId"))
+        if not other or other in seen:
+            continue
+        seen.add(other)
+        track = _describe(other, _runs_text(_dig(video, "title", "runs")), _dig(video, "longBylineText", "runs") or [],
+                          _dig(video, "thumbnail", "thumbnails"))
+        if track.duration <= 0:
+            track.duration = _duration(_runs_text(_dig(video, "lengthText", "runs")))
+        tracks.append(track)
+    return tracks
+
+
+def simplify(text):
+    text = re.sub(r"[\(\[].*?[\)\]]", "", (text or "").lower())
+    return re.sub(r"[\W_]", "", text)
+
+
+def similar_to(track):
+    """Songs like this one, without it. A song on this computer is looked up on YouTube Music first."""
+    if is_youtube(track):
+        return radio(track)[1:]
+    query = " ".join(part for part in (track.artist, track.name) if part).strip()
+    found, _ = search(query)
+    if not found:
+        return []
+    songs = radio(found[0])
+    return songs[1:] if simplify(found[0].title) == simplify(track.name) else songs
+
+
+# ── The audio of a song ──
+
+def _visitor_data():
+    global _visitor
+    with _lock:
+        if _visitor:
+            return _visitor
+    reply = _post("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false", _body(_vision_client()), _vision_headers())
+    data = _text(_dig(reply, "responseContext", "visitorData"))
+    if not data:
+        raise OSError("YouTube did not answer.")
+    with _lock:
+        _visitor = data
+    return data
+
+
+def cached_url(video_id):
+    with _lock:
+        known = _links.get(video_id)
+    return known[0] if known and time.time() - known[1] < LINK_LIFETIME else None
+
+
+def audio_url(video_id):
+    """A link to the song's audio, valid for some hours. It only works with VISION_AGENT as the User-Agent."""
+    known = cached_url(video_id)
+    if known:
+        return known
+    body = _body(_vision_client(_visitor_data()))
+    body.update({"videoId": video_id, "cpn": _random_text(16), "contentCheckOk": True, "racyCheckOk": True})
+    reply = _post("https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false&t=%s&id=%s" % (_random_text(12), video_id),
+                  body, _vision_headers())
+    status = _text(_dig(reply, "playabilityStatus", "status"))
+    if status and status.upper() != "OK":
+        reason = _text(_dig(reply, "playabilityStatus", "reason"))
+        if "bot" in reason.lower():
+            raise YouTubeBlocked(reason)
+        raise OSError(reason or "YouTube does not play this song (%s)." % status)
+    formats = _dig(reply, "streamingData", "adaptiveFormats") or []
+    for itag in AUDIO_ITAGS:
+        for item in formats:
+            if _text(_dig(item, "itag")) != itag:
+                continue
+            default = _dig(item, "audioTrack", "audioIsDefault")
+            if default is False:
+                continue
+            url = _text(_dig(item, "url"))
+            if url:
+                with _lock:
+                    _links[video_id] = (url, time.time())
+                return url
+    raise OSError("YouTube sent no audio for this song.")
+
+
+def forget(video_id):
+    with _lock:
+        _links.pop(video_id, None)
+
+
+def is_stream_link(url):
+    return "googlevideo.com/" in (url or "")
+
+
+def cover_bytes(track, small=False):
+    url = track.cover_url
+    if not url:
+        return None
+    if small:
+        url = url.replace("=w544-h544", "=w120-h120")
+    request = urllib.request.Request(url, headers={"User-Agent": BROWSER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:
+            return response.read(5 * 1024 * 1024)
+    except (OSError, ValueError):
+        return None

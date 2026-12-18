@@ -30,6 +30,8 @@ from .discord import CONNECTED, CoverUploader, DiscordPresence, find_online_cove
 from .library import (VARIOUS, Library, cover_bytes, format_time, in_folder, load_cache, read_track,  # noqa: E402
                       save_cache, scan, AUDIO_EXTENSIONS)
 from .mpris import Mpris  # noqa: E402
+from .online import YouTubeApp, YouTubePage  # noqa: E402
+from . import youtube  # noqa: E402
 from .player import Player  # noqa: E402
 from .store import Paths, Settings  # noqa: E402
 from .texts import t, tf  # noqa: E402
@@ -37,7 +39,7 @@ from .views import (CoverGrid, SongTable, album_label, artist_label, collection_
                     empty_state, icon_button, label, menu_item, page_header, placeholder, popup, text_button)
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOTS = ("albums", "artists", "songs", "favorites", "queue")
+ROOTS = ("albums", "artists", "songs", "favorites", "youtube", "queue")
 
 
 def asset_icon(size):
@@ -65,7 +67,7 @@ def load_css():
 
 # ───────────────────────────── Application ─────────────────────────────
 
-class GraxifyApplication(Gtk.Application):
+class GraxifyApplication(YouTubeApp, Gtk.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.window = None
@@ -87,6 +89,7 @@ class GraxifyApplication(Gtk.Application):
         self.paths = Paths()
         self.settings = Settings(self.paths)
         texts.set_language(self.settings["language"])
+        self.start_youtube()
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
         load_css()
         icon = asset_icon(256)
@@ -275,6 +278,10 @@ class GraxifyApplication(Gtk.Application):
         if self.window is not None:
             self.window.update_playerbar()
         self.update_discord()
+        track = self.player.current
+        if track is not None:
+            self.youtube_started(track)
+            self.check_autoplay()
 
     def _state_changed(self, _player):
         if self.window is not None:
@@ -285,6 +292,8 @@ class GraxifyApplication(Gtk.Application):
         if self.window is not None:
             track = self.player.current
             name = track.name if track else ""
+            if "not a bot" in message.lower():
+                message = t("ytBlocked")
             self.window.toast(tf("playError", name, message) if name else message)
 
     # ── Discord ──
@@ -315,6 +324,8 @@ class GraxifyApplication(Gtk.Application):
         """The cover link, "" when there is none, or None while it is being looked up."""
         if not self.settings["discord_covers"]:
             return ""
+        if youtube.is_youtube(track):
+            return track.cover_url
         key = self._cover_key(track)
         if key in self.discord_covers:
             return self.discord_covers[key]
@@ -414,10 +425,11 @@ class GraxifyApplication(Gtk.Application):
 
 # ───────────────────────────── Main window ─────────────────────────────
 
-class MainWindow(Gtk.ApplicationWindow):
+class MainWindow(YouTubePage, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Graxify")
         self.app = app
+        self.init_youtube()
         self.settings = app.settings
         self.player = app.player
         self.covers = app.covers
@@ -522,6 +534,7 @@ class MainWindow(Gtk.ApplicationWindow):
             ("artists", "system-users-symbolic", t("artists")),
             ("songs", "audio-x-generic-symbolic", t("songs")),
             ("favorites", "emblem-favorite-symbolic", t("favorites")),
+            ("youtube", "web-browser-symbolic", "YouTube Music"),
             ("queue", "view-list-symbolic", t("nowPlaying")),
         ):
             self.nav.add(self._nav_row(key, icon_name, text))
@@ -634,6 +647,7 @@ class MainWindow(Gtk.ApplicationWindow):
         widget.show_all()
         self.stack.set_visible_child(widget)
         self.back_button.set_sensitive(len(self.history) > 1)
+        self.search.set_placeholder_text(t("ytSearch") if self.is_youtube_root() else t("searchHint"))
         self._select_sidebar()
 
     def show_root(self, key):
@@ -731,6 +745,16 @@ class MainWindow(Gtk.ApplicationWindow):
             return
         text = entry.get_text().strip()
         top = self.history[-1] if self.history else None
+        if self.is_youtube_root():
+            if len(self.history) > 1:
+                for old in self.history[1:]:
+                    if old[2] is not None:
+                        old[2].destroy()
+                del self.history[1:]
+                self.history[0][2] = None
+                self._rebuild_top()
+            self.youtube_search_changed()
+            return
         if not text:
             if top is not None and top[0] == "search":
                 self.go_back()
@@ -789,6 +813,8 @@ class MainWindow(Gtk.ApplicationWindow):
         library = self.app.library
         if key == "queue":
             return self._queue_page()
+        if key == "youtube":
+            return self._youtube_page()
         if key == "favorites":
             return self._favorites_page()
         if not library.tracks:
@@ -833,8 +859,8 @@ class MainWindow(Gtk.ApplicationWindow):
         return self._page(header, CoverGrid(self, artist.albums, "album"))
 
     def favorite_tracks(self):
-        by_path = self.app.library.by_path
-        tracks = [by_path[p] for p in self.settings.favorites if p in by_path]
+        tracks = [self.app.track_by_path(p) for p in self.settings.favorites]
+        tracks = [track for track in tracks if track is not None]
         tracks.sort(key=lambda t_: (t_.artist.casefold(), t_.album.casefold(), t_.disc, t_.track))
         return tracks
 
@@ -859,8 +885,8 @@ class MainWindow(Gtk.ApplicationWindow):
     def playlist_tracks(self, playlist):
         if playlist is None:
             return []
-        by_path = self.app.library.by_path
-        return [by_path[p] for p in playlist["paths"] if p in by_path]
+        tracks = [self.app.track_by_path(p) for p in playlist["paths"]]
+        return [track for track in tracks if track is not None]
 
     def _playlist_page(self, playlist_id):
         playlist = self.settings.playlist(playlist_id)
@@ -892,7 +918,7 @@ class MainWindow(Gtk.ApplicationWindow):
 
         def move(indexes, offset):
             paths = list(playlist["paths"])
-            visible = [p for p in paths if p in self.app.library.by_path]
+            visible = [p for p in paths if self.app.track_by_path(p) is not None]
             chosen = sorted(set(indexes), reverse=offset > 0)
             moved = []
             for i in chosen:
@@ -978,6 +1004,8 @@ class MainWindow(Gtk.ApplicationWindow):
         menu.append(menu_item(t("removeFavorite") if favorite else t("addFavorite"), lambda: self.toggle_favorite(tracks)))
         menu.append(Gtk.SeparatorMenuItem())
         if len(tracks) == 1:
+            menu.append(menu_item(t("songRadio"), lambda: self.app.song_radio(tracks[0])))
+        if len(tracks) == 1 and not youtube.is_youtube(tracks[0]):
             track = tracks[0]
             album = self.app.library.album_of(track)
             menu.append(menu_item(t("goToAlbum"), lambda: self.open_album_of(track), sensitive=album is not None))

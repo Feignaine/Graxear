@@ -11,6 +11,7 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib  # noqa: E402
 
+from . import youtube  # noqa: E402
 from .library import cover_bytes  # noqa: E402
 
 THUMB_SIZE = 320
@@ -117,7 +118,13 @@ class CoverCache:
                 return square(GdkPixbuf.Pixbuf.new_from_file_at_scale(disk, size, size, True), size)
             except GLib.Error:
                 pass
-        data = cover_bytes(track.path)
+        if youtube.is_youtube(track):
+            data = youtube.cover_bytes(track, small=size <= 120)
+            if data and size <= 120:
+                small = pixbuf_from_bytes(data, size)
+                return square(small, size) if small is not None else None
+        else:
+            data = cover_bytes(track.path)
         if not data:
             return None
         if size <= THUMB_SIZE:

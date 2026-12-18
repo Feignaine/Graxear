@@ -118,6 +118,9 @@ DEFAULTS = {
     "discord_buttons": True,
     "discord_app_id": "",
     "window": [1280, 800, False],
+    "autoplay": True,
+    "youtube_songs": [],
+    "youtube_recent": [],
 }
 
 
@@ -137,6 +140,7 @@ class Settings:
             self.values["eq_bands"] = [0.0] * 10
         self.favorites = set(self.values["favorites"])
         self._save_id = 0
+        self.before_save = None
 
     def __getitem__(self, key):
         return self.values[key]
@@ -159,6 +163,11 @@ class Settings:
             GLib.source_remove(self._save_id)
             self._save_id = 0
         self.values["favorites"] = sorted(self.favorites)
+        if self.before_save is not None:
+            try:
+                self.before_save()
+            except Exception:
+                pass
         try:
             write_json(self.paths.settings, self.values)
         except OSError:

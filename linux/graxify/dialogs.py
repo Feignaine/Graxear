@@ -319,6 +319,8 @@ class SettingsWindow(Gtk.Window):
         self._row(page, t("settingsGapless"), t("settingsGaplessHint"),
                   self._switch(self.settings["gapless"], lambda v: self.settings.__setitem__("gapless", v)))
         self._row(page, t("equalizer"), t("settingsEqHint"), text_button(t("settingsOpenEq"), self._open_eq))
+        self._row(page, t("autoplay"), t("autoplayHint"),
+                  self._switch(self.settings["autoplay"], lambda v: self.settings.__setitem__("autoplay", v)))
 
     def _replaygain(self, value):
         self.settings["replaygain"] = value

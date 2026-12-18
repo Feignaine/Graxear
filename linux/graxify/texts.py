@@ -108,6 +108,17 @@ EN = {
     "settingsAbout": "ABOUT", "forLinux": "for Linux",
     "aboutHint": "Free, open-source music player (MIT License). Uses GTK, GStreamer and Mutagen.",
     "settingsData": "Settings and playlists are saved in", "portable": "portable",
+    "ytSearch": "Search songs on YouTube Music (Ctrl+F)", "ytRecent": "Recently played",
+    "ytEmptyTitle": "Listen to anything", "ytEmpty": "Search for a song above to start listening. Songs you play show up here.",
+    "ytSearching": "Searching YouTube Music…", "ytError": "Could not reach YouTube Music", "ytMore": "More results",
+    "ytOffline": "No connection to YouTube. Check your internet connection.",
+    "ytBlocked": "YouTube wants to check that you are not a bot on this network. Try again later or on another network.",
+    "ytCredit": "Streaming from YouTube Music. Nothing is downloaded.", "retry": "Try again",
+    "songRadio": "Song radio", "songRadioLoading": "Finding similar songs…", "songRadioEmpty": "No similar songs found",
+    "songRadioError": "Could not make a song radio",
+    "autoplay": "Smart autoplay",
+    "autoplayHint": "When the last song in the queue starts, similar songs from YouTube Music are added after it, so the music keeps going.",
+    "autoplayOn": "Autoplay: on", "autoplayOff": "Autoplay: off", "autoplayAdded": "Autoplay: %d similar songs added",
 }
 
 ID = {
@@ -190,4 +201,15 @@ ID = {
     "settingsAbout": "TENTANG", "forLinux": "untuk Linux",
     "aboutHint": "Pemutar musik gratis dan open source (Lisensi MIT). Memakai GTK, GStreamer, dan Mutagen.",
     "settingsData": "Pengaturan dan playlist disimpan di", "portable": "portabel",
+    "ytSearch": "Cari lagu di YouTube Music (Ctrl+F)", "ytRecent": "Baru diputar",
+    "ytEmptyTitle": "Dengarkan apa saja", "ytEmpty": "Cari lagu di atas untuk mulai mendengarkan. Lagu yang kamu putar muncul di sini.",
+    "ytSearching": "Mencari di YouTube Music…", "ytError": "YouTube Music tidak bisa dihubungi", "ytMore": "Hasil lainnya",
+    "ytOffline": "Tidak ada koneksi ke YouTube. Periksa koneksi internetmu.",
+    "ytBlocked": "YouTube ingin memastikan kamu bukan bot di jaringan ini. Coba lagi nanti atau pakai jaringan lain.",
+    "ytCredit": "Streaming dari YouTube Music. Tidak ada yang diunduh.", "retry": "Coba lagi",
+    "songRadio": "Radio lagu", "songRadioLoading": "Mencari lagu yang mirip…", "songRadioEmpty": "Tidak ada lagu mirip yang ditemukan",
+    "songRadioError": "Gagal membuat radio lagu",
+    "autoplay": "Autoplay pintar",
+    "autoplayHint": "Saat lagu terakhir di antrean mulai, lagu-lagu mirip dari YouTube Music ditambahkan setelahnya, jadi musik terus berjalan.",
+    "autoplayOn": "Autoplay: nyala", "autoplayOff": "Autoplay: mati", "autoplayAdded": "Autoplay: %d lagu mirip ditambahkan",
 }

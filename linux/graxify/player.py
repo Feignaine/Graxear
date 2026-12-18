@@ -11,6 +11,8 @@ gi.require_version("Gst", "1.0")
 gi.require_version("GstPbutils", "1.0")
 from gi.repository import GLib, GObject, Gst, GstPbutils  # noqa: E402
 
+from . import youtube  # noqa: E402
+
 EQ_FREQUENCIES = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
 EQ_PRESETS = (
     ("flat", (0, 0, 0, 0, 0, 0, 0, 0, 0, 0)),
@@ -56,6 +58,8 @@ class Player(GObject.Object):
         self._pending = None
         self._lock = threading.Lock()
         self._errors = 0
+        self._resolving = None
+        self._retried = None
         self.playing = False
         self.stopped = True
         self.repeat = settings["repeat"] if settings["repeat"] in ("off", "all", "one") else "off"
@@ -72,6 +76,7 @@ class Player(GObject.Object):
             self.playbin.set_property("audio-sink", sink)
         self._build_filter()
         self.playbin.connect("about-to-finish", self._about_to_finish)
+        self.playbin.connect("source-setup", self._source_setup)
         bus = self.playbin.get_bus()
         bus.add_signal_watch()
         bus.connect("message", self._on_message)
@@ -188,14 +193,82 @@ class Player(GObject.Object):
             return
         self.index = index
         self._pending = None
+        self._resolving = None
+        track = self.items[index]
         self.playbin.set_state(Gst.State.READY)
-        self.playbin.set_property("uri", self.items[index].uri)
+        uri = track.uri
+        if youtube.is_youtube(track):
+            uri = youtube.cached_url(track.video_id)
+            if uri is None:
+                # Asking YouTube for the link takes a moment: the song shows as current meanwhile.
+                self._resolve(track)
+                self.playing = play
+                self.stopped = False
+                self.emit("track-changed")
+                self.emit("state-changed")
+                return
+        self.playbin.set_property("uri", uri)
         self.apply_equalizer()
         self.playbin.set_state(Gst.State.PLAYING if play else Gst.State.PAUSED)
         self.playing = play
         self.stopped = False
         self.emit("track-changed")
         self.emit("state-changed")
+        self._prepare_next()
+
+    def _resolve(self, track):
+        token = object()
+        self._resolving = token
+
+        def work():
+            try:
+                url, problem = youtube.audio_url(track.video_id), None
+            except Exception as error:  # network, YouTube refusing the song
+                url, problem = None, str(error) or error.__class__.__name__
+            GLib.idle_add(done, url, problem)
+
+        def done(url, problem):
+            if self._resolving is not token or self.current is not track:
+                return False
+            self._resolving = None
+            if problem is not None:
+                self._failed(problem)
+                return False
+            self.playbin.set_state(Gst.State.READY)
+            self.playbin.set_property("uri", url)
+            self.apply_equalizer()
+            self.playbin.set_state(Gst.State.PLAYING if self.playing else Gst.State.PAUSED)
+            self.emit("state-changed")
+            self._prepare_next()
+            return False
+
+        threading.Thread(target=work, name="youtube link", daemon=True).start()
+
+    def _prepare_next(self):
+        """Fetches the link of a YouTube song that comes next, so it can join without a gap."""
+        target = self._next_index(automatic=True)
+        if target is None or target == self.index:
+            return
+        track = self.items[target]
+        if youtube.is_youtube(track) and youtube.cached_url(track.video_id) is None:
+            def work():
+                try:
+                    youtube.audio_url(track.video_id)
+                except Exception:
+                    pass
+            threading.Thread(target=work, name="youtube next", daemon=True).start()
+
+    def _source_setup(self, _playbin, source):
+        # YouTube's audio links only work for the app that asked for them.
+        try:
+            location = source.get_property("location") if source.find_property("location") else ""
+        except TypeError:
+            location = ""
+        if youtube.is_stream_link(location):
+            if source.find_property("user-agent"):
+                source.set_property("user-agent", youtube.VISION_AGENT)
+            if source.find_property("iradio-mode"):
+                source.set_property("iradio-mode", False)
 
     def toggle(self):
         if self.current is None:
@@ -207,6 +280,10 @@ class Player(GObject.Object):
 
     def play(self):
         if self.current is None:
+            return
+        if self._resolving is not None:
+            self.playing = True
+            self.emit("state-changed")
             return
         _, state, _ = self.playbin.get_state(0)
         if state in (Gst.State.NULL, Gst.State.READY):
@@ -220,11 +297,16 @@ class Player(GObject.Object):
     def pause(self):
         if self.current is None:
             return
+        if self._resolving is not None:
+            self.playing = False
+            self.emit("state-changed")
+            return
         self.playbin.set_state(Gst.State.PAUSED)
         self.playing = False
         self.emit("state-changed")
 
     def stop(self):
+        self._resolving = None
         self.playbin.set_state(Gst.State.READY)
         self.playing = False
         self.stopped = True
@@ -377,8 +459,13 @@ class Player(GObject.Object):
             if target is None:
                 return
             track = self.items[target]
+        uri = track.uri
+        if youtube.is_youtube(track):
+            uri = youtube.cached_url(track.video_id)
+            if uri is None:
+                return  # not ready: the song starts normally when this one ends
         self._pending = track
-        playbin.set_property("uri", track.uri)
+        playbin.set_property("uri", uri)
 
     def _on_message(self, bus, message):
         kind = message.type
@@ -392,6 +479,7 @@ class Player(GObject.Object):
                 self._errors = 0
                 self.apply_equalizer()
                 self.emit("track-changed")
+                self._prepare_next()
         elif kind == Gst.MessageType.EOS:
             target = self._next_index(automatic=True)
             if target is not None:
@@ -403,20 +491,39 @@ class Player(GObject.Object):
                 self.emit("state-changed")
         elif kind == Gst.MessageType.ERROR:
             error, _debug = message.parse_error()
-            self._errors += 1
-            self.emit("error", error.message if error else "")
             self._pending = None
-            target = self._next_index(automatic=False)
-            if self._errors < 3 and target is not None and target != self.index:
-                GLib.idle_add(self._load, target)
-            else:
-                self.playbin.set_state(Gst.State.READY)
-                self.playing = False
-                self.stopped = True
-                self.emit("state-changed")
+            track = self.current
+            if youtube.is_youtube(track) and self._retried is not track:
+                # The link may have run out or been refused once: ask for a new one.
+                self._retried = track
+                youtube.forget(track.video_id)
+                position = self.position()
+                GLib.idle_add(self._reload, track, position)
+                return
+            self._failed(error.message if error else "")
         elif kind == Gst.MessageType.ELEMENT and GstPbutils.is_missing_plugin_message(message):
             self.emit("error", GstPbutils.missing_plugin_message_get_description(message))
         elif kind == Gst.MessageType.STATE_CHANGED and message.src is self.playbin:
+            self.emit("state-changed")
+
+    def _reload(self, track, position):
+        if self.current is track:
+            self._load(self.index, self.playing)
+            if position > 1:
+                GLib.timeout_add(1500, lambda: self.current is track and self._seek_now(position) and False)
+        return False
+
+    def _failed(self, message):
+        """Shows the problem and goes on with the next song (up to three failures in a row)."""
+        self._errors += 1
+        self.emit("error", message)
+        target = self._next_index(automatic=False)
+        if self._errors < 3 and target is not None and target != self.index:
+            GLib.idle_add(self._load, target)
+        else:
+            self.playbin.set_state(Gst.State.READY)
+            self.playing = False
+            self.stopped = True
             self.emit("state-changed")
 
     def shutdown(self):

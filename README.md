@@ -1,6 +1,6 @@
 # Graxify — hi-fi music player
 
-A free music player for **Windows**, **Linux** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files (and, on Windows and Android, [streams YouTube Music, your own music server and internet radio](#online-youtube-music-music-server-and-radio)) with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
+A free music player for **Windows**, **Linux** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files (and [streams YouTube Music](#online-youtube-music-music-server-and-radio), plus, on Windows and Android, [your own music server and internet radio](#online-youtube-music-music-server-and-radio)) with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
 
 > **Graxear is now Graxify.** Version 1.3.0 is the same app with a new name. It installs over Graxear and keeps your settings, playlists and favorites: the Windows installer replaces the old program, the Android update installs over the old app, and on Windows and Linux Graxify copies your old settings the first time it starts (the old folder is left as it was).
 
@@ -56,7 +56,7 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 
 ## Online: YouTube Music, music server and radio
 
-On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not in the Linux version yet). Both are optional: without them Graxify stays a local player.
+YouTube Music is on **Windows**, **Linux** and **Android**; the music server and radio on **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later). All are optional: without them Graxify stays a local player.
 
 **Your own music server.** Graxify streams from any Subsonic-compatible server, such as [Navidrome](https://www.navidrome.org), Gonic, Airsonic, or Jellyfin with its Subsonic plugin. Open *Settings → Online → Connect a music server* and enter the address (for example `https://music.example.com` or `http://192.168.1.10:4533`), your username and your password.
 - The server's songs appear in the library next to your local ones, with covers, search, favorites and playlists. On Windows they are marked with ☁.
@@ -65,10 +65,10 @@ On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not i
 
 **Internet radio.** The *Radio* page lists stations from [radio-browser.info](https://www.radio-browser.info), a free community directory: by country, popular worldwide, or by search. Click ☆ to save a station. When the station sends the song title, Graxify shows it. Radio is live, so it stops instead of pausing.
 
-**YouTube Music (Windows 1.4.0 and Android 1.3.0 and later).** *YouTube Music* in the Windows sidebar and the *Online* tab on Android search YouTube Music and play any song right away, with no account. Songs you open go to *Recently played*; you can add them to favorites, playlists and the queue like your own songs, and *Song radio* fills the queue with similar songs (also for songs on your PC or phone). Lyrics come from lrclib.net. On Android mobile data the audio quality follows the bit rate set in *Settings*.
+**YouTube Music (Windows 1.4.0, Android 1.3.0 and the next Linux version).** *YouTube Music* in the Windows and Linux sidebar and the *Online* tab on Android search YouTube Music and play any song right away, with no account. Songs you open go to *Recently played*; you can add them to favorites, playlists and the queue like your own songs, and *Song radio* fills the queue with similar songs (also for songs on your PC or phone). Lyrics come from lrclib.net (Windows and Android). On Android mobile data the audio quality follows the bit rate set in *Settings*.
 - **Smart autoplay** (1.4.0): when the last song in the queue starts, similar songs from YouTube Music are added after it, so the music keeps going without searching song by song. It also works after your own songs (the song is looked up on YouTube Music first). It can be turned off in *Settings*, and it does nothing while repeat is on.
 - Songs are **streamed only**; Graxify does not download songs from YouTube.
-- Android uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe; Windows talks to YouTube Music the same way with its own code. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxify update is needed.
+- Android uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe; Windows and Linux talk to YouTube Music the same way with their own code. On Linux the audio is Opus, which GStreamer plays without extra plugins. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxify update is needed.
 - YouTube sees the songs you search and play, as with any YouTube app. Graxify itself sends nothing anywhere else.
 
 ## Discord "Listening to" card
@@ -124,13 +124,14 @@ The Linux version is a separate program in the `linux` folder, written in Python
 - Gapless playback, ReplayGain (per song or per album, with clipping protection), and the 10-band equalizer with a preamp and the same presets as on Windows.
 - Playlists with M3U import and export, favorites, and a play queue (*Play next*, *Add to queue*, Alt+Up / Alt+Down, Delete).
 - **Media keys and desktop media controls** (MPRIS): GNOME and KDE show the song with its cover, and headset buttons and `playerctl` work.
+- **YouTube Music** in the sidebar: search with the box at the top, *Song radio* (right-click any song), *Recently played*, favorites and playlists, and **smart autoplay** (see [Online](#online-youtube-music-music-server-and-radio)).
 - The Discord *Listening to* card, as on Windows (works with the normal, Flatpak and Snap versions of Discord).
 - Settings window (Ctrl+,), the same keyboard shortcuts as on Windows, English and Bahasa Indonesia.
 - Sound goes through GStreamer to PipeWire or PulseAudio at each file's own sample rate. The WASAPI exclusive mode of the Windows version has no Linux equivalent here; choose the output device in the system's sound settings.
 
 **Your data:** settings, favorites and playlists are in `~/.config/graxify`, the song list and cover thumbnails in `~/.cache/graxify`. With a `portable.txt` file next to `graxify.sh` (from the .tar.gz), everything stays in a `Graxify-data` folder there instead.
 
-**Building:** `bash linux/build-packages.sh` makes the .deb (needs `dpkg-deb`), the .rpm (needs `rpmbuild`) and the .tar.gz in `dist-linux`. To run from the source: `cd linux && python3 -m graxify`. GitHub Actions also runs a self-test on every push: it starts the real window on a virtual screen, plays test files (gapless join, ReplayGain, equalizer, seeking), talks to it through MPRIS, and test-installs the packages on Ubuntu, Debian, Fedora and Arch. The Linux version number is `VERSION` in `linux/graxify/__init__.py`.
+**Building:** `bash linux/build-packages.sh` makes the .deb (needs `dpkg-deb`), the .rpm (needs `rpmbuild`) and the .tar.gz in `dist-linux`. To run from the source: `cd linux && python3 -m graxify`. GitHub Actions also runs a self-test on every push: it starts the real window on a virtual screen, plays test files (gapless join, ReplayGain, equalizer, seeking), talks to it through MPRIS, searches YouTube Music and checks smart autoplay, and test-installs the packages on Ubuntu, Debian, Fedora and Arch. The Linux version number is `VERSION` in `linux/graxify/__init__.py`.
 
 ## Keyboard
 
