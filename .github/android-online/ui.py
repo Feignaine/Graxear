@@ -96,14 +96,22 @@ def main():
         adb("shell", "input", "tap", str(x), str(y))
         time.sleep(1.2)
     elif command == "scrollto":
-        for _ in range(24):
+        down, before = True, None
+        for _ in range(40):
             point = find(args[0])
             if point:
                 if point[1] > 1700:  # at the bottom edge: show what sits under it too
                     adb("shell", "input", "swipe", "540", "1500", "540", "1000", "700")
                     time.sleep(1)
                 return
-            adb("shell", "input", "swipe", "540", "1500", "540", "1000", "700")
+            seen = texts()
+            if seen == before:  # reached the end: look the other way
+                down = not down
+            before = seen
+            if down:
+                adb("shell", "input", "swipe", "540", "1500", "540", "1000", "700")
+            else:
+                adb("shell", "input", "swipe", "540", "1000", "540", "1500", "700")
             time.sleep(1)
         wait(args[0], 2)
     elif command == "tab":
