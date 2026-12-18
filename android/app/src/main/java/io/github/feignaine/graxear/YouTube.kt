@@ -92,6 +92,24 @@ object YouTube {
         return listOf(song) + songs.distinctBy { it.path }
     }
 
+    /** The name and songs of a public or unlisted playlist (or an album's "OLAK5uy_…" playlist), page by page. */
+    fun playlist(id: String): Pair<String, List<Song>> {
+        init()
+        val service = ServiceList.YouTube
+        val url = "https://www.youtube.com/playlist?list=$id"
+        val info = PlaylistInfo.getInfo(service, url)
+        val songs = ArrayList<Song>()
+        info.relatedItems.mapNotNullTo(songs) { toSong(it, fromVideos = true) }
+        var next = info.nextPage
+        var pages = 0
+        while (Page.isValid(next) && pages++ < 100) {
+            val page = PlaylistInfo.getMoreItems(service, url, next)
+            page.items.mapNotNullTo(songs) { toSong(it, fromVideos = true) }
+            next = page.nextPage
+        }
+        return (info.name ?: "") to songs.distinctBy { it.path }
+    }
+
     fun toSong(item: InfoItem): Song? = toSong(item, fromVideos = false)
 
     /** [fromVideos]: the item may be a music video, named "Artist - Title (Official Video)" on the singer's channel. */

@@ -30,8 +30,8 @@ from .discord import CONNECTED, CoverUploader, DiscordPresence, find_online_cove
 from .library import (VARIOUS, Library, cover_bytes, format_time, in_folder, load_cache, read_track,  # noqa: E402
                       save_cache, scan, AUDIO_EXTENSIONS)
 from .mpris import Mpris  # noqa: E402
-from .online import YouTubeApp, YouTubePage  # noqa: E402
-from . import youtube  # noqa: E402
+from .online import YouTubeApp, YouTubePage, describe_error  # noqa: E402
+from . import imports, youtube  # noqa: E402
 from .player import Player  # noqa: E402
 from .store import Paths, Settings  # noqa: E402
 from .texts import t, tf  # noqa: E402
@@ -435,6 +435,7 @@ class MainWindow(YouTubePage, Gtk.ApplicationWindow):
         self.covers = app.covers
         self.menus = []
         self.history = []
+        self.importing = False
         self.eq_panel = None
         self.dragging_seek = False
         self.updating = False
@@ -544,7 +545,9 @@ class MainWindow(YouTubePage, Gtk.ApplicationWindow):
         heading = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         heading.get_style_context().add_class("gx-playlists-heading")
         heading.pack_start(label(t("playlists"), "gx-sidebar-heading"), True, True, 0)
-        heading.pack_start(icon_button("document-open-symbolic", t("importPlaylist"), self.import_playlist), False, False, 0)
+        import_button = icon_button("document-open-symbolic", t("importPlaylist"), None)
+        import_button.connect("clicked", lambda button: popup(self, self.import_menu(), widget=button))
+        heading.pack_start(import_button, False, False, 0)
         heading.pack_start(icon_button("list-add-symbolic", t("newPlaylistTip"), lambda: self.new_playlist()), False, False, 0)
         box.pack_start(heading, False, False, 0)
         self.playlist_list = Gtk.ListBox()
@@ -1107,18 +1110,85 @@ class MainWindow(YouTubePage, Gtk.ApplicationWindow):
         if self.history and self.history[0][0] == ("playlist", playlist_id):
             self.show_root("albums")
 
+    def import_menu(self):
+        menu = Gtk.Menu()
+        menu.append(menu_item(t("importLink"), self.import_link))
+        menu.append(menu_item(t("importFile"), self.import_playlist))
+        return menu
+
+    def import_link(self, link=None):
+        """A playlist from Spotify, YouTube / YouTube Music or Apple Music: each song found here or on YouTube Music."""
+        if link is None:
+            link = ask_text(self, t("importLinkTitle"), t("importLinkMessage"), "", t("importConfirm"))
+        if not link:
+            return
+        if not imports.understands(link):
+            self.toast(t("importNotPlaylist"))
+            return
+        if self.importing:
+            self.toast(t("importBusy"))
+            return
+        self.importing = True
+        self.toast(t("importReading"))
+        self.app.in_background(lambda: imports.read(link), lambda result: self._match_and_create(*result), self._import_failed)
+
+    def _import_failed(self, error):
+        self.importing = False
+        if isinstance(error, imports.PrivatePlaylist):
+            self.toast(t("importPrivate"))
+        elif isinstance(error, imports.NotAPlaylist) or str(error) == "not-a-playlist":
+            self.toast(t("importNotPlaylist"))
+        else:
+            self.toast(describe_error(error))
+
+    def _match_and_create(self, name, songs):
+        if not songs:
+            self.importing = False
+            self.toast(t("importNotPlaylist"))
+            return
+        name = name.strip() or t("importDefaultName")
+        self.importing = True
+        self.toast(tf("importProgress", name, 0, len(songs)))
+
+        def progress(done, total):
+            GLib.idle_add(lambda: self.toast(tf("importProgress", name, done, total)) and False)
+        library_tracks = list(self.app.library.tracks)
+        self.app.in_background(lambda: imports.match(songs, library_tracks, progress),
+                               lambda results: self._finish_import(name, results), self._import_failed)
+
+    def _finish_import(self, name, results):
+        self.importing = False
+        paths = []
+        for track in results:
+            if track is None:
+                continue
+            if youtube.is_youtube(track):
+                track = self.app.remember_youtube(track)
+            if track.path not in paths:
+                paths.append(track.path)
+        if not paths:
+            self.toast(t("importNothing"))
+            return
+        playlist = self.settings.create_playlist(name, paths)
+        self.refresh_playlists()
+        self.open_playlist(playlist["id"])
+        missing = sum(1 for track in results if track is None)
+        message = tf("importDone", playlist["name"], len(results) - missing, len(results))
+        self.toast(message + (tf("importNotFound", missing) if missing else ""))
+
     def import_playlist(self):
-        chooser = Gtk.FileChooserNative.new(t("importPlaylist"), self, Gtk.FileChooserAction.OPEN, t("open"), t("cancel"))
+        chooser = Gtk.FileChooserNative.new(t("importFile"), self, Gtk.FileChooserAction.OPEN, t("open"), t("cancel"))
         file_filter = Gtk.FileFilter()
-        file_filter.set_name("M3U (*.m3u, *.m3u8)")
-        file_filter.add_pattern("*.m3u")
-        file_filter.add_pattern("*.m3u8")
-        file_filter.add_pattern("*.M3U")
-        file_filter.add_pattern("*.M3U8")
+        file_filter.set_name(t("importFileFilter"))
+        for pattern in ("*.m3u", "*.m3u8", "*.csv", "*.txt"):
+            file_filter.add_pattern(pattern)
+            file_filter.add_pattern(pattern.upper())
         chooser.add_filter(file_filter)
         if chooser.run() != Gtk.ResponseType.ACCEPT:
             return
-        path = chooser.get_filename()
+        self.import_file(chooser.get_filename())
+
+    def import_file(self, path):
         paths = []
         try:
             with open(path, "rb") as handle:
@@ -1126,6 +1196,12 @@ class MainWindow(YouTubePage, Gtk.ApplicationWindow):
             text = raw.decode("utf-8-sig") if path.lower().endswith(".m3u8") else raw.decode("utf-8", "replace")
         except OSError as error:
             self.toast(str(error))
+            return
+        if path.lower().endswith((".csv", ".txt")):
+            if self.importing:
+                self.toast(t("importBusy"))
+                return
+            self._match_and_create(os.path.splitext(os.path.basename(path))[0], imports.from_text(text.lstrip("\ufeff")))
             return
         base = os.path.dirname(path)
         for line in text.splitlines():

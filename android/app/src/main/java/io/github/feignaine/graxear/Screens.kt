@@ -64,6 +64,9 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
@@ -364,6 +367,18 @@ fun PlaylistList(state: AppState) {
         item {
             PlaylistRow(Icons.Filled.Add, tr("newPlaylist"), null) { state.newPlaylistRequest = emptyList() }
         }
+        val status = state.importStatus
+        if (status != null) {
+            item { PlaylistRow(Icons.Filled.Sync, tr("importRunning"), status) {} }
+        } else {
+            item { PlaylistRow(Icons.Filled.Link, tr("importLink"), tr("importLinkHint")) { state.importLinkRequest = true } }
+            item {
+                val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) state.importFile(uri) }
+                PlaylistRow(Icons.Filled.UploadFile, tr("importFile"), tr("importFileHint")) {
+                    picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
+                }
+            }
+        }
         item {
             val count = state.store.favorites.count { state.songByPath(it) != null }
             PlaylistRow(Icons.Filled.Favorite, tr("favorites"), trf("songCount", count)) { state.open(Screen.Favorites) }
@@ -577,6 +592,13 @@ fun PlaylistDialogs(state: AppState) {
             confirmButton = {},
             dismissButton = { TextButton(onClick = { state.playlistRequest = null }) { Text(tr("cancel")) } },
         )
+    }
+    if (state.importLinkRequest) {
+        TextInputDialog(tr("importLinkTitle"), "", tr("importConfirm"), onDismiss = { state.importLinkRequest = false },
+            label = tr("importLinkLabel")) { link ->
+            state.importLinkRequest = false
+            state.importLink(link)
+        }
     }
     val forNew = state.newPlaylistRequest
     if (forNew != null) {

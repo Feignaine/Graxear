@@ -258,6 +258,7 @@ class SelfTest:
         self.check("remove folder", len(app.library.tracks) == 0 and os.path.exists(mp3.path), "%d -> %d" % (before, len(app.library.tracks)))
         self.shot("15-empty")
         yield from self.youtube_steps()
+        yield from self.import_steps()
 
     def youtube_steps(self):
         """YouTube Music: search and song radio for real; the audio itself from a local web server, because
@@ -372,6 +373,44 @@ class SelfTest:
         win.show_root("youtube")
         yield 1.0
         self.shot("20-youtube-recent")
+
+    def import_steps(self):
+        """Playlists from elsewhere: a YouTube playlist link, a CSV song list and (when reachable) Spotify."""
+        app, win = self.app, self.app.window
+        before = len(app.settings.playlists)
+
+        def wait():
+            for _ in range(900):
+                if not win.importing:
+                    return
+                yield 0.2
+
+        win.import_link("https://www.youtube.com/playlist?list=PLU4GTyMETaQ6_6ZSniBW8x5TGCju1B6RQ")
+        yield from wait()
+        playlist = app.settings.playlists[-1] if len(app.settings.playlists) > before else None
+        self.check("YouTube playlist imported", playlist is not None and len(playlist["paths"]) > 500
+                   and all(win.app.track_by_path(p) is not None for p in playlist["paths"]),
+                   (playlist["name"], len(playlist["paths"])) if playlist else None)
+        yield 1.0
+        self.shot("21-imported-playlist")
+        song_list = os.path.join(self.folder, "songs.csv")
+        with open(song_list, "w", encoding="utf-8") as handle:
+            handle.write('"Track Name","Artist Name(s)","Duration (ms)"\n"Kali Kedua","Raisa","236000"\n'
+                         '"zzqq nonexistent qqzz 12345","nobody xyz","1000"\n')
+        count = len(app.settings.playlists)
+        win.import_file(song_list)
+        yield from wait()
+        playlist = app.settings.playlists[-1] if len(app.settings.playlists) > count else None
+        self.check("CSV song list imported (1 of 2 found)", playlist is not None and len(playlist["paths"]) == 1,
+                   playlist["paths"] if playlist else None)
+        count = len(app.settings.playlists)
+        win.import_link("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")
+        yield from wait()
+        if len(app.settings.playlists) > count:
+            playlist = app.settings.playlists[-1]
+            self.check("Spotify playlist imported", len(playlist["paths"]) >= 20, (playlist["name"], len(playlist["paths"])))
+        else:
+            print("SKIP  Spotify import: not reachable from this network", flush=True)
 
     def finish(self):
         for name in sorted(os.listdir(self.folder)):

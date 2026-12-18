@@ -3817,7 +3817,10 @@ internal sealed partial class PlayerWindow : Window
             create.Click += delegate { PromptNewPlaylist(null); };
             MenuItem import = new MenuItem { Header = T("menuImportPlaylist") };
             import.Click += delegate { ImportPlaylists(); };
+            MenuItem link = new MenuItem { Header = T("menuImportLink") };
+            link.Click += delegate { PromptPlaylistLink(); };
             menu.Items.Add(create);
+            menu.Items.Add(link);
             menu.Items.Add(import);
             menu.IsOpen = true;
         };
@@ -5929,7 +5932,12 @@ internal sealed partial class PlayerWindow : Window
         Microsoft.Win32.OpenFileDialog dialog = new Microsoft.Win32.OpenFileDialog { Filter = T("playlistOpenFilter"), Multiselect = true };
         if (dialog.ShowDialog(this) != true) return;
         PlaylistData last = null;
-        foreach (string file in dialog.FileNames) last = ImportPlaylistFile(file) ?? last;
+        foreach (string file in dialog.FileNames)
+        {
+            string type = System.IO.Path.GetExtension(file).ToLowerInvariant();
+            if (type == ".csv" || type == ".txt") ImportSongList(file);
+            else last = ImportPlaylistFile(file) ?? last;
+        }
         if (last != null) OpenPlaylist(last);
     }
 
@@ -6202,7 +6210,16 @@ internal sealed partial class PlayerWindow : Window
             { "folderDialog", "Choose a folder containing your music" }, { "songCount", "{0} songs" }, { "zeroSongs", "0 songs" },
             { "plainStatus", "{0}" },
             { "playlistsHeading", "PLAYLISTS" }, { "newPlaylistTip", "New playlist or import (Ctrl+N)" },
-            { "menuNewPlaylist", "New playlist…" }, { "menuImportPlaylist", "Import .m3u / .m3u8…" },
+            { "menuNewPlaylist", "New playlist…" }, { "menuImportPlaylist", "Import a file (.m3u, .csv, .txt)…" },
+            { "menuImportLink", "Import from Spotify, YouTube, Apple Music…" },
+            { "importLinkTitle", "Import a playlist" },
+            { "importLinkMessage", "Paste the link of a public playlist or album from Spotify, YouTube / YouTube Music or Apple Music. Each song is found on this PC or on YouTube Music. Spotify links give the first 100 songs; for longer playlists, export a CSV (for example with TuneMyMusic or Exportify) and import the file." },
+            { "importLinkConfirm", "Import" }, { "importReading", "Reading the playlist…" },
+            { "importProgress", "Finding the songs of {0} · {1} of {2}" }, { "importBusy", "A playlist is still being imported" },
+            { "importDone", "Playlist imported · {0} · {1} of {2} songs found" }, { "importNotFound", " · {0} could not be found" },
+            { "importNothing", "None of the songs could be found" }, { "importDefaultName", "Imported playlist" },
+            { "importNotPlaylist", "That link is not a playlist Graxify can read" },
+            { "importPrivate", "That playlist is private or no longer exists" },
             { "noPlaylistsHint", "No playlists yet. Press + to make one, or right-click songs → Add to playlist." },
             { "playlistEyebrow", "PLAYLIST" }, { "playlistSummary", "{0} songs · {1}" }, { "playlistMissing", " · {0} not in library" },
             { "renamePlaylist", "Rename" }, { "exportPlaylist", "Export .m3u8" }, { "deletePlaylist", "Delete" },
@@ -6222,7 +6239,7 @@ internal sealed partial class PlayerWindow : Window
             { "importMissing", " · {0} are not in your library yet (add their folder to play them)" },
             { "playlistFileError", "Could not read or write the playlist · {0}" },
             { "playlistSaveFilter", "M3U8 playlist (*.m3u8)|*.m3u8|M3U playlist (*.m3u)|*.m3u" },
-            { "playlistOpenFilter", "Playlists (*.m3u;*.m3u8)|*.m3u;*.m3u8" },
+            { "playlistOpenFilter", "Playlists and song lists (*.m3u;*.m3u8;*.csv;*.txt)|*.m3u;*.m3u8;*.csv;*.txt" },
             { "noPlaylistSongsTitle", "This playlist is empty" },
             { "noPlaylistSongsHint", "Right-click songs or albums and choose Add to playlist, or drag them onto the playlist's name on the left." },
             { "playlistNotFoundTitle", "These songs are not in your library" },
@@ -6342,7 +6359,16 @@ internal sealed partial class PlayerWindow : Window
             { "folderDialog", "Pilih folder yang berisi musik Anda" }, { "songCount", "{0} lagu" }, { "zeroSongs", "0 lagu" },
             { "plainStatus", "{0}" },
             { "playlistsHeading", "PLAYLIST" }, { "newPlaylistTip", "Playlist baru atau impor (Ctrl+N)" },
-            { "menuNewPlaylist", "Playlist baru…" }, { "menuImportPlaylist", "Impor .m3u / .m3u8…" },
+            { "menuNewPlaylist", "Playlist baru…" }, { "menuImportPlaylist", "Impor file (.m3u, .csv, .txt)…" },
+            { "menuImportLink", "Impor dari Spotify, YouTube, Apple Music…" },
+            { "importLinkTitle", "Impor playlist" },
+            { "importLinkMessage", "Tempel link playlist atau album publik dari Spotify, YouTube / YouTube Music, atau Apple Music. Tiap lagu dicari di PC ini atau di YouTube Music. Link Spotify memberi 100 lagu pertama; untuk playlist yang lebih panjang, ekspor CSV (misalnya lewat TuneMyMusic atau Exportify) lalu impor filenya." },
+            { "importLinkConfirm", "Impor" }, { "importReading", "Membaca playlist…" },
+            { "importProgress", "Mencari lagu {0} · {1} dari {2}" }, { "importBusy", "Masih ada playlist yang sedang diimpor" },
+            { "importDone", "Playlist diimpor · {0} · {1} dari {2} lagu ditemukan" }, { "importNotFound", " · {0} tidak ditemukan" },
+            { "importNothing", "Tidak ada lagu yang ditemukan" }, { "importDefaultName", "Playlist impor" },
+            { "importNotPlaylist", "Link itu bukan playlist yang bisa dibaca Graxify" },
+            { "importPrivate", "Playlist itu privat atau sudah tidak ada" },
             { "noPlaylistsHint", "Belum ada playlist. Tekan + untuk membuat, atau klik kanan lagu → Tambahkan ke playlist." },
             { "playlistEyebrow", "PLAYLIST" }, { "playlistSummary", "{0} lagu · {1}" }, { "playlistMissing", " · {0} tidak ada di pustaka" },
             { "renamePlaylist", "Ganti nama" }, { "exportPlaylist", "Ekspor .m3u8" }, { "deletePlaylist", "Hapus" },
@@ -6362,7 +6388,7 @@ internal sealed partial class PlayerWindow : Window
             { "importMissing", " · {0} belum ada di pustaka (tambahkan foldernya agar bisa diputar)" },
             { "playlistFileError", "Playlist gagal dibaca atau ditulis · {0}" },
             { "playlistSaveFilter", "Playlist M3U8 (*.m3u8)|*.m3u8|Playlist M3U (*.m3u)|*.m3u" },
-            { "playlistOpenFilter", "Playlist (*.m3u;*.m3u8)|*.m3u;*.m3u8" },
+            { "playlistOpenFilter", "Playlist dan daftar lagu (*.m3u;*.m3u8;*.csv;*.txt)|*.m3u;*.m3u8;*.csv;*.txt" },
             { "noPlaylistSongsTitle", "Playlist ini masih kosong" },
             { "noPlaylistSongsHint", "Klik kanan lagu atau album lalu pilih Tambahkan ke playlist, atau seret ke nama playlist di sebelah kiri." },
             { "playlistNotFoundTitle", "Lagu-lagu ini belum ada di pustaka" },

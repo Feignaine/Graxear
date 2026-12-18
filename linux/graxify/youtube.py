@@ -252,6 +252,49 @@ def search(query):
     return _read_shelf(shelf)
 
 
+def playlist(playlist_id):
+    """(name, [tracks]) of a public or unlisted playlist (or an album's "OLAK5uy_…" playlist), page by page."""
+    body = _body(_music_client())
+    body["browseId"] = playlist_id if playlist_id.startswith("VL") else "VL" + playlist_id
+    reply = _post("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", body, _music_headers())
+    name = _runs_text(_dig(reply, "contents", "twoColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content",
+                           "sectionListRenderer", "contents", 0, "musicResponsiveHeaderRenderer", "title", "runs")) \
+        or _runs_text(_dig(reply, "header", "musicDetailHeaderRenderer", "title", "runs"))
+    shelf = None
+    sections = (_dig(reply, "contents", "twoColumnBrowseResultsRenderer", "secondaryContents", "sectionListRenderer", "contents") or []) \
+        + (_dig(reply, "contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content",
+                "sectionListRenderer", "contents") or [])
+    for section in sections:
+        shelf = _dig(section, "musicPlaylistShelfRenderer") or _dig(section, "musicShelfRenderer")
+        if shelf is not None:
+            break
+    if shelf is None:
+        raise OSError("not-a-playlist")
+    tracks, seen = [], set()
+    items = _dig(shelf, "contents") or []
+    for _ in range(100):
+        token = None
+        for item in items:
+            row = _dig(item, "musicResponsiveListItemRenderer")
+            track = _from_list_item(row)
+            if track is not None and track.path not in seen:
+                seen.add(track.path)
+                if track.duration <= 0:
+                    # The length is in a later column (or a fixed one), depending on the playlist.
+                    columns = [_dig(c, "musicResponsiveListItemFlexColumnRenderer") for c in _dig(row, "flexColumns") or []] \
+                        + [_dig(c, "musicResponsiveListItemFixedColumnRenderer") for c in _dig(row, "fixedColumns") or []]
+                    track.duration = next((d for d in (_duration(_runs_text(_dig(c, "text", "runs"))) for c in columns[2:]) if d > 0), 0.0)
+                tracks.append(track)
+            token = _text(_dig(item, "continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token")) or token
+        if not token:
+            break
+        body = _body(_music_client())
+        body["continuation"] = token
+        reply = _post("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", body, _music_headers())
+        items = _dig(reply, "onResponseReceivedActions", 0, "appendContinuationItemsAction", "continuationItems") or []
+    return name, tracks
+
+
 def more(continuation):
     token = urllib.parse.quote(continuation, safe="")
     reply = _post("https://music.youtube.com/youtubei/v1/search?prettyPrint=false&ctoken=%s&continuation=%s&type=next" % (token, token),

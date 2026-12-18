@@ -168,6 +168,56 @@ internal static class YouTubeMusic
         return tracks;
     }
 
+    // ── Playlists and albums on YouTube ──
+
+    // Every song of a public or unlisted playlist (or an album's "OLAK5uy_…" playlist), page by page.
+    public static List<Track> Playlist(string id, out string name)
+    {
+        Dictionary<string, object> body = Body(MusicClient());
+        body["browseId"] = id.StartsWith("VL") ? id : "VL" + id;
+        object reply = Post("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", body, MusicHeaders());
+        name = RunsText(Dig(reply, "contents", "twoColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer",
+            "contents", 0, "musicResponsiveHeaderRenderer", "title", "runs"));
+        if (name.Length == 0) name = RunsText(Dig(reply, "header", "musicDetailHeaderRenderer", "title", "runs"));
+        object shelf = null;
+        foreach (object section in Web.Items(Dig(reply, "contents", "twoColumnBrowseResultsRenderer", "secondaryContents", "sectionListRenderer", "contents"))
+            .Concat(Web.Items(Dig(reply, "contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents"))))
+        {
+            shelf = Web.Child(section, "musicPlaylistShelfRenderer") ?? Web.Child(section, "musicShelfRenderer");
+            if (shelf != null) break;
+        }
+        if (shelf == null) throw new IOException("not-a-playlist");
+        List<Track> tracks = new List<Track>();
+        HashSet<string> seen = new HashSet<string>();
+        IEnumerable<object> items = Web.Items(Web.Child(shelf, "contents"));
+        for (int page = 0; page < 100; page++)
+        {
+            string token = null;
+            foreach (object item in items)
+            {
+                object row = Web.Child(item, "musicResponsiveListItemRenderer");
+                Track track = FromListItem(row);
+                if (track != null && seen.Add(track.Path))
+                {
+                    // The length is in a later column (or a fixed one), depending on the playlist.
+                    for (int column = 2; track.DurationSeconds <= 0 && column < 6; column++)
+                        track.DurationSeconds = ParseDuration(RunsText(Dig(row, "flexColumns", column, "musicResponsiveListItemFlexColumnRenderer", "text", "runs")));
+                    if (track.DurationSeconds <= 0)
+                        track.DurationSeconds = ParseDuration(RunsText(Dig(row, "fixedColumns", 0, "musicResponsiveListItemFixedColumnRenderer", "text", "runs")));
+                    tracks.Add(track);
+                }
+                string next = Text(Dig(item, "continuationItemRenderer", "continuationEndpoint", "continuationCommand", "token"));
+                if (next.Length > 0) token = next;
+            }
+            if (token == null) break;
+            Dictionary<string, object> more = Body(MusicClient());
+            more["continuation"] = token;
+            reply = Post("https://music.youtube.com/youtubei/v1/browse?prettyPrint=false", more, MusicHeaders());
+            items = Web.Items(Dig(reply, "onResponseReceivedActions", 0, "appendContinuationItemsAction", "continuationItems"));
+        }
+        return tracks;
+    }
+
     // ── The audio of a song ──
 
     // A link to the song's audio (AAC in MP4, which Windows can play), valid for a few hours.
@@ -278,7 +328,7 @@ internal static class YouTubeMusic
         return url.Contains("googleusercontent.com") ? Regex.Replace(url, @"=w\d+-h\d+.*$", "=w544-h544-l90-rj") : url;
     }
 
-    private static double ParseDuration(string text)
+    public static double ParseDuration(string text)
     {
         double seconds = 0;
         if (!Regex.IsMatch(text ?? "", @"^\d+(:\d+)+$")) return 0;
@@ -1051,5 +1101,430 @@ internal sealed partial class PlayerWindow
                 else if (currentTrack == track) UpdateNext(true);
             },
             delegate { if (autoplayFor == track.Path) autoplayFor = null; });
+    }
+}
+
+// ───── Importing a playlist from Spotify, Apple Music, YouTube or a song list ─────
+
+// One song of a playlist from elsewhere; it is looked up on this PC first, then on YouTube Music.
+internal sealed class WantedSong
+{
+    public string Title = "";
+    public string Artist = "";
+    public double Seconds;
+    public Track Found;   // already known (a YouTube playlist gives the songs themselves)
+}
+
+internal sealed class WantedList
+{
+    public string Name = "";
+    public List<WantedSong> Songs = new List<WantedSong>();
+}
+
+internal static class PlaylistLinks
+{
+    private const string BrowserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
+
+    public static bool Understands(string text)
+    {
+        text = (text ?? "").Trim();
+        return SpotifyId(text) != null || AppleLink(text) || YouTubeId(text) != null;
+    }
+
+    // Reads the list of songs behind a link. Throws IOException("not-a-playlist") for anything else.
+    public static WantedList Read(string link)
+    {
+        link = link.Trim();
+        string youTube = YouTubeId(link);
+        if (youTube != null) return YouTube(youTube);
+        string[] spotify = SpotifyId(link);
+        if (spotify != null) return Spotify(spotify[0], spotify[1]);
+        if (AppleLink(link)) return Apple(link);
+        throw new IOException("not-a-playlist");
+    }
+
+    private static string YouTubeId(string link)
+    {
+        Match match = Regex.Match(link, @"^(https?://)?([a-z]+\.)?(youtube\.com|youtu\.be)/.*[?&]list=([A-Za-z0-9_-]{10,})", RegexOptions.IgnoreCase);
+        if (match.Success) return match.Groups[4].Value;
+        match = Regex.Match(link, @"^(PL|OLAK5uy_|RDCLAK)[A-Za-z0-9_-]{10,}$");
+        return match.Success ? link : null;
+    }
+
+    private static string[] SpotifyId(string link)
+    {
+        Match match = Regex.Match(link, @"^(https?://)?open\.spotify\.com/(intl-[a-z-]+/)?(embed/)?(playlist|album)/([A-Za-z0-9]{22})", RegexOptions.IgnoreCase);
+        if (match.Success) return new[] { match.Groups[4].Value.ToLowerInvariant(), match.Groups[5].Value };
+        match = Regex.Match(link, @"^spotify:(playlist|album):([A-Za-z0-9]{22})$");
+        return match.Success ? new[] { match.Groups[1].Value, match.Groups[2].Value } : null;
+    }
+
+    private static bool AppleLink(string link)
+    {
+        return Regex.IsMatch(link, @"^(https?://)?(music|itunes)\.apple\.com/[a-z]{2}/(playlist|album)/", RegexOptions.IgnoreCase);
+    }
+
+    private static WantedList YouTube(string id)
+    {
+        string name;
+        List<Track> tracks = YouTubeMusic.Playlist(id, out name);
+        WantedList list = new WantedList { Name = name };
+        foreach (Track track in tracks)
+            list.Songs.Add(new WantedSong { Title = track.Title, Artist = track.Artist, Seconds = track.DurationSeconds, Found = track });
+        return list;
+    }
+
+    // The embedded player page lists the first 100 songs without signing in.
+    private static WantedList Spotify(string kind, string id)
+    {
+        string page = Page("https://open.spotify.com/embed/" + kind + "/" + id);
+        Match match = Regex.Match(page, "<script id=\"__NEXT_DATA__\" type=\"application/json\">(.*?)</script>", RegexOptions.Singleline);
+        if (!match.Success) throw new IOException("not-a-playlist");
+        object entity = Web.Child(Web.Child(Web.Child(Web.Child(Web.Child(Web.ParseJson(match.Groups[1].Value), "props"), "pageProps"), "state"), "data"), "entity");
+        WantedList list = new WantedList { Name = Web.Text(entity, "name") };
+        foreach (object item in Web.Items(Web.Child(entity, "trackList")))
+        {
+            string title = Web.Text(item, "title");
+            if (title.Length == 0) continue;
+            list.Songs.Add(new WantedSong { Title = title, Artist = Web.Text(item, "subtitle").Replace('\u00a0', ' '), Seconds = Web.Number(item, "duration", 0) / 1000 });
+        }
+        if (list.Songs.Count == 0) throw new IOException("not-a-playlist");
+        return list;
+    }
+
+    private static WantedList Apple(string link)
+    {
+        if (!link.StartsWith("http", StringComparison.OrdinalIgnoreCase)) link = "https://" + link;
+        string page = Page(link);
+        Match match = Regex.Match(page, "<script type=\"application/json\" id=\"serialized-server-data\">(.*?)</script>", RegexOptions.Singleline);
+        if (!match.Success) throw new IOException("not-a-playlist");
+        WantedList list = new WantedList();
+        Match title = Regex.Match(page, "<meta property=\"og:title\" content=\"([^\"]*)\"");
+        if (title.Success)
+            list.Name = Regex.Replace(WebUtility.HtmlDecode(title.Groups[1].Value), @"\s+(on|di|en|auf|sur|su|no|em)\s+Apple\s+Music$", "", RegexOptions.IgnoreCase).Trim();
+        HashSet<string> seen = new HashSet<string>();
+        FindAppleSongs(Web.ParseJson(match.Groups[1].Value), list.Songs, seen, 0);
+        if (list.Songs.Count == 0) throw new IOException("not-a-playlist");
+        return list;
+    }
+
+    private static void FindAppleSongs(object node, List<WantedSong> songs, HashSet<string> seen, int depth)
+    {
+        if (depth > 40) return;
+        IDictionary<string, object> map = node as IDictionary<string, object>;
+        if (map != null)
+        {
+            if (map.ContainsKey("title") && map.ContainsKey("artistName") && map.ContainsKey("duration"))
+            {
+                string title = Web.Text(node, "title"), artist = Web.Text(node, "artistName");
+                if (title.Length > 0 && seen.Add(title + "\u0001" + artist))
+                    songs.Add(new WantedSong { Title = title, Artist = artist, Seconds = Web.Number(node, "duration", 0) / 1000 });
+                return;
+            }
+            foreach (object child in map.Values) FindAppleSongs(child, songs, seen, depth + 1);
+            return;
+        }
+        if (node is string) return;
+        System.Collections.IEnumerable items = node as System.Collections.IEnumerable;
+        if (items != null) foreach (object child in items) FindAppleSongs(child, songs, seen, depth + 1);
+    }
+
+    private static string Page(string url)
+    {
+        HttpWebRequest request = Web.Create(url, 20000);
+        request.UserAgent = BrowserAgent;
+        request.Accept = "text/html,application/xhtml+xml";
+        request.Headers["Accept-Language"] = "en-US,en;q=0.9";
+        request.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
+        try
+        {
+            using (WebResponse response = request.GetResponse())
+            using (StreamReader reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                return reader.ReadToEnd();
+        }
+        catch (WebException ex)
+        {
+            HttpWebResponse response = ex.Response as HttpWebResponse;
+            if (response != null && (response.StatusCode == HttpStatusCode.NotFound || response.StatusCode == HttpStatusCode.Forbidden || response.StatusCode == HttpStatusCode.Unauthorized))
+                throw new IOException("private-playlist");
+            throw;
+        }
+    }
+
+    // A song list: "Artist - Title" lines, or a CSV from TuneMyMusic, Exportify and similar tools.
+    public static WantedList FromText(string text, string name)
+    {
+        WantedList list = new WantedList { Name = name };
+        List<string> lines = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim().TrimStart('\uFEFF')).Where(l => l.Length > 0).ToList();
+        if (lines.Count == 0) return list;
+        char separator = lines[0].Count(c => c == ';') > lines[0].Count(c => c == ',') ? ';' : ',';
+        List<string> header = SplitCsv(lines[0], separator).Select(h => h.Trim().ToLowerInvariant()).ToList();
+        int titleColumn = header.FindIndex(h => h == "track name" || h == "title" || h == "name" || h == "song" || h == "track" || h == "song name" || h == "judul");
+        int artistColumn = header.FindIndex(h => h == "artist name" || h == "artist name(s)" || h == "artist" || h == "artists" || h == "artist(s)" || h == "artis");
+        int lengthColumn = header.FindIndex(h => h == "duration (ms)" || h == "track duration (ms)" || h == "duration");
+        if (titleColumn >= 0)
+        {
+            foreach (string line in lines.Skip(1))
+            {
+                List<string> cells = SplitCsv(line, separator);
+                string title = titleColumn < cells.Count ? cells[titleColumn].Trim() : "";
+                if (title.Length == 0) continue;
+                WantedSong song = new WantedSong { Title = title, Artist = artistColumn >= 0 && artistColumn < cells.Count ? cells[artistColumn].Trim() : "" };
+                double length;
+                if (lengthColumn >= 0 && lengthColumn < cells.Count && Double.TryParse(cells[lengthColumn], NumberStyles.Float, CultureInfo.InvariantCulture, out length))
+                    song.Seconds = header[lengthColumn].Contains("ms") ? length / 1000 : length;
+                list.Songs.Add(song);
+            }
+            return list;
+        }
+        foreach (string raw in lines)
+        {
+            if (raw.StartsWith("#")) continue;
+            string line = Regex.Replace(raw, @"^\d+[\.\)]\s+", "");
+            Match match = Regex.Match(line, @"^(.+?)\s+[-–—]\s+(.+)$");
+            if (match.Success) list.Songs.Add(new WantedSong { Artist = match.Groups[1].Value.Trim(), Title = match.Groups[2].Value.Trim() });
+            else list.Songs.Add(new WantedSong { Title = line });
+        }
+        return list;
+    }
+
+    private static List<string> SplitCsv(string line, char separator)
+    {
+        List<string> cells = new List<string>();
+        StringBuilder cell = new StringBuilder();
+        bool quoted = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            char c = line[i];
+            if (quoted)
+            {
+                if (c == '"' && i + 1 < line.Length && line[i + 1] == '"') { cell.Append('"'); i++; }
+                else if (c == '"') quoted = false;
+                else cell.Append(c);
+            }
+            else if (c == '"') quoted = true;
+            else if (c == separator) { cells.Add(cell.ToString()); cell.Clear(); }
+            else cell.Append(c);
+        }
+        cells.Add(cell.ToString());
+        return cells;
+    }
+}
+
+internal sealed partial class PlayerWindow
+{
+    private bool importingPlaylist;
+
+    private void PromptPlaylistLink()
+    {
+        ShowDialog(T("importLinkTitle"), T("importLinkMessage"), "", T("importLinkConfirm"), false,
+            delegate(string link) { ImportPlaylistLink(link); },
+            delegate(string link) { return PlaylistLinks.Understands(link); });
+    }
+
+    private void ImportPlaylistLink(string link)
+    {
+        if (importingPlaylist)
+        {
+            ShowMessage(T("importBusy"));
+            return;
+        }
+        importingPlaylist = true;
+        ShowMessage(T("importReading"));
+        RunInBackground(delegate { return PlaylistLinks.Read(link); },
+            delegate(WantedList list) { MatchAndCreate(list); },
+            delegate(Exception error)
+            {
+                importingPlaylist = false;
+                ShowMessage(DescribeImportError(error));
+            });
+    }
+
+    private void ImportSongList(string file)
+    {
+        WantedList list;
+        try { list = PlaylistLinks.FromText(ReadPlaylistText(file), System.IO.Path.GetFileNameWithoutExtension(file)); }
+        catch (Exception ex)
+        {
+            ShowMessage(String.Format(T("playlistFileError"), ex.Message));
+            return;
+        }
+        if (importingPlaylist)
+        {
+            ShowMessage(T("importBusy"));
+            return;
+        }
+        importingPlaylist = true;
+        MatchAndCreate(list);
+    }
+
+    private string DescribeImportError(Exception error)
+    {
+        if (error.Message == "not-a-playlist") return T("importNotPlaylist");
+        if (error.Message == "private-playlist") return T("importPrivate");
+        return DescribeOnlineError(error);
+    }
+
+    // Each song: the same song on this PC or the music server if there is one, otherwise the best match on YouTube Music.
+    private void MatchAndCreate(WantedList list)
+    {
+        if (list.Songs.Count == 0)
+        {
+            importingPlaylist = false;
+            ShowMessage(T("importNotPlaylist"));
+            return;
+        }
+        Dictionary<string, List<Track>> local = new Dictionary<string, List<Track>>();
+        foreach (Track track in allTracks)
+        {
+            string key = Simplify(track.Title);
+            if (key.Length == 0) continue;
+            List<Track> same;
+            if (!local.TryGetValue(key, out same)) local[key] = same = new List<Track>();
+            same.Add(track);
+        }
+        Track[] results = new Track[list.Songs.Count];
+        for (int i = 0; i < results.Length; i++)
+        {
+            WantedSong song = list.Songs[i];
+            results[i] = song.Found != null ? null : FindLocal(song, local);
+        }
+        int total = list.Songs.Count, done = 0;
+        string name = String.IsNullOrWhiteSpace(list.Name) ? T("importDefaultName") : list.Name.Trim();
+        ShowMessage(String.Format(T("importProgress"), name, 0, total));
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            int next = -1;
+            Exception blocked = null;
+            ThreadStart worker = delegate
+            {
+                while (true)
+                {
+                    int index = Interlocked.Increment(ref next);
+                    if (index >= total || blocked != null) return;
+                    WantedSong song = list.Songs[index];
+                    if (song.Found != null) results[index] = song.Found;
+                    else if (results[index] == null)
+                    {
+                        try { results[index] = FindOnYouTube(song); }
+                        catch (YouTubeBlockedException ex) { blocked = ex; }
+                        catch (Exception) { }
+                    }
+                    int count = Interlocked.Increment(ref done);
+                    if (count % 5 == 0)
+                        Dispatcher.BeginInvoke(new Action(delegate { ShowMessage(String.Format(T("importProgress"), name, Math.Min(count, total), total)); }));
+                }
+            };
+            List<Thread> threads = new List<Thread>();
+            for (int t = 0; t < 6; t++)
+            {
+                Thread thread = new Thread(worker) { IsBackground = true };
+                thread.Start();
+                threads.Add(thread);
+            }
+            foreach (Thread thread in threads) thread.Join();
+            Dispatcher.BeginInvoke(new Action(delegate { FinishImport(name, results, blocked); }));
+        });
+    }
+
+    private void FinishImport(string name, Track[] results, Exception blocked)
+    {
+        importingPlaylist = false;
+        List<string> paths = new List<string>();
+        HashSet<string> seen = new HashSet<string>();
+        foreach (Track found in results)
+        {
+            if (found == null) continue;
+            Track track = found.IsYouTube ? RememberYouTube(found) : found;
+            if (seen.Add(track.Path)) paths.Add(track.Path);
+        }
+        if (paths.Count == 0)
+        {
+            ShowMessage(blocked != null ? DescribeOnlineError(blocked) : T("importNothing"));
+            return;
+        }
+        PlaylistData playlist = CreatePlaylist(name);
+        playlist.Paths.AddRange(paths);
+        SaveState();
+        RebuildPlaylistButtons();
+        OpenPlaylist(playlist);
+        int missing = results.Count(r => r == null);
+        string message = String.Format(T("importDone"), playlist.Name, results.Length - missing, results.Length);
+        if (missing > 0) message += String.Format(T("importNotFound"), missing);
+        ShowMessage(message);
+    }
+
+    private static Track FindLocal(WantedSong song, Dictionary<string, List<Track>> local)
+    {
+        List<Track> same;
+        if (!local.TryGetValue(Simplify(song.Title), out same)) return null;
+        string artist = Simplify(song.Artist);
+        foreach (Track track in same)
+            if (artist.Length == 0 || ArtistsOverlap(song.Artist, track.ArtistMissing ? "" : track.Artist)) return track;
+        return null;
+    }
+
+    // Splits "A, B & C feat. D" into names and checks whether any name is shared.
+    private static bool ArtistsOverlap(string a, string b)
+    {
+        Func<string, HashSet<string>> names = delegate(string text)
+        {
+            return new HashSet<string>(Regex.Split((text ?? "").ToLowerInvariant(), @"\s*(?:,|&|\band\b|\bx\b|\bfeat\.?|\bft\.?|\bwith\b|/|;|\+)\s*")
+                .Select(Simplify).Where(n => n.Length > 0));
+        };
+        HashSet<string> first = names(a), second = names(b);
+        if (first.Count == 0 || second.Count == 0) return false;
+        if (first.Overlaps(second)) return true;
+        string joinedA = Simplify(a), joinedB = Simplify(b);
+        if (Math.Min(joinedA.Length, joinedB.Length) < 4) return false;
+        return joinedA.Contains(joinedB) || joinedB.Contains(joinedA);
+    }
+
+    private static Track FindOnYouTube(WantedSong song)
+    {
+        string query = (song.Artist + " " + song.Title).Trim();
+        YouTubePage page = null;
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                page = YouTubeMusic.Search(query);
+                break;
+            }
+            catch (YouTubeBlockedException) { throw; }
+            catch (Exception)
+            {
+                if (attempt >= 1) throw;
+                Thread.Sleep(800);
+            }
+        }
+        if (page.Tracks.Count == 0) return null;
+        string title = Simplify(song.Title);
+        Track best = null;
+        int bestScore = -1;
+        foreach (Track candidate in page.Tracks.Take(8))
+        {
+            int score = 0;
+            string candidateTitle = Simplify(candidate.Title);
+            if (candidateTitle == title) score += 4;
+            else if (title.Length > 0 && candidateTitle.Length > 0 && (candidateTitle.Contains(title) || title.Contains(candidateTitle))) score += 2;
+            bool sameArtist = ArtistsOverlap(song.Artist, candidate.Artist);
+            bool sameLength = song.Seconds > 0 && candidate.DurationSeconds > 0 && Math.Abs(song.Seconds - candidate.DurationSeconds) <= 6;
+            // The title has to agree, or else both the artist and the length.
+            if (score == 0 && !(sameArtist && sameLength)) continue;
+            if (sameArtist) score += 3;
+            if (sameLength) score += 2;
+            // Versions the list did not ask for.
+            string wanted = (song.Title ?? "").ToLowerInvariant(), got = (candidate.Title ?? "").ToLowerInvariant();
+            foreach (string kind in new[] { "sped up", "slowed", "remix", "live", "karaoke", "instrumental", "cover", "acoustic", "nightcore" })
+                if (got.Contains(kind) && !wanted.Contains(kind)) score -= 3;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = candidate;
+            }
+        }
+        // Nothing alike at all: better left out than a wrong song.
+        return bestScore >= 3 ? best : null;
     }
 }

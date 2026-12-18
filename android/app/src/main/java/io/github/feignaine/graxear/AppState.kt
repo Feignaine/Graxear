@@ -65,6 +65,10 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     var playlistRequest by mutableStateOf<List<Song>?>(null)
     var newPlaylistRequest by mutableStateOf<List<Song>?>(null)
 
+    /** The "Import a playlist" link dialog, and the progress of an import while it runs. */
+    var importLinkRequest by mutableStateOf(false)
+    var importStatus by mutableStateOf<String?>(null)
+
     /** Whether the last scan could read the phone's music files. */
     var scannedLocal by mutableStateOf(false)
         private set
@@ -548,6 +552,100 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
                 toast(t("songRadioError") + ": " + describeYouTube(e))
             }
         }
+    }
+
+    // ── Importing playlists from Spotify, YouTube, Apple Music or a song list ──
+
+    fun importLink(link: String) {
+        if (!PlaylistImport.understands(link)) {
+            toast(t("importNotPlaylist"))
+            return
+        }
+        if (importStatus != null) {
+            toast(t("importBusy"))
+            return
+        }
+        importStatus = t("importReading")
+        scope.launch {
+            try {
+                val (name, songs) = withContext(Dispatchers.IO) { PlaylistImport.read(link) }
+                matchAndCreate(name, songs)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                importStatus = null
+                toast(describeImport(e))
+            }
+        }
+    }
+
+    /** A CSV (TuneMyMusic, Exportify…) or a text file of "Artist - Title" lines. */
+    fun importFile(uri: Uri) {
+        if (importStatus != null) {
+            toast(t("importBusy"))
+            return
+        }
+        importStatus = t("importReading")
+        scope.launch {
+            try {
+                val (name, songs) = withContext(Dispatchers.IO) {
+                    val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+                    val file = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: ""
+                    file.substringBeforeLast('.') to PlaylistImport.fromText(text)
+                }
+                matchAndCreate(name, songs)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                importStatus = null
+                toast(describeImport(e))
+            }
+        }
+    }
+
+    private suspend fun matchAndCreate(source: String, songs: List<WantedSong>) {
+        if (songs.isEmpty()) {
+            importStatus = null
+            toast(t("importNotPlaylist"))
+            return
+        }
+        val name = source.trim().ifEmpty { t("importDefaultName") }
+        importStatus = t("importProgress").format(name, 0, songs.size)
+        val local = library.songs
+        try {
+            val results = withContext(Dispatchers.IO) {
+                PlaylistImport.match(songs, local) { done, total ->
+                    scope.launch { if (importStatus != null) importStatus = t("importProgress").format(name, done, total) }
+                }
+            }
+            val found = results.filterNotNull().distinctBy { it.path }
+            importStatus = null
+            if (found.isEmpty()) {
+                toast(t("importNothing"))
+                return
+            }
+            keep(found)
+            seen(found.filter { it.youtube })
+            val playlist = store.createPlaylist(name, found.map { it.path })
+            open(Screen.PlaylistPage(playlist.id))
+            val missing = results.count { it == null }
+            toast(t("importDone").format(name, results.size - missing, results.size) +
+                (if (missing > 0) t("importNotFound").format(missing) else ""))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            importStatus = null
+            throw e
+        } catch (e: Exception) {
+            importStatus = null
+            toast(describeImport(e))
+        }
+    }
+
+    private fun describeImport(e: Exception): String = when (e) {
+        is NotAPlaylistException -> t("importNotPlaylist")
+        is PrivatePlaylistException -> t("importPrivate")
+        is org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException -> t("importPrivate")
+        else -> describeYouTube(e)
     }
 
     fun t(key: String): String = Texts.get(store.language, key)
