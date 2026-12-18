@@ -30,6 +30,8 @@ from .discord import CONNECTED, CoverUploader, DiscordPresence, find_online_cove
 from .library import (VARIOUS, Library, cover_bytes, format_time, in_folder, load_cache, read_track,  # noqa: E402
                       save_cache, scan, AUDIO_EXTENSIONS)
 from .jam_ui import JamPage, JamSession  # noqa: E402
+from .friends_ui import FriendsPage  # noqa: E402
+from .account import Account  # noqa: E402
 from .mpris import Mpris  # noqa: E402
 from .online import RECENT_LIMIT, YouTubeApp, YouTubePage, describe_error  # noqa: E402
 from . import history, imports, youtube  # noqa: E402
@@ -41,7 +43,7 @@ from .views import (CoverGrid, SongTable, album_label, artist_label, collection_
                     empty_state, icon_button, label, menu_item, page_header, placeholder, popup, text_button)
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOTS = ("albums", "artists", "songs", "favorites", "youtube", "jam", "queue")
+ROOTS = ("albums", "artists", "songs", "favorites", "youtube", "jam", "friends", "queue")
 
 
 def asset_icon(size):
@@ -92,6 +94,7 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         Gtk.Application.do_startup(self)
         self.paths = Paths()
         self.settings = Settings(self.paths)
+        self.account = Account(self.paths.data)
         texts.set_language(self.settings["language"])
         self.start_youtube()
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
@@ -475,12 +478,13 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
 
 # ───────────────────────────── Main window ─────────────────────────────
 
-class MainWindow(JamPage, YouTubePage, Gtk.ApplicationWindow):
+class MainWindow(FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Graxify")
         self.app = app
         self.init_youtube()
         self.init_jam()
+        self.init_friends()
         self.settings = app.settings
         self.player = app.player
         self.covers = app.covers
@@ -589,6 +593,7 @@ class MainWindow(JamPage, YouTubePage, Gtk.ApplicationWindow):
             ("favorites", "emblem-favorite-symbolic", t("favorites")),
             ("youtube", "web-browser-symbolic", "YouTube Music"),
             ("jam", "network-workgroup-symbolic", "Jam"),
+            ("friends", "avatar-default-symbolic", t("accPage")),
             ("queue", "view-list-symbolic", t("nowPlaying")),
         ):
             self.nav.add(self._nav_row(key, icon_name, text))
@@ -873,6 +878,8 @@ class MainWindow(JamPage, YouTubePage, Gtk.ApplicationWindow):
             return self._youtube_page()
         if key == "jam" or (key == "queue" and self.app.jam.active):
             return self._jam_page()
+        if key == "friends":
+            return self._friends_page()
         if key == "favorites":
             return self._favorites_page()
         if not library.tracks:
@@ -1248,6 +1255,9 @@ class MainWindow(JamPage, YouTubePage, Gtk.ApplicationWindow):
         if playlist is not None:
             self.open_playlist(playlist["id"])
         self.toast(tf("historyDone", len(paths), added))
+        # Blends follow the new history right away.
+        self.app.account.taste_shared = 0.0
+        self.share_taste(False)
 
     def import_link(self, link=None):
         """A playlist from Spotify, YouTube / YouTube Music or Apple Music: each song found here or on YouTube Music."""

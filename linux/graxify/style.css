@@ -594,3 +594,16 @@ switch:checked {
 switch:checked slider {
     background-color: #f2f4f4;
 }
+
+/* Friends page */
+.gx-tag {
+  background-color: #2a3025;
+  color: #c8f393;
+  border-radius: 4px;
+  padding: 0 6px;
+  font-size: 0.8em;
+  font-weight: bold;
+}
+.gx-error, .gx-error label {
+  color: #e8a0a0;
+}

@@ -261,6 +261,7 @@ class SelfTest:
         yield from self.youtube_steps()
         yield from self.import_steps()
         yield from self.history_steps()
+        yield from self.friends_steps()
         yield from self.jam_steps()
         yield from self.tray_steps()
 
@@ -451,6 +452,84 @@ class SelfTest:
         self.check("history: importing again updates the same playlist", len(app.settings.playlists) == count, len(app.settings.playlists))
         yield 1.0
         self.shot("21b-history")
+
+    def friends_steps(self):
+        """Accounts against a local server (no real email): sign in with the code, follow back, Blend."""
+        import re
+        import stat
+        from . import account
+        log = os.environ.get("GRAXIFY_WRANGLER_LOG")
+        if not os.environ.get("GRAXIFY_ACCOUNT_URL") or not log:
+            print("SKIP  friends: no local account server", flush=True)
+            return
+        app, win = self.app, self.app.window
+
+        def code_for(email):
+            for _ in range(50):
+                with open(log, encoding="utf-8", errors="replace") as handle:
+                    found = re.findall(r"DEV sign-in code for " + re.escape(email) + r": (\d{6})", handle.read())
+                if found:
+                    return found[-1]
+                time.sleep(0.2)
+            return None
+
+        stamp = "%x" % int(time.time())
+        alice, bob = "alice%s@example.com" % stamp, "bob%s@example.com" % stamp
+        win.show_root("friends")
+        yield 1.0
+        self.shot("22-friends-sign-in")
+        win.send_code(alice)
+        for _ in range(100):
+            if app.account.pending_email:
+                break
+            yield 0.1
+        self.check("friends: code sent, code box shown", app.account.pending_email == alice, win.friends_status)
+        win.verify_code("000000" if code_for(alice) != "000000" else "111111")
+        for _ in range(50):
+            if win.friends_status[1]:
+                break
+            yield 0.1
+        self.check("friends: wrong code refused", not app.account.signed_in and win.friends_status[1], win.friends_status)
+        win.verify_code(code_for(alice))
+        for _ in range(100):
+            if app.account.signed_in:
+                break
+            yield 0.1
+        self.check("friends: signed in", app.account.signed_in, app.account.handle)
+        mode = stat.S_IMODE(os.stat(app.account.path).st_mode)
+        self.check("friends: session saved for this user only", mode == 0o600, oct(mode))
+
+        account.call("POST", "/auth/start", {"email": bob})
+        other = account.call("POST", "/auth/verify", {"email": bob, "code": code_for(bob), "name": "Bob"})
+        account.call("PUT", "/me/taste", {"songs": [{"title": "Kali Kedua", "artist": "Raisa", "plays": 20},
+                                                    {"title": "Monokrom", "artist": "Tulus", "plays": 10}]}, other["token"])
+        account.call("POST", "/follow/" + app.account.handle, None, other["token"])
+        win.load_friends()
+        for _ in range(100):
+            if win.friends and win.friends.get("followers"):
+                break
+            yield 0.1
+        self.shot("23-friends-follower")
+        win.follow(other["handle"], True)
+        for _ in range(100):
+            following = (win.friends or {}).get("following") or []
+            if following and following[0].get("mutual"):
+                break
+            yield 0.1
+        self.check("friends: following back makes mutuals", bool(following) and following[0].get("mutual"), win.friends)
+        self.shot("24-friends-mutual")
+        win.make_blend(other["handle"])
+        yield 2.0
+        for _ in range(600):
+            if not win.importing:
+                break
+            yield 0.2
+        blend = next((p for p in app.settings.playlists if p["name"].startswith("Blend")), None)
+        self.check("friends: Blend playlist made", blend is not None and len(blend["paths"]) >= 1,
+                   (blend["name"], len(blend["paths"])) if blend else None)
+        account.call("DELETE", "/me", None, other["token"])
+        account.call("DELETE", "/me", None, app.account.token)
+        win.sign_out(False)
 
     def jam_steps(self):
         """Jam: start one on the real server, let a second player (a client in this process) join, add songs,

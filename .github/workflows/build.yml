@@ -132,9 +132,23 @@ jobs:
       - name: Make test music
         run: python3 linux/tests/make_test_music.py "$RUNNER_TEMP/music"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Start a local Graxify server (accounts; codes go to its log instead of email)
+        working-directory: jam-server
+        run: |
+          npm ci --no-audit --no-fund
+          printf 'DEV_LOG_CODES=1\n' > .dev.vars
+          npx wrangler d1 migrations apply graxify-accounts --local
+          nohup npx wrangler dev --port 8799 --ip 127.0.0.1 > "$RUNNER_TEMP/wrangler.log" 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8799/health && break; sleep 1; done
+
       - name: Self-test (the real window on a virtual screen)
         working-directory: linux
         run: |
+          export GRAXIFY_ACCOUNT_URL=http://127.0.0.1:8799 GRAXIFY_WRANGLER_LOG="$RUNNER_TEMP/wrangler.log"
           data="$RUNNER_TEMP/graxify-data"
           mkdir -p "$data"
           printf '{"folders": ["%s"], "language": "en"}' "$RUNNER_TEMP/music" > "$data/settings.json"
