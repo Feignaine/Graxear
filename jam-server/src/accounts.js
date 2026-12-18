@@ -370,9 +370,10 @@ export function mixTastes(mine, theirs, meHandle, otherHandle) {
   const artists = (list) => new Set(list.map((s) => simplify(s.artist)).filter(Boolean));
   const artistsA = artists(mine), artistsB = artists(theirs);
   const sharedArtists = [...artistsA].filter((x) => artistsB.has(x)).length;
-  const smaller = Math.min(mine.length, theirs.length);
-  const smallerArtists = Math.min(artistsA.size, artistsB.size);
-  const score = smaller === 0 ? 0 : Math.round(100 * Math.min(1,
-    0.6 * (shared.length / smaller) + 0.4 * (smallerArtists ? sharedArtists / smallerArtists : 0)));
+  // Short lists would match too easily: the score counts at least 20 songs and 10 artists.
+  const smaller = Math.max(20, Math.min(mine.length, theirs.length));
+  const smallerArtists = Math.max(10, Math.min(artistsA.size, artistsB.size));
+  const score = shared.length + sharedArtists === 0 ? 0 : Math.round(100 * Math.min(1,
+    0.6 * (shared.length / smaller) + 0.4 * (sharedArtists / smallerArtists)));
   return { score, songs };
 }

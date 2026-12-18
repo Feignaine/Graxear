@@ -355,5 +355,8 @@ internal sealed partial class PlayerWindow
         if (IsYouTubeMode && searchBox.Text.Trim().Length == 0) LoadYouTube(false);
         if (playlist != null) OpenPlaylist(playlist);
         ShowMessage(String.Format(T("historyDone"), paths.Count, added));
+        // Blends follow the new history right away.
+        accountTasteShared = DateTime.MinValue;
+        ShareTaste(false);
     }
 }

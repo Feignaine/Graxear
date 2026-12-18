@@ -629,6 +629,7 @@ internal sealed partial class PlayerWindow
         lyricsOnline = savedState.LyricsOnline ?? true;
         LoadJamState();
         LoadTrayState(savedState);
+        LoadAccountState(savedState);
         if (savedState.YouTubeSongs != null)
             foreach (YouTubeSong song in savedState.YouTubeSongs)
                 if (song != null && !String.IsNullOrEmpty(song.Id)) RememberYouTube(YouTubeMusic.Load(song));
@@ -655,6 +656,7 @@ internal sealed partial class PlayerWindow
         state.LyricsOnline = lyricsOnline;
         SaveJamState(state);
         SaveTrayState(state);
+        SaveAccountState(state);
         HashSet<string> used = new HashSet<string>(favorites.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (PlaylistData playlist in playlists) used.UnionWith(playlist.Paths.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (Track track in recentYouTube)

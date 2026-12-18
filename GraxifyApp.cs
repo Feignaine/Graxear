@@ -156,6 +156,10 @@ internal sealed class PlayerState
     [DataMember] public string JamName { get; set; }
     [DataMember] public bool? CloseToTray { get; set; }
     [DataMember] public bool? TrayHintShown { get; set; }
+    [DataMember] public string AccountToken { get; set; }     // encrypted for this Windows user (DPAPI)
+    [DataMember] public string AccountHandle { get; set; }
+    [DataMember] public string AccountName { get; set; }
+    [DataMember] public string AccountEmail { get; set; }
 
     public PlayerState()
     {
@@ -3813,6 +3817,7 @@ internal sealed partial class PlayerWindow : Window
         radioButton.Click += delegate { SetLibraryMode("Radio"); };
         top.Children.Add(MakeYouTubeButton());
         top.Children.Add(MakeJamButton());
+        top.Children.Add(MakeAccountButton());
         top.Children.Add(radioButton);
 
         // Playlists: heading with a + button, then a scrolling list that fills the free space.
@@ -4014,6 +4019,7 @@ internal sealed partial class PlayerWindow : Window
         BuildRadioPanel(main);
         BuildYouTubePanel(main);
         BuildJamPanel(main);
+        BuildAccountPanel(main);
 
         artistPanel = new Border { Background = PanelBrush, CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 10, 2, 4) };
         DockPanel artistDock = new DockPanel();
@@ -6584,6 +6590,7 @@ internal sealed partial class PlayerWindow : Window
         UpdateRadioPage();
         UpdateYouTubePage();
         UpdateJamPage();
+        UpdateAccountPage();
     }
 
     private void UpdateSettingButtons()
@@ -6906,7 +6913,7 @@ internal sealed partial class PlayerWindow : Window
     {
         bool wasPlaylist = IsPlaylistMode();
         bool toPlaylist = mode == "Playlist" && playlist != null;
-        bool switchesSearch = IsRadioMode != (mode == "Radio") || IsYouTubeMode != (mode == "YouTube") || IsJamMode != (mode == "Jam");
+        bool switchesSearch = IsRadioMode != (mode == "Radio") || IsYouTubeMode != (mode == "YouTube") || IsJamMode != (mode == "Jam") || IsAccountMode != (mode == "Account");
         if (toPlaylist)
         {
             if (!wasPlaylist)
@@ -6962,6 +6969,12 @@ internal sealed partial class PlayerWindow : Window
         if (IsJamMode)
         {
             RefreshJamSearch();
+            UpdateNowPlaying();
+            return;
+        }
+        if (IsAccountMode)
+        {
+            RefreshAccountSearch();
             UpdateNowPlaying();
             return;
         }
