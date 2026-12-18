@@ -356,7 +356,6 @@ ui shot 35-online-favorites
 home
 tab Online
 ui tap "Clear search"
-adb shell input keyevent 4
 see "Recently played" "Online shows recently played songs"
 ui shot 36-online-recent
 adb logcat -d | grep -iE "YouTube|newpipe|ExoPlayer.*Error|PlaybackException" | tail -40 > out/online-log.txt
