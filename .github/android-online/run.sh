@@ -441,6 +441,18 @@ else
 fi
 cat out/jam-friend.txt
 
+echo "== Friends =="
+# Only the sign-in screen and a refused email: a real code would go to a real inbox.
+home
+tab Friends
+see "Send code" "the Friends tab shows the sign-in" 15
+ui shot 44-friends-sign-in
+ui tap "Email"
+adb shell input text "not-an-email"
+adb shell input keyevent 66
+see "~doesn't look right" "the server refuses a wrong email" 20
+ui shot 45-friends-bad-email
+
 echo "== Indonesian =="
 home
 ui tap Settings

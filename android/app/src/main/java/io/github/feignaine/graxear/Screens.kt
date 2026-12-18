@@ -248,7 +248,7 @@ fun HomeScreen(state: AppState) {
             IconButton(onClick = { state.open(Screen.Search) }) { Icon(Icons.Filled.Search, contentDescription = tr("search")) }
             IconButton(onClick = { state.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = tr("settings")) }
         }
-        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"), tr("tabOnline"), tr("tabRadio"), tr("tabJam"))
+        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"), tr("tabOnline"), tr("tabRadio"), tr("tabJam"), tr("accPage"))
         ScrollableTabRow(selectedTabIndex = state.homeTab, containerColor = GxBg, contentColor = GxLime, edgePadding = 8.dp) {
             tabs.forEachIndexed { i, label ->
                 Tab(
@@ -266,6 +266,7 @@ fun HomeScreen(state: AppState) {
             state.homeTab == 4 -> YouTubeTab(state)
             state.homeTab == 5 -> RadioTab(state)
             state.homeTab == 6 -> JamTab(state)
+            state.homeTab == 7 -> FriendsTab(state)
             library.songs.isEmpty() && collectionTab && (state.loading || !state.loaded || state.serverBusy) -> Centered {
                 CircularProgressIndicator(color = GxLime)
                 Text(tr("loading"), color = GxMuted, modifier = Modifier.padding(top = 16.dp))

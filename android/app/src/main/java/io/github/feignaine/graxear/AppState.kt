@@ -49,6 +49,7 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     val player = PlayerConnection(context)
     /** Listening together with friends (see [JamSession]). */
     val jam = JamSession(this, scope)
+    val account by lazy { AccountSession(this, scope, context.noBackupFilesDir) }
 
     private var allSongs: List<Song> = emptyList()
     private var serverSongs: List<Song> = emptyList()
@@ -138,6 +139,11 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         }
         if (keptFile.exists()) YouTube.fromJson(keptFile.readText()).forEach { keptYouTube[it.path] = it }
         if (recentFile.exists()) recentYouTube = YouTube.fromJson(recentFile.readText())
+        // Blends follow what you listen to: taste is shared at most once a day, quietly.
+        scope.launch {
+            kotlinx.coroutines.delay(5000)
+            account.shareTaste(false)
+        }
         // Every YouTube song that starts playing goes to the top of "Recently played".
         scope.launch {
             snapshotFlow { player.current }.collect { item ->
@@ -716,12 +722,53 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
                 open(Screen.PlaylistPage(playlist.id))
             }
             toast(t("historyDone").format(paths.size, added))
+            account.shareTaste(true)
         } catch (e: kotlinx.coroutines.CancellationException) {
             importStatus = null
             throw e
         } catch (e: Exception) {
             importStatus = null
             toast(describeImport(e))
+        }
+    }
+
+    /** Finds the songs (here first, then YouTube Music) and puts them in a playlist; [replace] reuses one with that name. */
+    fun makePlaylistFrom(name: String, songs: List<WantedSong>, replace: Boolean, done: () -> Unit) {
+        if (importStatus != null) {
+            toast(t("importBusy"))
+            return
+        }
+        importStatus = t("importProgress").format(name, 0, songs.size)
+        val local = library.songs
+        scope.launch {
+            try {
+                val results = withContext(Dispatchers.IO) {
+                    PlaylistImport.match(songs, local) { count, total ->
+                        scope.launch { if (importStatus != null) importStatus = t("importProgress").format(name, count, total) }
+                    }
+                }
+                importStatus = null
+                val found = results.filterNotNull().distinctBy { it.path }
+                if (found.isEmpty()) {
+                    toast(t("importNothing"))
+                    return@launch
+                }
+                keep(found)
+                seen(found.filter { it.youtube })
+                val old = if (replace) store.playlists.firstOrNull { it.name == name } else null
+                val playlist = if (old == null) store.createPlaylist(name, found.map { it.path }) else {
+                    store.setPlaylistPaths(old.id, found.map { it.path })
+                    old
+                }
+                open(Screen.PlaylistPage(playlist.id))
+                done()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                importStatus = null
+                throw e
+            } catch (e: Exception) {
+                importStatus = null
+                toast(describeImport(e))
+            }
         }
     }
 
