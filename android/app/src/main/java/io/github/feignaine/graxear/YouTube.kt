@@ -138,7 +138,10 @@ object YouTube {
         val clean = name.replace(VideoWords, "").trim()
         val dash = Regex("\\s+[-–—|]\\s+").find(clean) ?: return null to clean.ifEmpty { name }
         val artist = clean.substring(0, dash.range.first).trim()
-        val title = clean.substring(dash.range.last + 1).trim()
+        // "Title | Official 4K Video": the part after the bar is about the video, not the song.
+        val title = clean.substring(dash.range.last + 1)
+            .replace(Regex("\\s+[|｜]\\s+[^|｜]*(official|video|lyric|lirik|audio|remaster|visuali[sz]er|mv)[^|｜]*$", RegexOption.IGNORE_CASE), "")
+            .trim()
         return if (artist.isEmpty() || title.isEmpty()) null to clean else artist to title
     }
 

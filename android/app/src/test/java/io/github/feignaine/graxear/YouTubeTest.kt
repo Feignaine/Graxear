@@ -32,6 +32,8 @@ class YouTubeTest {
         assertEquals("Anggi Marito" to "Tak Segampang Itu", YouTube.splitVideoTitle("Anggi Marito - Tak Segampang Itu [Official Lyric Video]"))
         assertEquals(null to "Terserah", YouTube.splitVideoTitle("Terserah"))
         assertEquals(null to "Kali Kedua (Acoustic)", YouTube.splitVideoTitle("Kali Kedua (Acoustic)"))
+        assertEquals("POTRET" to "Belum Tentu", YouTube.splitVideoTitle("POTRET - Belum Tentu | Official 4K Remastered Video"))
+        assertEquals("Virgoun" to "Surat Cinta Untuk Starla | A Love Letter To Starla", YouTube.splitVideoTitle("Virgoun - Surat Cinta Untuk Starla | A Love Letter To Starla"))
     }
 
     /** Talks to YouTube for real; runs only when GRAXIFY_LIVE_YT is set (in CI). */
