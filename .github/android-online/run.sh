@@ -400,6 +400,8 @@ else
   ui shot 40-jam-start
   ui tap "Your name in the Jam"
   adb shell input text "Emulator"
+  adb shell input keyevent 66 # Done: the keyboard closes, so the code box below is not covered
+  sleep 1
   ui tap "Code or invite link"
   adb shell input text "$code"
   adb shell input keyevent 66

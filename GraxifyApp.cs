@@ -3821,7 +3821,7 @@ internal sealed partial class PlayerWindow : Window
         playlistHeading.Margin = new Thickness(4, 0, 0, 0);
         playlistHeading.VerticalAlignment = VerticalAlignment.Center;
         playlistHeader.Children.Add(playlistHeading);
-        newPlaylistButton = MakeButton("+", "Transparent", "#AEB4B8", new Thickness(9, 0, 9, 2));
+        newPlaylistButton = MakeButton("+", "Transparent", "#B7F36B", new Thickness(9, 0, 9, 2));
         newPlaylistButton.FontSize = 17;
         newPlaylistButton.Margin = new Thickness(0);
         newPlaylistButton.HorizontalAlignment = HorizontalAlignment.Right;
@@ -3858,19 +3858,22 @@ internal sealed partial class PlayerWindow : Window
         playlistScroll.Content = playlistPanel;
         dock.Children.Add(playlistScroll);
 
-        bottom.Children.Add(new Border { Height = 1, Background = MakeBrush("#2B3034"), Margin = new Thickness(0, 0, 0, 12) });
+        // The audio shortcuts step aside when the window is too short for them and the playlists (they are in Settings too).
+        StackPanel audioBlock = new StackPanel();
+        bottom.Children.Add(audioBlock);
+        audioBlock.Children.Add(new Border { Height = 1, Background = MakeBrush("#2B3034"), Margin = new Thickness(0, 0, 0, 12) });
         audioHeading = MakeText("", 10, "#727B80", FontWeights.Bold);
         audioHeading.Margin = new Thickness(4, 0, 0, 8);
-        bottom.Children.Add(audioHeading);
+        audioBlock.Children.Add(audioHeading);
         outputButton = MakeSettingButton();
         outputButton.Click += delegate { ToggleOutputMode(); };
-        bottom.Children.Add(outputButton);
+        audioBlock.Children.Add(outputButton);
         gainButton = MakeSettingButton();
         gainButton.Click += delegate { CycleReplayGain(); };
-        bottom.Children.Add(gainButton);
+        audioBlock.Children.Add(gainButton);
         gaplessButton = MakeSettingButton();
         gaplessButton.Click += delegate { ToggleGapless(); };
-        bottom.Children.Add(gaplessButton);
+        audioBlock.Children.Add(gaplessButton);
         discordButton = MakeSettingButton();
         discordButton.Click += delegate
         {
@@ -3878,7 +3881,20 @@ internal sealed partial class PlayerWindow : Window
             if (discordEnabled && !DiscordPresence.IsValidClientId(discordAppId)) StartDiscordSetup();
             else ShowDiscordMenu();
         };
-        bottom.Children.Add(discordButton);
+        audioBlock.Children.Add(discordButton);
+        double audioHeight = 0;
+        SizeChangedEventHandler fit = delegate
+        {
+            bool shown = audioBlock.Visibility == Visibility.Visible;
+            if (shown && audioBlock.ActualHeight > 0) audioHeight = audioBlock.ActualHeight;
+            double rest = bottom.ActualHeight - (shown ? audioBlock.ActualHeight : 0);
+            double room = dock.ActualHeight - top.ActualHeight - rest - audioHeight;
+            // A little slack either way, so it does not flicker at the edge.
+            if (shown && room < 120) audioBlock.Visibility = Visibility.Collapsed;
+            else if (!shown && room >= 150) audioBlock.Visibility = Visibility.Visible;
+        };
+        dock.SizeChanged += fit;
+        top.SizeChanged += fit;
 
         folderButton = MakeButton("", "#B7F36B", "#17200F", new Thickness(12, 10, 12, 10));
         folderButton.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -5617,6 +5633,12 @@ internal sealed partial class PlayerWindow : Window
             hint.LineHeight = 17;
             hint.Margin = new Thickness(4, 0, 4, 0);
             playlistPanel.Children.Add(hint);
+            Button create = MakeButton("+  " + T("menuNewPlaylist"), "#202428", "#B7F36B", new Thickness(10, 7, 10, 7));
+            create.HorizontalContentAlignment = HorizontalAlignment.Left;
+            create.FontSize = 12;
+            create.Margin = new Thickness(0, 8, 0, 0);
+            create.Click += delegate { PromptNewPlaylist(null); };
+            playlistPanel.Children.Add(create);
             return;
         }
         foreach (PlaylistData playlist in playlists)
