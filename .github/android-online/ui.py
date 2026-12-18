@@ -97,7 +97,11 @@ def main():
         time.sleep(1.2)
     elif command == "scrollto":
         for _ in range(24):
-            if find(args[0]):
+            point = find(args[0])
+            if point:
+                if point[1] > 1700:  # at the bottom edge: show what sits under it too
+                    adb("shell", "input", "swipe", "540", "1500", "540", "1000", "700")
+                    time.sleep(1)
                 return
             adb("shell", "input", "swipe", "540", "1500", "540", "1000", "700")
             time.sleep(1)
