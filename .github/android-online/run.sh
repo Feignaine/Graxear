@@ -61,6 +61,9 @@ ui shot 03-server-dialog
 ui tap Connect
 if python3 .github/android-online/ui.py wait "3 songs on the server" 60; then pass "server songs loaded"; else fail "server songs not loaded"; fi
 ui shot 04-server-connected
+# Smart autoplay stays off until the YouTube part, so the songs from the server play as they are.
+ui scrollto "Smart autoplay"
+ui tap "Smart autoplay"
 adb shell input keyevent 4
 sleep 1
 tab Albums
@@ -353,6 +356,26 @@ tab Playlists
 ui tap Favorites
 see "~Kali Kedua" "the YouTube song is in Favorites"
 ui shot 35-online-favorites
+# Smart autoplay: playing the only favorite fills the queue with similar songs.
+home
+ui tap Settings
+ui scrollto "Smart autoplay"
+ui tap "Smart autoplay"
+adb shell input keyevent 4
+home
+tab Playlists
+ui tap Favorites
+ui tap "~Kali Kedua"
+if python3 .github/android-online/ui.py wait "~Autoplay:" 40; then pass "autoplay said it added songs"; else echo "note: the autoplay message was not caught"; fi
+sleep 4
+ui swipe up 0.94
+ui tap Queue
+ui shot 35b-online-autoplay-queue
+count=$(python3 .github/android-online/ui.py texts | python3 -c "import ast,sys; print(len(ast.literal_eval(sys.stdin.read())))")
+echo "queue screen texts after autoplay: $count"
+if [ "$count" -gt 12 ]; then pass "smart autoplay filled the queue"; else fail "smart autoplay did not fill the queue"; fi
+adb shell input keyevent 4
+adb shell input keyevent 4
 home
 tab Online
 ui tap "Clear search"

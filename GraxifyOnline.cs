@@ -304,17 +304,20 @@ internal static class OnlineArt
     public static byte[] Read(Track track)
     {
         if (track.IsRadio) return ReadLogo(track.LogoUrl);
+        if (String.IsNullOrEmpty(track.CoverId)) return null;
         ServerConfig config = ServerConfig.Current;
-        if (config == null || String.IsNullOrEmpty(track.CoverId)) return null;
+        if (track.IsYouTube) config = null;
+        else if (config == null) return null;
         string name;
         using (MD5 md5 = MD5.Create())
-            name = BitConverter.ToString(md5.ComputeHash(Encoding.UTF8.GetBytes(config.Url + "\n" + track.CoverId))).Replace("-", "");
+            name = BitConverter.ToString(md5.ComputeHash(Encoding.UTF8.GetBytes((config == null ? "youtube" : config.Url) + "\n" + track.CoverId))).Replace("-", "");
         string file = System.IO.Path.Combine(Folder, name);
         if (File.Exists(file)) return File.ReadAllBytes(file);
         // While the server cannot be reached, covers of local albums should not have to wait for it.
         if (DateTime.UtcNow.Ticks < Interlocked.Read(ref retryAt)) return null;
         byte[] data;
-        try { data = Web.GetBytes(config.Api("getCoverArt", "size=600&id=" + Uri.EscapeDataString(track.CoverId)), 8000, 8 * 1024 * 1024); }
+        string url = config == null ? track.CoverId : config.Api("getCoverArt", "size=600&id=" + Uri.EscapeDataString(track.CoverId));
+        try { data = Web.GetBytes(url, 8000, 8 * 1024 * 1024); }
         catch (WebException ex)
         {
             if (ex.Response == null) Interlocked.Exchange(ref retryAt, DateTime.UtcNow.AddMinutes(1).Ticks);
@@ -352,6 +355,7 @@ internal sealed class StreamDownload : Stream
     private const int BlockSize = 131072;
     private readonly object gate = new object();
     private readonly string url;
+    private readonly string agent;
     private readonly FileStream file;
     private readonly bool ranges;
     private readonly bool[] have;
@@ -366,9 +370,15 @@ internal sealed class StreamDownload : Stream
     private HttpWebRequest active;
     private long position;
 
-    public StreamDownload(string url)
+    public StreamDownload(string url) : this(url, null)
+    {
+    }
+
+    // agent: the User-Agent the link was made for (YouTube links only work for the app that asked for them).
+    public StreamDownload(string url, string agent)
     {
         this.url = url;
+        this.agent = agent;
         HttpWebResponse response = Open(0);
         try
         {
@@ -418,6 +428,7 @@ internal sealed class StreamDownload : Stream
     private HttpWebResponse Open(long start)
     {
         HttpWebRequest request = Web.Create(url, 20000);
+        if (agent != null) request.UserAgent = agent;
         request.AddRange(start);
         lock (gate)
         {
@@ -936,6 +947,7 @@ internal static class OnlineAudio
             segment.Samples = radio.ToSampleProvider();
             return segment;
         }
+        if (track.IsYouTube) return OpenYouTube(segment);
         ServerConfig config = ServerConfig.Current;
         if (config == null) throw new InvalidOperationException("No music server is connected.");
         // The original file whenever Windows can play it; other formats are converted by the server.
@@ -957,6 +969,40 @@ internal static class OnlineAudio
                 settings.RequestFloatOutput = true;
                 reader = new StreamMediaFoundationReader(download, settings);
             }
+            segment.Reader = reader;
+            segment.Samples = reader.ToSampleProvider();
+            segment.Download = download;
+            return segment;
+        }
+        catch
+        {
+            download.Dispose();
+            throw;
+        }
+    }
+
+    // A YouTube Music song: AAC, which Windows plays itself. YouTube sometimes refuses a fresh link once, and links
+    // run out after some hours, so a refused link is asked for again.
+    private static TrackSegment OpenYouTube(TrackSegment segment)
+    {
+        string id = YouTubeMusic.IdOf(segment.Track);
+        StreamDownload download = null;
+        for (int attempt = 0; download == null; attempt++)
+        {
+            try { download = new StreamDownload(YouTubeMusic.AudioUrl(id), YouTubeMusic.VisionAgent); }
+            catch (WebException ex)
+            {
+                HttpWebResponse response = ex.Response as HttpWebResponse;
+                if (attempt >= 2 || response == null || ((int)response.StatusCode != 403 && (int)response.StatusCode != 410)) throw;
+                YouTubeMusic.Forget(id);
+                Thread.Sleep(400 * (attempt + 1));
+            }
+        }
+        try
+        {
+            MediaFoundationReader.MediaFoundationReaderSettings settings = new MediaFoundationReader.MediaFoundationReaderSettings();
+            settings.RequestFloatOutput = true;
+            WaveStream reader = new StreamMediaFoundationReader(download, settings);
             segment.Reader = reader;
             segment.Samples = reader.ToSampleProvider();
             segment.Download = download;
@@ -1291,6 +1337,7 @@ internal sealed partial class PlayerWindow
     {
         WebException web = error as WebException ?? error.InnerException as WebException;
         if (error is TimeoutException) return T("errorConnect");
+        if (error is YouTubeBlockedException) return T("ytBlocked");
         if (error.Message == "not-subsonic" || error is UriFormatException) return T("errorNotSubsonic");
         if (error is System.Runtime.InteropServices.COMException) return T("errorFormat");
         if (web == null) return error.Message;
@@ -1320,6 +1367,7 @@ internal sealed partial class PlayerWindow
         try { radioCountry = new RegionInfo(String.IsNullOrEmpty(savedState.RadioCountry) ? "ID" : savedState.RadioCountry); }
         catch (ArgumentException) { radioCountry = RegionInfo.CurrentRegion; }
         engine.RadioTitle += HandleRadioTitle;
+        LoadYouTubeState();
         radioTimer.Interval = TimeSpan.FromMilliseconds(450);
         radioTimer.Tick += delegate
         {
@@ -1332,6 +1380,7 @@ internal sealed partial class PlayerWindow
     {
         state.Stations = savedStations.ToList();
         state.RadioCountry = radioCountry.TwoLetterISORegionName;
+        SaveYouTubeState(state);
         if (server == null) return;
         state.ServerUrl = server.Url;
         state.ServerUser = server.User;
@@ -1457,6 +1506,7 @@ internal sealed partial class PlayerWindow
     private void AddOnlineSettings()
     {
         AddSettingsHeading(T("onlineHeading"));
+        AddYouTubeSettings();
         if (server == null)
         {
             Button connect = MakeSettingsAction(T("connect"), false);
@@ -1800,6 +1850,7 @@ internal sealed partial class PlayerWindow
     {
         string path = currentTrack != null && currentTrack.IsRadio && (engine.IsActive || engine.IsOpening) ? currentTrack.Path : null;
         foreach (StationItem item in stationItems) item.Playing = path == Track.RadioPrefix + item.Station.Id;
+        MarkPlayingYouTube();
     }
 
     private void ToggleStation(StationItem item)
@@ -1861,7 +1912,21 @@ internal static class OnlineTexts
         { "errorConnect", "Could not connect. Check the address and port, and that the server is running." },
         { "errorSsl", "The secure connection failed. Check the server's certificate, or use http:// if it has none." },
         { "errorFormat", "This stream cannot be played on Windows." },
-        { "errorNotSubsonic", "There is no Subsonic-compatible music server at this address." }
+        { "errorNotSubsonic", "There is no Subsonic-compatible music server at this address." },
+        { "ytNav", "▶    YouTube Music" }, { "ytPage", "YouTube Music" }, { "ytSearch", "Search songs on YouTube Music" },
+        { "ytRecent", "Recently played" }, { "ytResults", "Songs" }, { "ytLoading", "Searching…" },
+        { "ytNoRecent", "Search for a song to start listening. Songs you play show up here." },
+        { "ytError", "Could not reach YouTube Music." },
+        { "ytBlocked", "YouTube wants to check that you are not a bot on this network. Try again later or on another network." },
+        { "ytCredit", "Streaming from YouTube Music. Nothing is downloaded." },
+        { "ytSongRadio", "Song radio" }, { "ytRadioOf", "Song radio · {0}" }, { "ytRadioLoading", "Finding similar songs…" },
+        { "ytRadioEmpty", "No similar songs found." }, { "ytCloseRadio", "Close radio" },
+        { "ytFavorite", "Add to favorites" }, { "ytUnfavorite", "Remove from favorites" },
+        { "ytFavoriteAdded", "Added to favorites" }, { "ytFavoriteRemoved", "Removed from favorites" },
+        { "settingsAutoplay", "Smart autoplay" },
+        { "autoplayTip", "When the last song starts, similar songs from YouTube Music are added after it, so the music keeps going." },
+        { "ytAutoplayOn", "✦ Autoplay: on" }, { "ytAutoplayOff", "✦ Autoplay: off" },
+        { "ytAutoplayAdded", "Autoplay: {0} similar songs added" }
     };
 
     private static readonly Dictionary<string, string> Indonesian = new Dictionary<string, string>
@@ -1892,7 +1957,21 @@ internal static class OnlineTexts
         { "errorConnect", "Gagal terhubung. Periksa alamat dan port, serta pastikan servernya menyala." },
         { "errorSsl", "Koneksi aman gagal. Periksa sertifikat server, atau pakai http:// kalau memang tidak punya." },
         { "errorFormat", "Siaran atau format ini tidak bisa diputar di Windows." },
-        { "errorNotSubsonic", "Tidak ada server musik yang kompatibel dengan Subsonic di alamat ini." }
+        { "errorNotSubsonic", "Tidak ada server musik yang kompatibel dengan Subsonic di alamat ini." },
+        { "ytNav", "▶    YouTube Music" }, { "ytPage", "YouTube Music" }, { "ytSearch", "Cari lagu di YouTube Music" },
+        { "ytRecent", "Baru diputar" }, { "ytResults", "Lagu" }, { "ytLoading", "Mencari…" },
+        { "ytNoRecent", "Cari lagu untuk mulai mendengarkan. Lagu yang kamu putar muncul di sini." },
+        { "ytError", "YouTube Music tidak bisa dihubungi." },
+        { "ytBlocked", "YouTube ingin memastikan kamu bukan bot di jaringan ini. Coba lagi nanti atau pakai jaringan lain." },
+        { "ytCredit", "Streaming dari YouTube Music. Tidak ada yang diunduh." },
+        { "ytSongRadio", "Radio lagu" }, { "ytRadioOf", "Radio lagu · {0}" }, { "ytRadioLoading", "Mencari lagu yang mirip…" },
+        { "ytRadioEmpty", "Tidak ada lagu mirip yang ditemukan." }, { "ytCloseRadio", "Tutup radio" },
+        { "ytFavorite", "Tambah ke favorit" }, { "ytUnfavorite", "Hapus dari favorit" },
+        { "ytFavoriteAdded", "Ditambahkan ke favorit" }, { "ytFavoriteRemoved", "Dihapus dari favorit" },
+        { "settingsAutoplay", "Autoplay pintar" },
+        { "autoplayTip", "Saat lagu terakhir mulai, lagu-lagu mirip dari YouTube Music ditambahkan setelahnya, jadi musik terus berjalan." },
+        { "ytAutoplayOn", "✦ Autoplay: nyala" }, { "ytAutoplayOff", "✦ Autoplay: mati" },
+        { "ytAutoplayAdded", "Autoplay: {0} lagu mirip ditambahkan" }
     };
 
     public static string Get(string language, string key)

@@ -138,7 +138,51 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
                 if (song != null && song.youtube) addRecent(song)
             }
         }
+        // Smart autoplay: when the last song of the queue starts, songs like it are added after it.
+        scope.launch {
+            snapshotFlow { Triple(player.current, player.hasNext, store.autoplay) }.collect { (item, hasNext, on) ->
+                if (on && item != null && !hasNext && !player.isRadio) autoplay(item)
+            }
+        }
     }
+
+    private var autoplayFor: String? = null
+
+    private fun autoplay(item: androidx.media3.common.MediaItem) {
+        val id = item.mediaId
+        if (autoplayFor == id) return
+        val seed = songOf(item) ?: return
+        autoplayFor = id
+        val inQueue = player.queue.map { it.mediaId }.toSet()
+        val titles = player.queue.mapNotNull { it.mediaMetadata.title?.toString()?.let(::simplify) }.toSet()
+        scope.launch {
+            try {
+                val found = withContext(Dispatchers.IO) { similarTo(seed) }
+                if (player.current?.mediaId != id || player.hasNext) return@launch
+                val added = found.filter { it.id.toString() !in inQueue && simplify(it.title) !in titles }.take(25)
+                if (added.isEmpty()) return@launch
+                seen(added)
+                player.addToQueue(added)
+                toast(t("autoplayAdded").format(added.size))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                autoplayFor = null
+            }
+        }
+    }
+
+    /** Songs like this one, without it. A song on the phone or server is looked up on YouTube Music first. */
+    private fun similarTo(song: Song): List<Song> {
+        if (song.youtube) return YouTube.radio(song).drop(1)
+        val query = listOf(song.artist, song.title).filter { it.isNotBlank() && !it.startsWith("<") }.joinToString(" ")
+        val start = YouTube.search(query).songs.firstOrNull() ?: return emptyList()
+        val radio = YouTube.radio(start)
+        return if (simplify(start.title) == simplify(song.title)) radio.drop(1) else radio
+    }
+
+    private fun simplify(text: String): String =
+        text.lowercase().replace(Regex("[(\\[].*?[)\\]]"), "").replace(Regex("[^\\p{L}\\p{N}]"), "")
 
     private fun isMetered(): Boolean = try {
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
@@ -489,8 +533,12 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         toast(t("songRadioLoading"))
         scope.launch {
             try {
-                val songs = withContext(Dispatchers.IO) { YouTube.radio(song) }
-                seen(songs)
+                val songs = withContext(Dispatchers.IO) { listOf(song) + similarTo(song) }
+                if (songs.size <= 1) {
+                    toast(t("songRadioError"))
+                    return@launch
+                }
+                seen(songs.filter { it.youtube })
                 if (player.current?.mediaId == song.id.toString()) player.replaceUpcoming(songs.drop(1))
                 else player.play(songs, 0)
             } catch (e: kotlinx.coroutines.CancellationException) {

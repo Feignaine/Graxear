@@ -223,6 +223,7 @@ fun SongMenu(state: AppState, song: Song, extra: List<Pair<String, () -> Unit>> 
         ) + (if (song.youtube) listOf(
             tr("songRadio") to { state.startYouTubeRadio(song) },
         ) else listOf(
+            tr("songRadio") to { state.startYouTubeRadio(song) },
             tr("goToAlbum") to { state.open(Screen.AlbumPage(song.albumId)) },
             tr("goToArtist") to {
                 val album = state.library.albumOf(song)

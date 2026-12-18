@@ -36,6 +36,9 @@ class PlayerConnection(private val context: Context) {
         private set
     var queueIndex by mutableIntStateOf(0)
         private set
+    /** False when nothing comes after the playing song (the end of the queue, repeat off). */
+    var hasNext by mutableStateOf(false)
+        private set
     /** What is playing now, including song titles sent by radio stations while they play. */
     var metadata by mutableStateOf(MediaMetadata.EMPTY)
         private set
@@ -89,6 +92,7 @@ class PlayerConnection(private val context: Context) {
         repeatMode = c.repeatMode
         queue = (0 until c.mediaItemCount).map { c.getMediaItemAt(it) }
         queueIndex = c.currentMediaItemIndex
+        hasNext = c.nextMediaItemIndex != androidx.media3.common.C.INDEX_UNSET
         metadata = c.mediaMetadata
     }
 

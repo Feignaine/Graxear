@@ -42,7 +42,7 @@ using Forms = System.Windows.Forms;
 
 internal static class AppInfo
 {
-    public const string Version = "1.3.0";
+    public const string Version = "1.4.0";
     // The project's home page (GitHub). Empty hides the link in Settings.
     public const string ProjectUrl = "https://github.com/Feignaine/Graxify";
 
@@ -148,6 +148,9 @@ internal sealed class PlayerState
     [DataMember] public string ServerToken { get; set; }
     [DataMember] public List<Station> Stations { get; set; }
     [DataMember] public string RadioCountry { get; set; }
+    [DataMember] public List<YouTubeSong> YouTubeSongs { get; set; }
+    [DataMember] public List<string> YouTubeRecent { get; set; }
+    [DataMember] public bool? Autoplay { get; set; }
 
     public PlayerState()
     {
@@ -210,13 +213,15 @@ internal sealed class Track : INotifyPropertyChanged
     // Online: songs on the music server and radio stations use these prefixes instead of a file path.
     public const string ServerPrefix = "subsonic:";
     public const string RadioPrefix = "radio:";
+    public const string YouTubePrefix = "youtube:";
     public string CoverId { get; set; }
     public string StreamUrl { get; set; }
     public string LogoUrl { get; set; }
     public string StationName { get; set; }
     public bool IsServer { get { return Path != null && Path.StartsWith(ServerPrefix, StringComparison.Ordinal); } }
     public bool IsRadio { get { return Path != null && Path.StartsWith(RadioPrefix, StringComparison.Ordinal); } }
-    public bool IsOnline { get { return IsServer || IsRadio; } }
+    public bool IsYouTube { get { return Path != null && Path.StartsWith(YouTubePrefix, StringComparison.Ordinal); } }
+    public bool IsOnline { get { return IsServer || IsRadio || IsYouTube; } }
 
     public void CopyTagsFrom(Track other)
     {
@@ -252,7 +257,7 @@ internal sealed class Track : INotifyPropertyChanged
     public string AlbumKey
     {
         // An album that is both on this PC and on the server stays two albums, so no song shows up twice in one.
-        get { return (AlbumArtist ?? "") + "\u0001" + (Album ?? "") + (IsServer ? "\u0001server" : ""); }
+        get { return (AlbumArtist ?? "") + "\u0001" + (Album ?? "") + (IsServer ? "\u0001server" : IsYouTube ? "\u0001youtube" : ""); }
     }
 
     public string YearText { get { return Year > 0 ? Year.ToString(CultureInfo.InvariantCulture) : ""; } }
@@ -261,7 +266,7 @@ internal sealed class Track : INotifyPropertyChanged
 
     public string FormatShort
     {
-        get { return (IsServer ? "☁ " : "") + FormatText; }
+        get { return (IsServer ? "☁ " : IsYouTube ? "▶ " : "") + FormatText; }
     }
 
     private string FormatText
@@ -3447,6 +3452,7 @@ internal sealed partial class PlayerWindow : Window
     private MenuItem menuPlayNext;
     private MenuItem menuQueue;
     private MenuItem menuFavorite;
+    private MenuItem menuSongRadio;
     private MenuItem menuOpenFolder;
 
     public PlayerWindow()
@@ -3791,6 +3797,7 @@ internal sealed partial class PlayerWindow : Window
         radioButton = MakeButton("", "Transparent", "#DDE1E3", new Thickness(12, 9, 12, 9));
         radioButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         radioButton.Click += delegate { SetLibraryMode("Radio"); };
+        top.Children.Add(MakeYouTubeButton());
         top.Children.Add(radioButton);
 
         // Playlists: heading with a + button, then a scrolling list that fills the free space.
@@ -3968,6 +3975,7 @@ internal sealed partial class PlayerWindow : Window
         main.Children.Add(content);
         libraryContent = content;
         BuildRadioPanel(main);
+        BuildYouTubePanel(main);
 
         artistPanel = new Border { Background = PanelBrush, CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 10, 2, 4) };
         DockPanel artistDock = new DockPanel();
@@ -4359,12 +4367,19 @@ internal sealed partial class PlayerWindow : Window
             try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + track.Path + "\""); }
             catch { }
         };
+        menuSongRadio = new MenuItem();
+        menuSongRadio.Click += delegate
+        {
+            Track track = trackGrid.SelectedItem as Track;
+            if (track != null) StartSongRadio(track);
+        };
         menuAddToPlaylist = new MenuItem();
         menuRemoveFromPlaylist = new MenuItem();
         menuRemoveFromPlaylist.Click += delegate { RemoveSelectedFromPlaylist(); };
         menu.Items.Add(menuPlay);
         menu.Items.Add(menuPlayNext);
         menu.Items.Add(menuQueue);
+        menu.Items.Add(menuSongRadio);
         menu.Items.Add(menuAddToPlaylist);
         menu.Items.Add(menuRemoveFromPlaylist);
         menu.Items.Add(new Separator());
@@ -6438,6 +6453,7 @@ internal sealed partial class PlayerWindow : Window
         menuPlayNext.Header = T("menuPlayNext");
         menuQueue.Header = T("menuQueue");
         menuFavorite.Header = T("menuFavorite");
+        menuSongRadio.Header = T("ytSongRadio");
         menuOpenFolder.Header = T("menuOpenFolder");
         if (IsDialogOpen) CloseDialog();
         if (IsServerDialogOpen) CloseServerDialog();
@@ -6472,6 +6488,7 @@ internal sealed partial class PlayerWindow : Window
         favoritesButton.Background = MakeBrush(libraryMode == "Favorites" ? "#2A3025" : "Transparent");
         favoritesButton.Foreground = MakeBrush(libraryMode == "Favorites" ? "#C8F393" : "#DDE1E3");
         UpdateRadioPage();
+        UpdateYouTubePage();
     }
 
     private void UpdateSettingButtons()
@@ -6794,7 +6811,7 @@ internal sealed partial class PlayerWindow : Window
     {
         bool wasPlaylist = IsPlaylistMode();
         bool toPlaylist = mode == "Playlist" && playlist != null;
-        bool switchesSearch = IsRadioMode != (mode == "Radio");
+        bool switchesSearch = IsRadioMode != (mode == "Radio") || IsYouTubeMode != (mode == "YouTube");
         if (toPlaylist)
         {
             if (!wasPlaylist)
@@ -6840,6 +6857,12 @@ internal sealed partial class PlayerWindow : Window
             UpdateNowPlaying();
             return;
         }
+        if (IsYouTubeMode)
+        {
+            RefreshYouTube();
+            UpdateNowPlaying();
+            return;
+        }
         if (level >= 2) RebuildArtists();
         if (level >= 1) RebuildAlbums();
 
@@ -6873,7 +6896,7 @@ internal sealed partial class PlayerWindow : Window
     {
         string query = searchBox == null ? "" : searchBox.Text.Trim();
         IEnumerable<Track> candidates = IsPlaylistMode() ? ResolvePlaylist(currentPlaylist)
-            : libraryMode == "Favorites" ? allTracks.Where(track => favorites.Contains(track.Path))
+            : libraryMode == "Favorites" ? allTracks.Where(track => favorites.Contains(track.Path)).Concat(FavoriteYouTubeTracks())
             : allTracks;
         currentBase = new List<Track>();
         foreach (Track track in candidates)
@@ -7281,7 +7304,7 @@ internal sealed partial class PlayerWindow : Window
     private void LoadCover(Track track)
     {
         coverTrack = track;
-        string key = track.AlbumKey + "\u0002" + (track.IsRadio ? track.Path : track.IsServer ? track.CoverId : System.IO.Path.GetDirectoryName(track.Path));
+        string key = track.AlbumKey + "\u0002" + (track.IsRadio ? track.Path : track.IsServer || track.IsYouTube ? track.CoverId : System.IO.Path.GetDirectoryName(track.Path));
         BitmapSource cached;
         if (coverCache.TryGetValue(key, out cached))
         {
@@ -7747,6 +7770,7 @@ internal sealed partial class PlayerWindow : Window
         LoadCover(track);
         plannedNext = null;
         UpdateNext(true);
+        ExtendWithAutoplay(track);
         if (visibleTracks.Contains(track))
         {
             trackGrid.SelectedItem = track;

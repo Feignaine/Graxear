@@ -968,6 +968,14 @@ fun SettingsScreen(state: AppState) {
                 )
             })
 
+            SettingRow(tr("autoplay"), tr("autoplayHint"), onClick = { store.changeAutoplay(!store.autoplay) }, trailing = {
+                Switch(
+                    checked = store.autoplay,
+                    onCheckedChange = { store.changeAutoplay(it) },
+                    colors = SwitchDefaults.colors(checkedTrackColor = GxLime, checkedThumbColor = GxOnLime),
+                )
+            })
+
             SettingRow(tr("playInCalls"), tr("playInCallsHint"), onClick = { store.changePlayInCalls(!store.playInCalls) }, trailing = {
                 Switch(
                     checked = store.playInCalls,

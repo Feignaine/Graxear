@@ -1,6 +1,6 @@
 # Graxify — hi-fi music player
 
-A free music player for **Windows**, **Linux** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files (and, on Windows and Android, [streams from your own music server and internet radio](#online-music-server-and-radio)) with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
+A free music player for **Windows**, **Linux** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files (and, on Windows and Android, [streams YouTube Music, your own music server and internet radio](#online-youtube-music-music-server-and-radio)) with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
 
 > **Graxear is now Graxify.** Version 1.3.0 is the same app with a new name. It installs over Graxear and keeps your settings, playlists and favorites: the Windows installer replaces the old program, the Android update installs over the old app, and on Windows and Linux Graxify copies your old settings the first time it starts (the old folder is left as it was).
 
@@ -50,10 +50,11 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 - Language (English / Bahasa Indonesia).
 - Music folders: see how many songs each one has, open it, remove it from the library (files are never deleted), add folders, and **Rescan** to pick up new songs and drop deleted ones.
 - Playback: output mode, ReplayGain, gapless, and a shortcut to the equalizer.
+- Online: smart autoplay on/off, and the music server.
 - Discord: on/off, automatic album covers, the *Find on Spotify / YouTube* buttons, and the Application ID.
 - About: version, and a button that opens the folder where settings are kept.
 
-## Online: music server and radio
+## Online: YouTube Music, music server and radio
 
 On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not in the Linux version yet). Both are optional: without them Graxify stays a local player.
 
@@ -64,9 +65,10 @@ On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not i
 
 **Internet radio.** The *Radio* page lists stations from [radio-browser.info](https://www.radio-browser.info), a free community directory: by country, popular worldwide, or by search. Click ☆ to save a station. When the station sends the song title, Graxify shows it. Radio is live, so it stops instead of pausing.
 
-**YouTube Music (Android 1.3.0 and later).** The *Online* tab searches YouTube Music and plays any song right away, with no account. Songs you open go to *Recently played*; you can add them to favorites, playlists and the queue like your own songs, and *Song radio* fills the queue with similar songs. Lyrics come from lrclib.net. On mobile data the audio quality follows the bit rate set in *Settings*.
+**YouTube Music (Windows 1.4.0 and Android 1.3.0 and later).** *YouTube Music* in the Windows sidebar and the *Online* tab on Android search YouTube Music and play any song right away, with no account. Songs you open go to *Recently played*; you can add them to favorites, playlists and the queue like your own songs, and *Song radio* fills the queue with similar songs (also for songs on your PC or phone). Lyrics come from lrclib.net. On Android mobile data the audio quality follows the bit rate set in *Settings*.
+- **Smart autoplay** (1.4.0): when the last song in the queue starts, similar songs from YouTube Music are added after it, so the music keeps going without searching song by song. It also works after your own songs (the song is looked up on YouTube Music first). It can be turned off in *Settings*, and it does nothing while repeat is on.
 - Songs are **streamed only**; Graxify does not download songs from YouTube.
-- This uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxify update is needed.
+- Android uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe; Windows talks to YouTube Music the same way with its own code. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxify update is needed.
 - YouTube sees the songs you search and play, as with any YouTube app. Graxify itself sends nothing anywhere else.
 
 ## Discord "Listening to" card
@@ -98,8 +100,8 @@ On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not i
 - **Appearance**: light, dark, black (OLED) or follow the phone; Graxify's own colors, Monet (from the wallpaper, Android 12 or newer), colors from the album cover, or your own; four playing bar styles with their own color; and a full-width or floating mini player.
 - **Swipes**: up on the mini player opens the player, up again opens the lyrics, down closes them.
 - The player shows the **file name** and the **sound device** in use. Bluetooth and USB devices tell their own name. A 3.5 mm jack does not, so wired IEMs and headphones look the same to the phone; tap the device to name it yourself.
-- **Online tab**: search and stream songs from YouTube Music, with song radio; see [Online](#online-music-server-and-radio).
-- Streaming from your own music server and internet radio; see [Online](#online-music-server-and-radio).
+- **Online tab**: search and stream songs from YouTube Music, with song radio; see [Online](#online-youtube-music-music-server-and-radio).
+- Streaming from your own music server and internet radio; see [Online](#online-youtube-music-music-server-and-radio).
 - *Keep playing during calls* (Settings, off by default): music goes on during calls in apps such as Discord and WhatsApp. Normal phone calls still pause it.
 - Settings: language (English / Bahasa Indonesia), skip silence, hide short clips such as ringtones (30 s by default), rescan.
 - The Discord "Listening to" card is not available on Android: Discord's local connection only exists in the desktop app.
@@ -148,7 +150,7 @@ The Linux version is a separate program in the `linux` folder, written in Python
 
 ## Your data
 
-Folders, favorites, playlists, equalizer, Discord settings, language, output mode, ReplayGain, gapless, volume and the chosen view are saved in `library.json`:
+Folders, favorites, playlists, equalizer, Discord settings, language, output mode, ReplayGain, gapless, volume, the chosen view, and the YouTube Music songs you keep (favorites, playlists, recently played) are saved in `library.json`:
 
 - **Installed** (or `Graxify.exe` on its own): `%LOCALAPPDATA%\Graxify`
 - **Portable** (a `portable.txt` file or a `Graxify-data` folder next to `Graxify.exe`): the `Graxify-data` folder

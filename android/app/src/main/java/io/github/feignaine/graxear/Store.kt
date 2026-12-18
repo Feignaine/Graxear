@@ -16,6 +16,7 @@ object Keys {
     const val LANGUAGE = "language"
     const val SKIP_SILENCE = "skip_silence"
     const val PLAY_IN_CALLS = "play_in_calls"
+    const val AUTOPLAY = "autoplay"
     const val LYRICS_ONLINE = "lyrics_online"
     const val LYRICS_FOLDER = "lyrics_folder"
     const val DEVICE_NAMES = "device_names"
@@ -186,6 +187,15 @@ class Store(context: Context) {
     /** Names the user gave to headphones and other sound devices, by [AudioOutput.key]. */
     var deviceNames by mutableStateOf(loadDeviceNames())
         private set
+
+    /** Smart autoplay: similar songs from YouTube Music are added when the last song starts. */
+    var autoplay by mutableStateOf(prefs.getBoolean(Keys.AUTOPLAY, true))
+        private set
+
+    fun changeAutoplay(value: Boolean) {
+        autoplay = value
+        prefs.edit().putBoolean(Keys.AUTOPLAY, value).apply()
+    }
 
     fun changeLyricsOnline(value: Boolean) {
         lyricsOnline = value
