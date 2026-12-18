@@ -48,12 +48,12 @@ jobs:
           ffmpeg -loglevel error -f lavfi -i "sine=frequency=150:duration=355" -i cover.jpg -map 0 -map 1 -disposition:v attached_pic -metadata title="Bohemian Rhapsody" -metadata artist="Queen" \
             -metadata album="A Night at the Opera" "local-music/Lokal/02 - Online.flac"
 
-      - name: Run the unit tests and build a debug APK
+      - name: Run the unit tests and build the release APK (shrunk by R8, signed with the debug key here)
         working-directory: android
         env:
           GRAXEAR_TEST_MEDIA: ${{ github.workspace }}/tag-test
           GRAXEAR_LIVE_YT: '1'
-        run: gradle testDebugUnitTest assembleDebug --no-daemon
+        run: gradle testDebugUnitTest assembleRelease --no-daemon
 
       - name: Build the helper app that imitates a call
         run: |

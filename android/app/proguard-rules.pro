@@ -16,3 +16,6 @@
     <fields>;
 }
 -keep class org.ocpsoft.prettytime.i18n.Resources* { *; }
+
+# Keep class names readable in crash reports (NewPipe does the same).
+-dontobfuscate
