@@ -17,6 +17,7 @@ import traceback
 from gi.repository import Gio, GLib
 
 from .mpris import BUS_NAME, OBJECT_PATH, PLAYER
+from .texts import t
 
 
 class SelfTest:
@@ -259,6 +260,7 @@ class SelfTest:
         self.shot("15-empty")
         yield from self.youtube_steps()
         yield from self.import_steps()
+        yield from self.history_steps()
         yield from self.jam_steps()
         yield from self.tray_steps()
 
@@ -413,6 +415,42 @@ class SelfTest:
             self.check("Spotify playlist imported", len(playlist["paths"]) >= 20, (playlist["name"], len(playlist["paths"])))
         else:
             print("SKIP  Spotify import: not reachable from this network", flush=True)
+
+    def history_steps(self):
+        """Listening history: a Spotify file and a Takeout file together; most played becomes a playlist,
+        the YouTube Music songs go to recently played."""
+        app, win = self.app, self.app.window
+        spotify = os.path.join(self.folder, "StreamingHistory_music_0.json")
+        takeout = os.path.join(self.folder, "watch-history.json")
+        with open(spotify, "w", encoding="utf-8") as handle:
+            handle.write('[{"endTime":"2026-11-01 10:00","artistName":"Raisa","trackName":"Kali Kedua","msPlayed":236000},'
+                         '{"endTime":"2026-11-02 10:00","artistName":"Raisa","trackName":"Kali Kedua","msPlayed":236000},'
+                         '{"endTime":"2026-11-03 10:00","artistName":"Nobody","trackName":"Skipped","msPlayed":3000}]')
+        with open(takeout, "w", encoding="utf-8") as handle:
+            handle.write('[{"header":"YouTube Music","title":"Watched Never Gonna Give You Up",'
+                         '"titleUrl":"https://music.youtube.com/watch?v=dQw4w9WgXcQ",'
+                         '"subtitles":[{"name":"Rick Astley - Topic"}],"time":"2026-12-18T15:00:00.000Z"},'
+                         '{"header":"YouTube","title":"Watched cooking","titleUrl":"https://www.youtube.com/watch?v=abcdefghijk",'
+                         '"time":"2026-12-18T16:00:00.000Z"}]')
+        win.import_history([spotify, takeout])
+        for _ in range(900):
+            if not win.importing:
+                break
+            yield 0.2
+        playlist = next((p for p in app.settings.playlists if p["name"] == t("historyPlaylist")), None)
+        self.check("history: most played playlist made", playlist is not None and "youtube:dQw4w9WgXcQ" in playlist["paths"]
+                   and len(playlist["paths"]) == 2, playlist["paths"] if playlist else None)
+        self.check("history: songs added to recently played", any(track.path == "youtube:dQw4w9WgXcQ" for track in app.youtube_recent),
+                   [track.path for track in app.youtube_recent][:5])
+        count = len(app.settings.playlists)
+        win.import_history([spotify, takeout])
+        for _ in range(900):
+            if not win.importing:
+                break
+            yield 0.2
+        self.check("history: importing again updates the same playlist", len(app.settings.playlists) == count, len(app.settings.playlists))
+        yield 1.0
+        self.shot("21b-history")
 
     def jam_steps(self):
         """Jam: start one on the real server, let a second player (a client in this process) join, add songs,

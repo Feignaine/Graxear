@@ -31,8 +31,8 @@ from .library import (VARIOUS, Library, cover_bytes, format_time, in_folder, loa
                       save_cache, scan, AUDIO_EXTENSIONS)
 from .jam_ui import JamPage, JamSession  # noqa: E402
 from .mpris import Mpris  # noqa: E402
-from .online import YouTubeApp, YouTubePage, describe_error  # noqa: E402
-from . import imports, youtube  # noqa: E402
+from .online import RECENT_LIMIT, YouTubeApp, YouTubePage, describe_error  # noqa: E402
+from . import history, imports, youtube  # noqa: E402
 from .player import Player  # noqa: E402
 from .store import Paths, Settings  # noqa: E402
 from .tray import Tray, release_memory  # noqa: E402
@@ -1169,7 +1169,85 @@ class MainWindow(JamPage, YouTubePage, Gtk.ApplicationWindow):
         menu = Gtk.Menu()
         menu.append(menu_item(t("importLink"), self.import_link))
         menu.append(menu_item(t("importFile"), self.import_playlist))
+        menu.append(menu_item(t("importHistory"), self.import_history))
         return menu
+
+    def import_history(self, paths=None):
+        """Listening history from Spotify, YouTube Music or Apple Music: the most played songs become a playlist,
+        the latest ones go to recently played."""
+        if self.importing:
+            self.toast(t("importBusy"))
+            return
+        if paths is None:
+            chooser = Gtk.FileChooserNative.new(t("importHistory"), self, Gtk.FileChooserAction.OPEN, t("open"), t("cancel"))
+            chooser.set_select_multiple(True)
+            file_filter = Gtk.FileFilter()
+            file_filter.set_name(t("historyFilter"))
+            for pattern in ("*.json", "*.html", "*.csv", "*.zip"):
+                file_filter.add_pattern(pattern)
+                file_filter.add_pattern(pattern.upper())
+            chooser.add_filter(file_filter)
+            if chooser.run() != Gtk.ResponseType.ACCEPT:
+                return
+            paths = chooser.get_filenames()
+        self.importing = True
+        self.toast(t("historyReading"))
+        self.app.in_background(lambda: history.read(paths), self._match_history, self._history_failed)
+
+    def _history_failed(self, error):
+        self.importing = False
+        self.toast(str(error))
+
+    def _match_history(self, songs):
+        if not songs:
+            self.importing = False
+            self.toast(t("historyNothing"))
+            return
+        top, recent = history.choose(songs)
+        heard = top + [song for song in recent if song not in top]
+        name = t("historyPlaylist")
+        self.toast(tf("importProgress", name, 0, len(heard)))
+
+        def progress(done, total):
+            GLib.idle_add(lambda: self.toast(tf("importProgress", name, done, total)) and False)
+        library_tracks = list(self.app.library.tracks)
+        wanted = [history.wanted(song) for song in heard]
+        self.app.in_background(lambda: imports.match(wanted, library_tracks, progress),
+                               lambda results: self._finish_history(name, heard, results, len(top), recent),
+                               self._import_failed)
+
+    def _finish_history(self, name, heard, results, top_count, recent):
+        self.importing = False
+        found = {}
+        for song, track in zip(heard, results):
+            if track is not None:
+                found[song] = self.app.remember_youtube(track) if youtube.is_youtube(track) else track
+        if not found:
+            self.toast(t("importNothing"))
+            return
+        # Recently played keeps what was played here; the imported songs come after it, newest first.
+        added = 0
+        for song in recent:
+            track = found.get(song)
+            if track is None or not youtube.is_youtube(track) or track in self.app.youtube_recent:
+                continue
+            if len(self.app.youtube_recent) >= RECENT_LIMIT:
+                break
+            self.app.youtube_recent.append(track)
+            added += 1
+        paths = list(dict.fromkeys(found[song].path for song in heard[:top_count] if song in found))
+        playlist = None
+        if paths:
+            playlist = next((p for p in self.settings.playlists if p["name"] == name), None)
+            if playlist is None:
+                playlist = self.settings.create_playlist(name, paths)
+            else:
+                self.settings.set_playlist_paths(playlist["id"], paths)
+        self.settings.save_soon()
+        self.refresh_playlists()
+        if playlist is not None:
+            self.open_playlist(playlist["id"])
+        self.toast(tf("historyDone", len(paths), added))
 
     def import_link(self, link=None):
         """A playlist from Spotify, YouTube / YouTube Music or Apple Music: each song found here or on YouTube Music."""

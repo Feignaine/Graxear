@@ -92,6 +92,11 @@ EN = {
     "importConfirm": "Import", "importReading": "Reading the playlist…", "importProgress": "Finding the songs of %s · %d of %d",
     "importBusy": "A playlist is still being imported", "importDone": "Playlist imported · %s · %d of %d songs found",
     "importNotFound": " · %d could not be found", "importNothing": "None of the songs could be found",
+    "importHistory": "Import listening history…", "historyFilter": "Listening history (Spotify, YouTube Music, Apple Music)",
+    "historyReading": "Reading your listening history…", "historyPlaylist": "Most played",
+    "historyNothing": "No songs were found in these files. Pick the files from Spotify (StreamingHistory / Streaming_History_Audio .json), "
+                      "Google Takeout (watch-history .json or .html) or Apple (Play History Daily Tracks .csv), or the .zip itself",
+    "historyDone": "Listening history imported · %d songs in Most played · %d added to Recently played",
     "importDefaultName": "Imported playlist", "importNotPlaylist": "That link is not a playlist Graxify can read",
     "importPrivate": "That playlist is private or no longer exists", "exportPlaylist": "Export as M3U",
     "imported": "Imported: %d of %d songs are in the library", "exported": "Playlist exported",
@@ -250,6 +255,11 @@ ID = {
     "importConfirm": "Impor", "importReading": "Membaca playlist…", "importProgress": "Mencari lagu %s · %d dari %d",
     "importBusy": "Masih ada playlist yang sedang diimpor", "importDone": "Playlist diimpor · %s · %d dari %d lagu ditemukan",
     "importNotFound": " · %d tidak ditemukan", "importNothing": "Tidak ada lagu yang ditemukan",
+    "importHistory": "Impor riwayat dengar…", "historyFilter": "Riwayat dengar (Spotify, YouTube Music, Apple Music)",
+    "historyReading": "Membaca riwayat dengar…", "historyPlaylist": "Paling sering diputar",
+    "historyNothing": "Tidak ada lagu di file ini. Pilih file dari Spotify (StreamingHistory / Streaming_History_Audio .json), "
+                      "Google Takeout (watch-history .json atau .html) atau Apple (Play History Daily Tracks .csv), atau file .zip-nya langsung",
+    "historyDone": "Riwayat dengar diimpor · %d lagu di Paling sering diputar · %d ditambahkan ke Baru diputar",
     "importDefaultName": "Playlist impor", "importNotPlaylist": "Link itu bukan playlist yang bisa dibaca Graxify",
     "importPrivate": "Playlist itu privat atau sudah tidak ada", "exportPlaylist": "Ekspor sebagai M3U",
     "imported": "Diimpor: %d dari %d lagu ada di pustaka", "exported": "Playlist diekspor",
