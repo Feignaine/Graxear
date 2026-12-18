@@ -178,7 +178,7 @@ async function sendCode(env, email, code, language) {
     body: JSON.stringify({ from: env.EMAIL_FROM || FROM, to: [email], subject, text: lines.join("\n\n"), html }),
   });
   if (!reply.ok) {
-    console.log("resend failed", reply.status, (await reply.text()).slice(0, 300));
+    console.log("resend failed " + reply.status + " " + (await reply.text()).slice(0, 300));
     throw new Problem(502, "email-failed");
   }
 }
