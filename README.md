@@ -62,7 +62,10 @@ On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not i
 
 **Internet radio.** The *Radio* page lists stations from [radio-browser.info](https://www.radio-browser.info), a free community directory: by country, popular worldwide, or by search. Click ☆ to save a station. When the station sends the song title, Graxear shows it. Radio is live, so it stops instead of pausing.
 
-Graxear is not a way to play Spotify, YouTube Music or other paid services; they do not allow other players to stream their songs.
+**YouTube Music (Android 1.3.0 and later).** The *Online* tab searches YouTube Music and plays any song right away, with no account. Songs you open go to *Recently played*; you can add them to favorites, playlists and the queue like your own songs, and *Song radio* fills the queue with similar songs. Lyrics come from lrclib.net. On mobile data the audio quality follows the bit rate set in *Settings*.
+- Songs are **streamed only**; Graxear does not download songs from YouTube.
+- This uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxear update is needed.
+- YouTube sees the songs you search and play, as with any YouTube app. Graxear itself sends nothing anywhere else.
 
 ## Discord "Listening to" card
 
@@ -93,6 +96,7 @@ Graxear is not a way to play Spotify, YouTube Music or other paid services; they
 - **Appearance**: light, dark, black (OLED) or follow the phone; Graxear's own colors, Monet (from the wallpaper, Android 12 or newer), colors from the album cover, or your own; four playing bar styles with their own color; and a full-width or floating mini player.
 - **Swipes**: up on the mini player opens the player, up again opens the lyrics, down closes them.
 - The player shows the **file name** and the **sound device** in use. Bluetooth and USB devices tell their own name. A 3.5 mm jack does not, so wired IEMs and headphones look the same to the phone; tap the device to name it yourself.
+- **Online tab**: search and stream songs from YouTube Music, with song radio; see [Online](#online-music-server-and-radio).
 - Streaming from your own music server and internet radio; see [Online](#online-music-server-and-radio).
 - *Keep playing during calls* (Settings, off by default): music goes on during calls in apps such as Discord and WhatsApp. Normal phone calls still pause it.
 - Settings: language (English / Bahasa Indonesia), skip silence, hide short clips such as ringtones (30 s by default), rescan.
@@ -178,4 +182,4 @@ Graxear's player, interface and audio output are built on Windows-only parts (WP
 
 ## License
 
-[MIT](LICENSE). Graxear uses [NAudio](https://github.com/naudio/NAudio) (MIT); see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The Linux version uses the system's GTK and PyGObject (LGPL), GStreamer (LGPL) and [Mutagen](https://github.com/quodlibet/mutagen) (GPL-2.0-or-later); they are installed by your distribution, not included in Graxear's files. Graxear is not affiliated with Discord, Spotify, YouTube, Apple, Deezer, freeimage.host, Navidrome or radio-browser.info.
+The Windows and Linux versions are [MIT](LICENSE). The Android version (the `android` folder) is [GPL-3.0](android/LICENSE), because it includes [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0); Android 1.2.1 and older were MIT. Graxear uses [NAudio](https://github.com/naudio/NAudio) (MIT); see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The Linux version uses the system's GTK and PyGObject (LGPL), GStreamer (LGPL) and [Mutagen](https://github.com/quodlibet/mutagen) (GPL-2.0-or-later); they are installed by your distribution, not included in Graxear's files. Graxear is not affiliated with Discord, Spotify, YouTube, Apple, Deezer, freeimage.host, Navidrome or radio-browser.info.

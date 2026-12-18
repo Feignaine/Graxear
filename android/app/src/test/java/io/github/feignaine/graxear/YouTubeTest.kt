@@ -37,6 +37,19 @@ class YouTubeTest {
         println("More: " + results.hasMore + " " + (if (results.hasMore) results.more().songs.size else 0))
 
         val id = YouTube.idOf(first)!!
+        try {
+            stream(id)
+        } catch (e: org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException) {
+            // YouTube refuses to play for data-center addresses such as GitHub's; phones are not affected.
+            println("SKIPPED streaming: " + e.message)
+        }
+
+        val radio = YouTube.radio(first)
+        println("Radio: " + radio.size + " songs: " + radio.take(5).joinToString { it.title + " – " + it.artist })
+        assertTrue("song radio is empty", radio.size > 5)
+    }
+
+    private fun stream(id: String) {
         for (limit in listOf(0, 64)) {
             val url = YouTube.audioUrl(id, limit)
             println("Stream ($limit kbps): " + url.substringBefore("?") + " itag=" + Regex("itag=(\\d+)").find(url)?.groupValues?.get(1))
@@ -52,9 +65,5 @@ class YouTubeTest {
             assertTrue("HTTP $code", code == 200 || code == 206)
             assertTrue("only $bytes bytes", bytes > 50000)
         }
-
-        val radio = YouTube.radio(first)
-        println("Radio: " + radio.size + " songs: " + radio.take(5).joinToString { it.title + " – " + it.artist })
-        assertTrue("song radio is empty", radio.size > 5)
     }
 }
