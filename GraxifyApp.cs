@@ -151,6 +151,7 @@ internal sealed class PlayerState
     [DataMember] public List<YouTubeSong> YouTubeSongs { get; set; }
     [DataMember] public List<string> YouTubeRecent { get; set; }
     [DataMember] public bool? Autoplay { get; set; }
+    [DataMember] public bool? LyricsOnline { get; set; }
 
     public PlayerState()
     {
@@ -424,7 +425,7 @@ internal sealed class ArtistItem : INotifyPropertyChanged
 
 // ───────────────────────────── Tag reading (FLAC / MP4 / Windows shell) ─────────────────────────────
 
-internal static class TagReader
+internal static partial class TagReader
 {
     public static bool ReadFlac(string path, Track track)
     {
@@ -3698,6 +3699,7 @@ internal sealed partial class PlayerWindow : Window
         BuildSidebar(root);
         BuildLibrary(root);
         BuildNowPlaying(root);
+        BuildLyricsLayer(root);
         BuildTransport(root);
         BuildEqualizerPanel(root);
         BuildSettingsLayer(root);
@@ -4729,6 +4731,13 @@ internal sealed partial class PlayerWindow : Window
         eqButton.Margin = new Thickness(0, 0, 18, 0);
         eqButton.VerticalAlignment = VerticalAlignment.Center;
         eqButton.Click += delegate { ToggleEqualizerPanel(); };
+        lyricsButton = MakeButton("", "#202428", "#AEB4B8", new Thickness(11, 6, 11, 6));
+        lyricsButton.FontSize = 10.5;
+        lyricsButton.FontWeight = FontWeights.Bold;
+        lyricsButton.Margin = new Thickness(0, 0, 8, 0);
+        lyricsButton.VerticalAlignment = VerticalAlignment.Center;
+        lyricsButton.Click += delegate { ToggleLyrics(); };
+        volumeStack.Children.Add(lyricsButton);
         volumeStack.Children.Add(eqButton);
         volumeLabel = MakeText("", 9, "#7D878D", FontWeights.Bold);
         volumeLabel.VerticalAlignment = VerticalAlignment.Center;
@@ -6416,6 +6425,7 @@ internal sealed partial class PlayerWindow : Window
 
     private void ApplyLanguage()
     {
+        ApplyLyricsLanguage();
         brandSubtitle.Text = T("brandSubtitle");
         sidebarHeading.Text = T("sidebarHeading");
         libraryButton.Content = T("library");
@@ -6856,6 +6866,7 @@ internal sealed partial class PlayerWindow : Window
             if (libraryColumnSorts != null)
                 foreach (KeyValuePair<DataGridColumn, ListSortDirection?> pair in libraryColumnSorts) pair.Key.SortDirection = pair.Value;
         }
+        if (IsLyricsOpen) ToggleLyrics();
         libraryMode = toPlaylist ? "Playlist" : mode;
         currentPlaylist = toPlaylist ? playlist : null;
         selectedArtist = null;
@@ -7797,6 +7808,7 @@ internal sealed partial class PlayerWindow : Window
         plannedNext = null;
         UpdateNext(true);
         ExtendWithAutoplay(track);
+        LyricsTrackChanged();
         if (visibleTracks.Contains(track))
         {
             trackGrid.SelectedItem = track;
@@ -8063,6 +8075,16 @@ internal sealed partial class PlayerWindow : Window
         {
             if (IsSettingsOpen) CloseSettings();
             ToggleEqualizerPanel();
+            args.Handled = true;
+        }
+        else if (args.Key == Key.L && control)
+        {
+            ToggleLyrics();
+            args.Handled = true;
+        }
+        else if (args.Key == Key.Escape && IsLyricsOpen && !typing)
+        {
+            ToggleLyrics();
             args.Handled = true;
         }
         else if (args.Key == Key.N && control)

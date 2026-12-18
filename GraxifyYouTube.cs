@@ -626,6 +626,7 @@ internal sealed partial class PlayerWindow
     private void LoadYouTubeState()
     {
         autoplay = savedState.Autoplay ?? true;
+        lyricsOnline = savedState.LyricsOnline ?? true;
         if (savedState.YouTubeSongs != null)
             foreach (YouTubeSong song in savedState.YouTubeSongs)
                 if (song != null && !String.IsNullOrEmpty(song.Id)) RememberYouTube(YouTubeMusic.Load(song));
@@ -649,6 +650,7 @@ internal sealed partial class PlayerWindow
     private void SaveYouTubeState(PlayerState state)
     {
         state.Autoplay = autoplay;
+        state.LyricsOnline = lyricsOnline;
         HashSet<string> used = new HashSet<string>(favorites.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (PlaylistData playlist in playlists) used.UnionWith(playlist.Paths.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (Track track in recentYouTube) used.Add(track.Path);
@@ -1074,6 +1076,7 @@ internal sealed partial class PlayerWindow
     private void AddYouTubeSettings()
     {
         AddSettingsRow(T("settingsAutoplay"), T("autoplayTip"), MakeSwitch(autoplay, delegate { ToggleAutoplay(); }));
+        AddLyricsSettings();
     }
 
     // When the last song of the play order starts, songs like it are added after it, so the music never stops.
