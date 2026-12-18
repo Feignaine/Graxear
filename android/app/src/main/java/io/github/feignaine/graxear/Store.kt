@@ -305,6 +305,9 @@ class Store(context: Context) {
     fun removeFromPlaylist(id: String, path: String) =
         savePlaylists(playlists.map { if (it.id == id) it.copy(paths = it.paths - path) else it })
 
+    fun setPlaylistPaths(id: String, paths: List<String>) =
+        savePlaylists(playlists.map { if (it.id == id) it.copy(paths = paths.distinct()) else it })
+
     fun renamePlaylist(id: String, name: String) =
         savePlaylists(playlists.map { if (it.id == id) it.copy(name = name) else it })
 

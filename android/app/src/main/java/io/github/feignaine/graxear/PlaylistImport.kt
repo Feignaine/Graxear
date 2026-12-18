@@ -157,7 +157,7 @@ object PlaylistImport {
         }
     }
 
-    private fun splitCsv(line: String, separator: Char): List<String> {
+    fun splitCsv(line: String, separator: Char): List<String> {
         val cells = ArrayList<String>()
         val cell = StringBuilder()
         var quoted = false

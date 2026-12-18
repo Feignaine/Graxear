@@ -643,6 +643,88 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /** Listening history from Spotify, YouTube Music or Apple Music: the most played songs become a playlist, the latest go to recently played. */
+    fun importHistory(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        if (importStatus != null) {
+            toast(t("importBusy"))
+            return
+        }
+        importStatus = t("historyReading")
+        scope.launch {
+            try {
+                val songs = withContext(Dispatchers.IO) {
+                    val reader = ListeningHistory.Reader()
+                    for (uri in uris) {
+                        val file = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: ""
+                        context.contentResolver.openInputStream(uri)?.use { reader.read(file, it) }
+                    }
+                    reader.result
+                }
+                matchHistory(songs)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                importStatus = null
+                throw e
+            } catch (e: Exception) {
+                importStatus = null
+                toast(e.message ?: e.toString())
+            }
+        }
+    }
+
+    private suspend fun matchHistory(songs: List<HeardSong>) {
+        if (songs.isEmpty()) {
+            importStatus = null
+            toast(t("historyNothing"))
+            return
+        }
+        val (top, recent) = ListeningHistory.choose(songs)
+        val heard = top + recent.filter { it !in top }
+        val name = t("historyPlaylist")
+        importStatus = t("importProgress").format(name, 0, heard.size)
+        val local = library.songs
+        try {
+            val results = withContext(Dispatchers.IO) {
+                PlaylistImport.match(heard.map { ListeningHistory.wanted(it) }, local) { done, total ->
+                    scope.launch { if (importStatus != null) importStatus = t("importProgress").format(name, done, total) }
+                }
+            }
+            importStatus = null
+            val found = HashMap<HeardSong, Song>()
+            heard.forEachIndexed { i, song -> results[i]?.let { found[song] = it } }
+            if (found.isEmpty()) {
+                toast(t("importNothing"))
+                return
+            }
+            keep(found.values.toList())
+            seen(found.values.filter { it.youtube })
+            // Recently played keeps what was played here; the imported songs come after it, newest first.
+            val known = recentYouTube.map { it.path }.toMutableSet()
+            val more = recent.mapNotNull { found[it] }.filter { it.youtube && known.add(it.path) }
+            val list = (recentYouTube + more).take(50)
+            val added = list.size - recentYouTube.size
+            recentYouTube = list
+            scope.launch(Dispatchers.IO) { recentFile.writeText(YouTube.toJson(list)) }
+            val paths = top.mapNotNull { found[it]?.path }.distinct()
+            if (paths.isNotEmpty()) {
+                val old = store.playlists.firstOrNull { it.name == name }
+                val playlist = if (old == null) store.createPlaylist(name, paths) else {
+                    store.setPlaylistPaths(old.id, paths)
+                    old
+                }
+                open(Screen.PlaylistPage(playlist.id))
+            }
+            toast(t("historyDone").format(paths.size, added))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            importStatus = null
+            throw e
+        } catch (e: Exception) {
+            importStatus = null
+            toast(describeImport(e))
+        }
+    }
+
     private fun describeImport(e: Exception): String = when (e) {
         is NotAPlaylistException -> t("importNotPlaylist")
         is PrivatePlaylistException -> t("importPrivate")

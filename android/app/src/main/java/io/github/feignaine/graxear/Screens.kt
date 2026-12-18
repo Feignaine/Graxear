@@ -52,6 +52,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Radio
@@ -377,6 +378,12 @@ fun PlaylistList(state: AppState) {
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) state.importFile(uri) }
                 PlaylistRow(Icons.Filled.UploadFile, tr("importFile"), tr("importFileHint")) {
                     picker.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream"))
+                }
+            }
+            item {
+                val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris -> state.importHistory(uris) }
+                PlaylistRow(Icons.Filled.History, tr("importHistory"), tr("importHistoryHint")) {
+                    picker.launch(arrayOf("application/json", "text/*", "application/zip", "application/csv", "application/octet-stream"))
                 }
             }
         }
