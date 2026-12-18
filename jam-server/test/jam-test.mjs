@@ -44,8 +44,8 @@ check(host.state.queue.length === 3, "bad song ids are refused");
 host.send({ type: "seek", pos: 100 });
 check(await guest.until((s) => Math.abs(s.pos - 100) < 0.01), "seek reaches everyone");
 const s = guest.state;
-const now = s.pos + (Date.now() - s.updated) / 1000;
-check(now >= 100 && now < 102, "clock: position follows time " + now.toFixed(2));
+const now = s.pos + ((s.server || Date.now()) - s.updated) / 1000;
+check(now >= 100 && now < 101, "clock: position follows time " + now.toFixed(2));
 guest.send({ type: "pause" });
 check(await host.until((st) => !st.playing), "guest pauses (guests may control)");
 

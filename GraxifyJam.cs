@@ -25,7 +25,7 @@ internal sealed class JamClient
         get
         {
             string custom = Environment.GetEnvironmentVariable("GRAXIFY_JAM_URL");
-            return String.IsNullOrEmpty(custom) ? "https://graxify-jam.graxify.workers.dev" : custom.TrimEnd('/');
+            return String.IsNullOrEmpty(custom) ? "https://graxify-jam.siegcles.workers.dev" : custom.TrimEnd('/');
         }
     }
 
