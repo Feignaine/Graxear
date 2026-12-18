@@ -1,12 +1,14 @@
 # Graxify — hi-fi music player
 
+🌐 **Website: [graxify.my.id](https://graxify.my.id)**: download for Windows, Android and Linux.
+
 A free music player for **Windows**, **Linux** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files (and [streams YouTube Music](#online-youtube-music-music-server-and-radio), plus, on Windows and Android, [your own music server and internet radio](#online-youtube-music-music-server-and-radio)) with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
 
 > **Graxear is now Graxify.** Version 1.3.0 is the same app with a new name. It installs over Graxear and keeps your settings, playlists and favorites: the Windows installer replaces the old program, the Android update installs over the old app, and on Windows and Linux Graxify copies your old settings the first time it starts (the old folder is left as it was).
 
 ## Download
 
-Get the latest version from the [**Releases**](../../releases/latest) page:
+Get the latest version from **[graxify.my.id](https://graxify.my.id)** (it picks the right file for your device) or from the [**Releases**](../../releases/latest) page:
 
 | File | What it is |
 |---|---|
