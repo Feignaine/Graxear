@@ -384,6 +384,61 @@ ui shot 36-online-recent
 adb logcat -d | grep -iE "YouTube|newpipe|ExoPlayer.*Error|PlaybackException" | tail -40 > out/online-log.txt
 adb shell input keyevent 127
 
+echo "== Jam =="
+# A friend on the runner starts a Jam on the real Jam server; the phone joins it with the code and follows.
+rm -f out/jam-code.txt out/jam-state.json out/jam-cmd.txt
+python3 .github/android-online/jamfriend.py out > out/jam-friend.txt 2>&1 &
+for _ in $(seq 1 30); do [ -s out/jam-code.txt ] && break; sleep 1; done
+code=$(cat out/jam-code.txt 2>/dev/null)
+jam_has() { [ -s out/jam-state.json ] && python3 -c "import json,sys; s=json.load(open('out/jam-state.json')); sys.exit(0 if ($1) else 1)"; }
+wait_jam() { for _ in $(seq 1 "${3:-30}"); do jam_has "$1" && { pass "$2"; return; }; sleep 1; done; fail "$2"; }
+if [ -z "$code" ]; then
+  fail "the Jam server could not start a Jam"; cat out/jam-friend.txt
+else
+  home
+  tab Jam
+  ui shot 40-jam-start
+  ui tap "Your name in the Jam"
+  adb shell input text "Emulator"
+  ui tap "Code or invite link"
+  adb shell input text "$code"
+  adb shell input keyevent 66
+  see "JAM CODE" "the phone joined the Jam" 30
+  wait_jam "any(m['platform'] == 'android' for m in s['members'])" "the Jam server sees the phone"
+  echo add > out/jam-cmd.txt
+  see "~Jam Song One" "the shared queue shows the friend's songs" 30
+  jam_song=""
+  for _ in $(seq 1 30); do
+    jam_song=$(adb shell dumpsys media_session | grep -o 'description=Jam Song [A-Za-z]*' | head -1)
+    [ -n "$jam_song" ] && break; sleep 1
+  done
+  if [ "$jam_song" = "description=Jam Song One" ]; then pass "the phone plays the Jam's song"; else fail "the phone plays '$jam_song'"; fi
+  ui shot 41-jam-room
+  if ! yt_blocked; then
+    echo pause > out/jam-cmd.txt
+    sleep 4
+    expect_state 2 "the friend pauses: paused on the phone"
+    echo play > out/jam-cmd.txt
+    expect_playing "Jam song after the friend's play"
+  fi
+  ui tap Next
+  wait_jam "s['index'] == 1" "Next on the phone moves the whole Jam" 20
+  for _ in $(seq 1 20); do
+    adb shell dumpsys media_session | grep -q 'description=Jam Song Two' && break; sleep 1
+  done
+  if adb shell dumpsys media_session | grep -q 'description=Jam Song Two'; then pass "the phone follows to the next song"; else fail "the phone did not follow to the next song"; fi
+  echo nocontrol > out/jam-cmd.txt
+  wait_jam "not s['settings']['guestsControl']" "the host turns guest control off" 15
+  ui tap Next
+  sleep 3
+  if jam_has "s['index'] == 1"; then pass "a guest can't skip when control is off"; else fail "the guest skipped although control is off"; fi
+  ui shot 42-jam-not-allowed
+  echo end > out/jam-cmd.txt
+  see "Start a Jam" "ending the Jam brings the phone back to the start" 20
+  ui shot 43-jam-ended
+fi
+cat out/jam-friend.txt
+
 echo "== Indonesian =="
 home
 ui tap Settings

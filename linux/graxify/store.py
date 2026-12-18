@@ -121,6 +121,9 @@ DEFAULTS = {
     "autoplay": True,
     "youtube_songs": [],
     "youtube_recent": [],
+    "jam_member": "",
+    "jam_name": "",
+    "close_to_tray": True,
 }
 
 

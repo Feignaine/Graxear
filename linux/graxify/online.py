@@ -94,7 +94,8 @@ class YouTubeApp:
         def done(found):
             songs = [self.remember_youtube(s) for s in found]
             if not songs:
-                self.window.toast(t("songRadioEmpty"))
+                if self.window is not None:
+                    self.window.toast(t("songRadioEmpty"))
                 return
             player = self.player
             if player.current is track and not player.stopped:
@@ -104,7 +105,7 @@ class YouTubeApp:
                 player.play_list([track] + songs, 0, shuffle=False)
 
         self.in_background(lambda: youtube.similar_to(track), done,
-                           lambda error: self.window.toast(t("songRadioError") + ": " + describe_error(error)))
+                           lambda error: self.window is not None and self.window.toast(t("songRadioError") + ": " + describe_error(error)))
 
     def check_autoplay(self):
         """When the last song of the queue starts, similar songs from YouTube Music are added after it."""

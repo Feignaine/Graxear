@@ -83,6 +83,8 @@ dependencies {
     implementation("com.google.guava:guava:33.2.1-android")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+    // WebSocket connection to the Jam server.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     testImplementation("junit:junit:4.13.2")
     // The real org.json for unit tests (Android's own is only a stub there).

@@ -29,17 +29,19 @@ from .dialogs import EqualizerPanel, SettingsWindow, ask_text, confirm, open_loc
 from .discord import CONNECTED, CoverUploader, DiscordPresence, find_online_cover, fit  # noqa: E402
 from .library import (VARIOUS, Library, cover_bytes, format_time, in_folder, load_cache, read_track,  # noqa: E402
                       save_cache, scan, AUDIO_EXTENSIONS)
+from .jam_ui import JamPage, JamSession  # noqa: E402
 from .mpris import Mpris  # noqa: E402
 from .online import YouTubeApp, YouTubePage, describe_error  # noqa: E402
 from . import imports, youtube  # noqa: E402
 from .player import Player  # noqa: E402
 from .store import Paths, Settings  # noqa: E402
+from .tray import Tray, release_memory  # noqa: E402
 from .texts import t, tf  # noqa: E402
 from .views import (CoverGrid, SongTable, album_label, artist_label, collection_detail,  # noqa: E402
                     empty_state, icon_button, label, menu_item, page_header, placeholder, popup, text_button)
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOTS = ("albums", "artists", "songs", "favorites", "youtube", "queue")
+ROOTS = ("albums", "artists", "songs", "favorites", "youtube", "jam", "queue")
 
 
 def asset_icon(size):
@@ -81,6 +83,8 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         self.discord_pending = set()
         self.discord_last = None
         self.discord_wait = None
+        self.tray = None
+        self.held = False
 
     # ── Life cycle ──
 
@@ -103,6 +107,8 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         self.player.connect("state-changed", self._state_changed)
         self.player.connect("seeked", lambda *_: self.update_discord())
         self.player.connect("error", self._player_error)
+        self.jam = JamSession(self)
+        self.apply_tray()
         folders = self.settings["folders"]
         cached = [track for track in load_cache(self.paths.library).values()
                   if any(in_folder(track.path, folder) for folder in folders)]
@@ -151,12 +157,15 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         self.player.play_list(tracks, 0, shuffle=False)
 
     def present(self):
-        if self.window is not None:
-            self.window.present()
+        # From the tray there may be no window: activating makes one.
+        self.activate()
 
     def do_shutdown(self):
         if self.window is not None:
             self.window.remember_size()
+        self.jam.shutdown()
+        if self.tray is not None:
+            self.tray.close()
         self.settings.save_now()
         if self.discord is not None:
             self.discord.close()
@@ -171,7 +180,11 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         reopen = self.settings_window is not None
         if reopen:
             self.settings_window.destroy()
+        if self.tray is not None:
+            self.tray.relabel()
         old = self.window
+        if old is None:
+            return False
         old.remember_size()
         self.window = MainWindow(self)
         self.window.present()
@@ -193,7 +206,8 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
             current = [f for f in current if not in_folder(f, folder)] + [folder]
             added += 1
         if not added:
-            self.window.toast(t("folderAlreadyAdded"))
+            if self.window is not None:
+                self.window.toast(t("folderAlreadyAdded"))
             return
         self.settings["folders"] = current
         self.rescan()
@@ -207,7 +221,8 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         self.player.forget([track.path for track in self.library.tracks if track.path not in kept])
         self.set_library(keep)
         threading.Thread(target=save_cache, args=(self.paths.library, keep), daemon=True).start()
-        self.window.toast(t("folderRemoved"))
+        if self.window is not None:
+            self.window.toast(t("folderRemoved"))
         self.refresh_settings()
 
     def rescan(self):
@@ -219,8 +234,9 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
             self.set_library([])
             return
         self.scanning = True
-        self.window.set_status(t("scanning"))
-        self.window.refresh_empty()
+        if self.window is not None:
+            self.window.set_status(t("scanning"))
+            self.window.refresh_empty()
         self.refresh_settings()
         known = dict(self.library.by_path)
         library_file = self.paths.library
@@ -245,10 +261,11 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         self.scanning = False
         before = {(t_.path, t_.mtime, t_.size) for t_ in self.library.tracks}
         after = {(t_.path, t_.mtime, t_.size) for t_ in tracks}
-        self.window.set_status("")
+        if self.window is not None:
+            self.window.set_status("")
         if before != after:
             self.set_library(tracks)
-        else:
+        elif self.window is not None:
             self.window.refresh_empty()
         if self.scan_again:
             self.scan_again = False
@@ -260,6 +277,34 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         self.library = Library(tracks)
         if self.window is not None:
             self.window.library_changed()
+
+    # ── Tray ──
+
+    def apply_tray(self):
+        """Shows or hides the tray icon as the setting says. While it shows, Graxify runs without a window."""
+        wanted = bool(self.settings["close_to_tray"])
+        if wanted and self.tray is None:
+            try:
+                self.tray = Tray(self, asset_icon(64))
+            except Exception as error:  # no tray on this desktop: closing quits, as before
+                sys.stderr.write("Graxify: no tray icon: %s\n" % error)
+                self.tray = None
+            if self.tray is not None and not self.held:
+                self.hold()
+                self.held = True
+        elif not wanted and self.tray is not None:
+            self.tray.close()
+            self.tray = None
+            if self.held:
+                self.held = False
+                self.release()
+
+    def window_closed(self, window):
+        """The main window was closed. With the tray icon the music goes on and the window's memory is freed."""
+        if self.window is window:
+            self.window = None
+            if self.tray is not None:
+                GLib.timeout_add(500, lambda: release_memory() and False)
 
     def refresh_settings(self):
         if self.settings_window is not None:
@@ -277,15 +322,20 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
     def _track_changed(self, _player):
         if self.window is not None:
             self.window.update_playerbar()
+        if self.tray is not None:
+            self.tray.update()
         self.update_discord()
         track = self.player.current
         if track is not None:
             self.youtube_started(track)
-            self.check_autoplay()
+            if not self.jam.active:
+                self.check_autoplay()
 
     def _state_changed(self, _player):
         if self.window is not None:
             self.window.update_playerbar()
+        if self.tray is not None:
+            self.tray.update()
         self.update_discord()
 
     def _player_error(self, _player, message):
@@ -425,11 +475,12 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
 
 # ───────────────────────────── Main window ─────────────────────────────
 
-class MainWindow(YouTubePage, Gtk.ApplicationWindow):
+class MainWindow(JamPage, YouTubePage, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Graxify")
         self.app = app
         self.init_youtube()
+        self.init_jam()
         self.settings = app.settings
         self.player = app.player
         self.covers = app.covers
@@ -497,6 +548,7 @@ class MainWindow(YouTubePage, Gtk.ApplicationWindow):
         if self.tick_id:
             GLib.source_remove(self.tick_id)
             self.tick_id = 0
+        self.app.window_closed(self)
 
     def remember_size(self):
         if self.get_window() is None:
@@ -536,6 +588,7 @@ class MainWindow(YouTubePage, Gtk.ApplicationWindow):
             ("songs", "audio-x-generic-symbolic", t("songs")),
             ("favorites", "emblem-favorite-symbolic", t("favorites")),
             ("youtube", "web-browser-symbolic", "YouTube Music"),
+            ("jam", "network-workgroup-symbolic", "Jam"),
             ("queue", "view-list-symbolic", t("nowPlaying")),
         ):
             self.nav.add(self._nav_row(key, icon_name, text))
@@ -814,10 +867,12 @@ class MainWindow(YouTubePage, Gtk.ApplicationWindow):
 
     def _root_page(self, key):
         library = self.app.library
-        if key == "queue":
+        if key == "queue" and not self.app.jam.active:
             return self._queue_page()
         if key == "youtube":
             return self._youtube_page()
+        if key == "jam" or (key == "queue" and self.app.jam.active):
+            return self._jam_page()
         if key == "favorites":
             return self._favorites_page()
         if not library.tracks:
@@ -1470,6 +1525,9 @@ class MainWindow(YouTubePage, Gtk.ApplicationWindow):
         self.play_button.set_image(Gtk.Image.new_from_icon_name(
             "media-playback-pause-symbolic" if playing else "media-playback-start-symbolic", Gtk.IconSize.LARGE_TOOLBAR))
         self.play_button.set_tooltip_text(t("pause") if playing else t("play"))
+        # In a Jam the shared queue decides what comes next.
+        self.shuffle_button.set_visible(not self.app.jam.active)
+        self.repeat_button.set_visible(not self.app.jam.active)
         self._set_toggle(self.shuffle_button, player.shuffle)
         self._set_toggle(self.repeat_button, player.repeat != "off")
         self.repeat_button.set_image(Gtk.Image.new_from_icon_name(

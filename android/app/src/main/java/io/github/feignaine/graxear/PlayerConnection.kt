@@ -19,6 +19,16 @@ import kotlin.random.Random
 
 const val RadioPrefix = "radio:"
 
+/** Takes over the player's buttons and song choices (while in a Jam, they act on the shared queue). */
+interface PlayerOverride {
+    fun play(songs: List<Song>, start: Int, shuffled: Boolean)
+    fun add(songs: List<Song>, next: Boolean)
+    fun togglePlay()
+    fun next()
+    fun previous()
+    fun seekTo(positionMs: Long)
+}
+
 /** The app's remote control for [PlaybackService], with the player state as Compose state. */
 class PlayerConnection(private val context: Context) {
     private var future: ListenableFuture<MediaController>? = null
@@ -42,6 +52,13 @@ class PlayerConnection(private val context: Context) {
     /** What is playing now, including song titles sent by radio stations while they play. */
     var metadata by mutableStateOf(MediaMetadata.EMPTY)
         private set
+    /** Whether the player wants to play (it may still be loading); false when paused. */
+    var playWhenReady by mutableStateOf(false)
+        private set
+    var playbackState by mutableIntStateOf(Player.STATE_IDLE)
+        private set
+
+    var override: PlayerOverride? = null
 
     /** True while an internet radio station plays (no seeking, no length). */
     val isRadio: Boolean get() = current?.mediaId?.startsWith(RadioPrefix) == true
@@ -94,6 +111,8 @@ class PlayerConnection(private val context: Context) {
         queueIndex = c.currentMediaItemIndex
         hasNext = c.nextMediaItemIndex != androidx.media3.common.C.INDEX_UNSET
         metadata = c.mediaMetadata
+        playWhenReady = c.playWhenReady
+        playbackState = c.playbackState
     }
 
     fun playStation(station: Station) {
@@ -121,6 +140,7 @@ class PlayerConnection(private val context: Context) {
     }
 
     fun play(songs: List<Song>, start: Int = 0, shuffled: Boolean = false) {
+        override?.let { return it.play(songs, start, shuffled) }
         val c = controller ?: return
         if (songs.isEmpty()) return
         // Playing an album or song keeps the shuffle button as the user set it; only "Shuffle" turns it on.
@@ -132,12 +152,14 @@ class PlayerConnection(private val context: Context) {
     }
 
     fun playNext(songs: List<Song>) {
+        override?.let { return it.add(songs, next = true) }
         val c = controller ?: return
         if (c.mediaItemCount == 0) return play(songs)
         c.addMediaItems(c.currentMediaItemIndex + 1, songs.map { it.toMediaItem() })
     }
 
     fun addToQueue(songs: List<Song>) {
+        override?.let { return it.add(songs, next = false) }
         val c = controller ?: return
         if (c.mediaItemCount == 0) return play(songs)
         c.addMediaItems(songs.map { it.toMediaItem() })
@@ -153,6 +175,7 @@ class PlayerConnection(private val context: Context) {
     }
 
     fun togglePlay() {
+        override?.let { return it.togglePlay() }
         val c = controller ?: return
         if (c.isPlaying) {
             c.pause()
@@ -163,9 +186,35 @@ class PlayerConnection(private val context: Context) {
         c.play()
     }
 
-    fun next() = controller?.seekToNext() ?: Unit
-    fun previous() = controller?.seekToPrevious() ?: Unit
-    fun seekTo(positionMs: Long) = controller?.seekTo(positionMs) ?: Unit
+    fun next() = override?.next() ?: controller?.seekToNext() ?: Unit
+    fun previous() = override?.previous() ?: controller?.seekToPrevious() ?: Unit
+    fun seekTo(positionMs: Long) = override?.seekTo(positionMs) ?: controller?.seekTo(positionMs) ?: Unit
+
+    // ── Used by the Jam to follow the shared clock, past the override ──
+
+    /** Plays only this song, from [positionMs], playing or paused. Repeat and shuffle are turned off. */
+    fun playOnly(song: Song, positionMs: Long, play: Boolean) {
+        val c = controller ?: return
+        c.shuffleModeEnabled = false
+        c.repeatMode = Player.REPEAT_MODE_OFF
+        c.setMediaItem(song.toMediaItem(), positionMs.coerceAtLeast(0))
+        c.prepare()
+        c.playWhenReady = play
+    }
+
+    fun playOrPause(play: Boolean) {
+        val c = controller ?: return
+        if (play && c.playbackState == Player.STATE_IDLE) c.prepare()
+        c.playWhenReady = play
+    }
+
+    fun seekDirect(positionMs: Long) = controller?.seekTo(positionMs.coerceAtLeast(0)) ?: Unit
+
+    fun stop() {
+        val c = controller ?: return
+        c.stop()
+        c.clearMediaItems()
+    }
     fun skipTo(index: Int) = controller?.seekToDefaultPosition(index) ?: Unit
     fun removeAt(index: Int) = controller?.removeMediaItem(index) ?: Unit
 

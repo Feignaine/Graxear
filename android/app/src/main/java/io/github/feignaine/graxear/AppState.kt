@@ -47,6 +47,8 @@ sealed interface Screen {
 class AppState(val context: Context, private val scope: CoroutineScope) {
     val store = Store(context)
     val player = PlayerConnection(context)
+    /** Listening together with friends (see [JamSession]). */
+    val jam = JamSession(this, scope)
 
     private var allSongs: List<Song> = emptyList()
     private var serverSongs: List<Song> = emptyList()
@@ -146,7 +148,7 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         // Smart autoplay: when the last song of the queue starts, songs like it are added after it.
         scope.launch {
             snapshotFlow { Triple(player.current, player.hasNext, store.autoplay) }.collect { (item, hasNext, on) ->
-                if (on && item != null && !hasNext && !player.isRadio) autoplay(item)
+                if (on && item != null && !hasNext && !player.isRadio && !jam.active) autoplay(item)
             }
         }
     }
@@ -178,7 +180,7 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     }
 
     /** Songs like this one, without it. A song on the phone or server is looked up on YouTube Music first. */
-    private fun similarTo(song: Song): List<Song> {
+    fun similarTo(song: Song): List<Song> {
         if (song.youtube) return YouTube.radio(song).drop(1)
         val query = listOf(song.artist, song.title).filter { it.isNotBlank() && !it.startsWith("<") }.joinToString(" ")
         val start = YouTube.search(query).songs.firstOrNull() ?: return emptyList()
@@ -465,7 +467,7 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) { recentFile.writeText(YouTube.toJson(list)) }
     }
 
-    private fun seen(songs: List<Song>) = songs.forEach { seenYouTube[it.id] = it }
+    fun seen(songs: List<Song>) = songs.forEach { seenYouTube[it.id] = it }
 
     private fun describeYouTube(e: Exception): String = when (e) {
         is java.net.UnknownHostException, is java.net.ConnectException, is java.net.SocketTimeoutException -> t("ytOffline")
@@ -655,4 +657,8 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     val state = AppState(application, viewModelScope)
+
+    override fun onCleared() {
+        state.jam.shutDown()
+    }
 }

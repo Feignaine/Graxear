@@ -17,6 +17,8 @@ object Keys {
     const val SKIP_SILENCE = "skip_silence"
     const val PLAY_IN_CALLS = "play_in_calls"
     const val AUTOPLAY = "autoplay"
+    const val JAM_MEMBER = "jam_member"
+    const val JAM_NAME = "jam_name"
     const val LYRICS_ONLINE = "lyrics_online"
     const val LYRICS_FOLDER = "lyrics_folder"
     const val DEVICE_NAMES = "device_names"
@@ -191,6 +193,19 @@ class Store(context: Context) {
     /** Smart autoplay: similar songs from YouTube Music are added when the last song starts. */
     var autoplay by mutableStateOf(prefs.getBoolean(Keys.AUTOPLAY, true))
         private set
+
+    /** Who this phone is in a Jam: made up once, so rejoining after a network change counts as the same person. */
+    val jamMember: String = prefs.getString(Keys.JAM_MEMBER, null) ?: java.util.UUID.randomUUID().toString().also {
+        prefs.edit().putString(Keys.JAM_MEMBER, it).apply()
+    }
+
+    var jamName by mutableStateOf(prefs.getString(Keys.JAM_NAME, null) ?: "")
+        private set
+
+    fun changeJamName(value: String) {
+        jamName = value
+        prefs.edit().putString(Keys.JAM_NAME, value).apply()
+    }
 
     fun changeAutoplay(value: Boolean) {
         autoplay = value

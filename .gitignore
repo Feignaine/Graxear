@@ -12,3 +12,10 @@
 __pycache__/
 *.pyc
 /dist-linux/
+
+# Android builds made on this PC (the release APK is built by GitHub Actions)
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/local.properties

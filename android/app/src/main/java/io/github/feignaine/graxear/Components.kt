@@ -209,11 +209,11 @@ fun SongMenu(state: AppState, song: Song, extra: List<Pair<String, () -> Unit>> 
         val entries: List<Pair<String, () -> Unit>> = listOf(
             tr("playNext") to {
                 state.player.playNext(listOf(song))
-                state.toast(state.t("willPlayNext"))
+                if (!state.jam.active) state.toast(state.t("willPlayNext"))
             },
             tr("addToQueue") to {
                 state.player.addToQueue(listOf(song))
-                state.toast(state.t("addedToQueue"))
+                if (!state.jam.active) state.toast(state.t("addedToQueue"))
             },
             tr("addToPlaylist") to { state.playlistRequest = listOf(song) },
             tr(if (favorite) "removeFavorite" else "addFavorite") to {

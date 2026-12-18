@@ -154,6 +154,8 @@ internal sealed class PlayerState
     [DataMember] public bool? LyricsOnline { get; set; }
     [DataMember] public string JamMember { get; set; }
     [DataMember] public string JamName { get; set; }
+    [DataMember] public bool? CloseToTray { get; set; }
+    [DataMember] public bool? TrayHintShown { get; set; }
 
     public PlayerState()
     {
@@ -3187,10 +3189,13 @@ internal static class GraxifyApp
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Run()
     {
+        if (!SingleInstance.Claim()) return;
         Application app = new Application();
         app.ShutdownMode = ShutdownMode.OnMainWindowClose;
         app.Resources = (ResourceDictionary)XamlReader.Parse(Theme.Xaml);
-        app.Run(new PlayerWindow());
+        PlayerWindow window = new PlayerWindow();
+        SingleInstance.ListenForShow(window.Dispatcher, window.BringBack);
+        app.Run(window);
     }
 
     private static Assembly ResolveEmbeddedAssembly(object sender, ResolveEventArgs args)
@@ -3546,8 +3551,11 @@ internal sealed partial class PlayerWindow : Window
             discord.Configure(discordEnabled, discordAppId);
             UpdateDiscordButton();
         };
-        Closing += delegate
+        SetUpTray();
+        Closing += delegate(object sender, System.ComponentModel.CancelEventArgs closing)
         {
+            if (HideInsteadOfClosing(closing)) return;
+            DisposeTray();
             saveTimer.Stop();
             if (jam != null) jam.Close();
             SaveState();

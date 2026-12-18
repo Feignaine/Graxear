@@ -262,6 +262,10 @@ class SettingsWindow(Gtk.Window):
         page.pack_start(card, False, False, 0)
         return card
 
+    def _close_to_tray(self, value):
+        self.settings["close_to_tray"] = value
+        self.app.apply_tray()
+
     def _switch(self, active, callback):
         switch = Gtk.Switch()
         switch.set_active(bool(active))
@@ -321,6 +325,8 @@ class SettingsWindow(Gtk.Window):
         self._row(page, t("equalizer"), t("settingsEqHint"), text_button(t("settingsOpenEq"), self._open_eq))
         self._row(page, t("autoplay"), t("autoplayHint"),
                   self._switch(self.settings["autoplay"], lambda v: self.settings.__setitem__("autoplay", v)))
+        self._row(page, t("settingsCloseToTray"), t("settingsCloseToTrayHint"),
+                  self._switch(self.settings["close_to_tray"], self._close_to_tray))
 
     def _replaygain(self, value):
         self.settings["replaygain"] = value

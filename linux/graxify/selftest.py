@@ -259,6 +259,8 @@ class SelfTest:
         self.shot("15-empty")
         yield from self.youtube_steps()
         yield from self.import_steps()
+        yield from self.jam_steps()
+        yield from self.tray_steps()
 
     def youtube_steps(self):
         """YouTube Music: search and song radio for real; the audio itself from a local web server, because
@@ -411,6 +413,123 @@ class SelfTest:
             self.check("Spotify playlist imported", len(playlist["paths"]) >= 20, (playlist["name"], len(playlist["paths"])))
         else:
             print("SKIP  Spotify import: not reachable from this network", flush=True)
+
+    def jam_steps(self):
+        """Jam: start one on the real server, let a second player (a client in this process) join, add songs,
+        pause, seek and skip, and check this player follows. The audio comes from a local web server again."""
+        from . import jam, youtube
+        import http.server
+        app, win, player = self.app, self.app.window, self.app.player
+        song = os.path.join(self.folder, "stream", "videoplayback")
+        if not os.path.exists(song):
+            print("SKIP  Jam: no test stream", flush=True)
+            return
+        with open(song, "rb") as handle:
+            data = handle.read()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                start, end = 0, len(data) - 1
+                wanted = self.headers.get("Range", "")
+                if wanted.startswith("bytes="):
+                    first, _, last = wanted[6:].partition("-")
+                    start = int(first or 0)
+                    end = int(last) if last else end
+                self.send_response(206 if wanted else 200)
+                self.send_header("Content-Type", "audio/webm")
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(end - start + 1))
+                if wanted:
+                    self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, len(data)))
+                self.end_headers()
+                self.wfile.write(data[start:end + 1])
+
+            def log_message(self, *_):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        ids = ["UnHPk4yyPVQ", "dQw4w9WgXcQ"]
+        link = "http://127.0.0.1:%d/googlevideo.com/videoplayback" % server.server_port
+        with youtube._lock:
+            for video_id in ids:
+                youtube._links[video_id] = (link, time.time() + 3600)
+        app.settings["autoplay"] = False
+        app.settings["jam_name"] = "Linux selftest"
+        player.stop()
+        win.show_root("jam")
+        yield 1.0
+        self.shot("22-jam-start")
+
+        def until(test, seconds):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                if test():
+                    return True
+                yield 0.2
+            return False
+
+        app.jam.start()
+        started = yield from until(lambda: app.jam.active and app.jam.status == "connected" and app.jam.state is not None, 30)
+        self.check("Jam started", started and app.jam.is_host, app.jam.code)
+        if not started:
+            server.shutdown()
+            return
+        friend_states, friend_status = [], []
+        friend = jam.JamClient(app.jam.code, "selftest-friend", "Friend", lambda m: friend_states.append(m) if m.get("type") == "state" else None,
+                               friend_status.append, GLib.idle_add)
+        friend.start()
+
+        def friend_state():
+            return friend_states[-1] if friend_states else {}
+
+        joined = yield from until(lambda: len((app.jam.state or {}).get("members") or []) == 2, 20)
+        self.check("friend joins the Jam", joined, (app.jam.state or {}).get("members"))
+        friend.send({"type": "add", "songs": [{"videoId": ids[0], "title": "Jam one", "artist": "Test", "seconds": 14},
+                                              {"videoId": ids[1], "title": "Jam two", "artist": "Test", "seconds": 14}]})
+        playing = yield from until(lambda: player.current is not None and getattr(player.current, "video_id", "") == ids[0]
+                                   and player.position() > 1.0, 30)
+        self.check("friend's song plays here", playing, "%s %.2f" % (getattr(player.current, "video_id", None), player.position()))
+        self.shot("23-jam-room")
+        friend.send({"type": "pause"})
+        paused = yield from until(lambda: not player.playing, 10)
+        self.check("friend pauses: paused here", paused)
+        friend.send({"type": "play", "pos": 6})
+        followed = yield from until(lambda: player.playing and 5.0 < player.position() < 9.5, 12)
+        self.check("friend plays from 0:06: followed here", followed, "%.2f" % player.position())
+        player.next()
+        skipped = yield from until(lambda: int(friend_state().get("index", -1)) == 1
+                                   and getattr(player.current, "video_id", "") == ids[1], 15)
+        self.check("next here moves the friend too", skipped, friend_state().get("index"))
+        app.jam.set_guests_control(False)
+        yield from until(lambda: not (friend_state().get("settings") or {}).get("guestsControl", True), 10)
+        friend.send({"type": "pause"})
+        yield 1.5
+        self.check("friend can't pause when control is off", player.playing and friend_state().get("playing"))
+        app.jam.end()
+        ended = yield from until(lambda: "closed:ended" in friend_status, 10)
+        self.check("ending the Jam closes it for the friend", ended and not app.jam.active and player.override is None, friend_status[-1:])
+        friend.close()
+        player.stop()
+        server.shutdown()
+        with youtube._lock:
+            for video_id in ids:
+                youtube._links.pop(video_id, None)
+
+    def tray_steps(self):
+        """Closing the window with the tray icon on: Graxify keeps running without a window, and comes back."""
+        app = self.app
+        if app.tray is None:
+            print("SKIP  tray: no tray icon on this desktop", flush=True)
+            return
+        self.check("tray icon made", True, app.tray.kind)
+        app.window.close()
+        yield 1.5
+        self.check("closing the window keeps Graxify running", app.window is None and app.held)
+        app.activate()
+        yield 2.0
+        self.check("the tray brings the window back", app.window is not None and app.window.get_visible())
+        self.shot("24-after-tray")
 
     def finish(self):
         for name in sorted(os.listdir(self.folder)):

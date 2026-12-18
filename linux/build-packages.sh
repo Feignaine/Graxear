@@ -41,7 +41,7 @@ Priority: optional
 Architecture: all
 Installed-Size: $SIZE_KB
 Depends: python3 (>= 3.8), python3-gi, python3-gi-cairo, python3-mutagen, gir1.2-gtk-3.0, gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good
-Recommends: gstreamer1.0-libav, gstreamer1.0-pulseaudio | gstreamer1.0-pipewire
+Recommends: gstreamer1.0-libav, gstreamer1.0-pulseaudio | gstreamer1.0-pipewire, gir1.2-ayatanaappindicator3-0.1
 Replaces: graxear
 Breaks: graxear
 Provides: graxear
@@ -77,6 +77,7 @@ Requires:       python3-mutagen
 Requires:       gtk3
 Requires:       gstreamer1-plugins-base
 Requires:       gstreamer1-plugins-good
+Recommends:     libayatana-appindicator-gtk3
 Recommends:     gstreamer1-plugin-libav
 
 %description

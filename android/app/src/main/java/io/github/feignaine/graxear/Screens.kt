@@ -247,7 +247,7 @@ fun HomeScreen(state: AppState) {
             IconButton(onClick = { state.open(Screen.Search) }) { Icon(Icons.Filled.Search, contentDescription = tr("search")) }
             IconButton(onClick = { state.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = tr("settings")) }
         }
-        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"), tr("tabOnline"), tr("tabRadio"))
+        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"), tr("tabOnline"), tr("tabRadio"), tr("tabJam"))
         ScrollableTabRow(selectedTabIndex = state.homeTab, containerColor = GxBg, contentColor = GxLime, edgePadding = 8.dp) {
             tabs.forEachIndexed { i, label ->
                 Tab(
@@ -264,6 +264,7 @@ fun HomeScreen(state: AppState) {
         when {
             state.homeTab == 4 -> YouTubeTab(state)
             state.homeTab == 5 -> RadioTab(state)
+            state.homeTab == 6 -> JamTab(state)
             library.songs.isEmpty() && collectionTab && (state.loading || !state.loaded || state.serverBusy) -> Centered {
                 CircularProgressIndicator(color = GxLime)
                 Text(tr("loading"), color = GxMuted, modifier = Modifier.padding(top = 16.dp))
@@ -726,7 +727,7 @@ fun MiniPlayer(state: AppState) {
                 Icon(if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = tr("play"), tint = GxText)
             }
             if (!player.isRadio) IconButton(onClick = { player.next() }) {
-                Icon(Icons.Filled.SkipNext, contentDescription = null, tint = GxText)
+                Icon(Icons.Filled.SkipNext, contentDescription = tr("next"), tint = GxText)
             }
         }
         // On a floating card the bar sits inside, clear of the round corners.
@@ -759,7 +760,21 @@ fun PlayerScreen(state: AppState) {
     ) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { state.back() }) { Icon(Icons.Filled.KeyboardArrowDown, contentDescription = tr("back"), tint = GxText) }
-            Text(tr("nowPlaying"), color = GxMuted, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(tr("nowPlaying"), color = GxMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
+                if (state.jam.active) {
+                    Text(
+                        "◎ " + tr("jamIn") + " · " + (state.jam.code ?: ""),
+                        color = GxLimeText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(top = 2.dp).clickable {
+                            state.homeTab = 6
+                            state.stack.retainAll { it == Screen.Home }
+                        },
+                    )
+                }
+            }
             IconButton(onClick = { state.open(Screen.Queue) }) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = tr("queue"), tint = GxText)
             }
@@ -870,12 +885,13 @@ fun PlayerScreen(state: AppState) {
         Spacer(Modifier.height(12.dp))
         // A radio station is one endless stream: only play/pause makes sense.
         val radio = player.isRadio
+        val inJam = state.jam.active
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            if (!radio) IconButton(onClick = { player.toggleShuffle() }) {
+            if (!radio && !inJam) IconButton(onClick = { player.toggleShuffle() }) {
                 Icon(Icons.Filled.Shuffle, contentDescription = tr("shuffle"), tint = if (player.shuffle) GxLime else GxMuted)
             }
             if (!radio) IconButton(onClick = { player.previous() }, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Filled.SkipPrevious, contentDescription = null, tint = GxText, modifier = Modifier.size(36.dp))
+                Icon(Icons.Filled.SkipPrevious, contentDescription = tr("previous"), tint = GxText, modifier = Modifier.size(36.dp))
             }
             Box(
                 Modifier.size(72.dp).clip(CircleShape).background(GxLime).clickable { player.togglePlay() },
@@ -889,9 +905,9 @@ fun PlayerScreen(state: AppState) {
                 )
             }
             if (!radio) IconButton(onClick = { player.next() }, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Filled.SkipNext, contentDescription = null, tint = GxText, modifier = Modifier.size(36.dp))
+                Icon(Icons.Filled.SkipNext, contentDescription = tr("next"), tint = GxText, modifier = Modifier.size(36.dp))
             }
-            if (!radio) IconButton(onClick = { player.cycleRepeat() }) {
+            if (!radio && !inJam) IconButton(onClick = { player.cycleRepeat() }) {
                 Icon(
                     if (player.repeatMode == Player.REPEAT_MODE_ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
                     contentDescription = null,
@@ -923,6 +939,10 @@ fun QueueScreen(state: AppState) {
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (player.queueIndex - 1).coerceAtLeast(0))
     Column(Modifier.fillMaxSize().swipeToClose(onDown = { state.back() })) {
         TopBar(tr("queue"), state, back = true, modifier = Modifier.onSwipe(down = { state.back() }))
+        if (state.jam.active) {
+            LazyColumn(Modifier.fillMaxSize()) { jamQueue(state) }
+            return@Column
+        }
         if (player.queue.isEmpty()) {
             Hint(tr("nothingPlaying"))
             return@Column

@@ -47,6 +47,8 @@ class Player(GObject.Object):
         "queue-changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
         "seeked": (GObject.SignalFlags.RUN_FIRST, None, (float,)),
         "error": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
+        # The last song played to its end (nothing comes after it).
+        "finished": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
     def __init__(self, settings):
@@ -65,6 +67,11 @@ class Player(GObject.Object):
         self.repeat = settings["repeat"] if settings["repeat"] in ("off", "all", "one") else "off"
         self.shuffle = bool(settings["shuffle"])
         self.has_equalizer = False
+        # While in a Jam: the buttons, song choices and media keys act on the shared queue (see jam_ui.py),
+        # and only the Jam's current song is loaded here.
+        self.override = None
+        self.single = False
+        self._start_at = None
 
         self.playbin = _make("playbin", "player")
         if self.playbin is None:
@@ -172,6 +179,9 @@ class Player(GObject.Object):
     def play_list(self, tracks, start=0, shuffle=None):
         if not tracks:
             return
+        if self.override is not None:
+            self.override.play_list(tracks, start, shuffle)
+            return
         if shuffle is not None:
             self.shuffle = shuffle
             self.settings["shuffle"] = shuffle
@@ -271,6 +281,9 @@ class Player(GObject.Object):
                 source.set_property("iradio-mode", False)
 
     def toggle(self):
+        if self.override is not None:
+            self.override.toggle()
+            return
         if self.current is None:
             return
         if self.playing:
@@ -279,6 +292,12 @@ class Player(GObject.Object):
             self.play()
 
     def play(self):
+        if self.override is not None:
+            self.override.set_playing(True)
+            return
+        self._play_now()
+
+    def _play_now(self):
         if self.current is None:
             return
         if self._resolving is not None:
@@ -295,6 +314,12 @@ class Player(GObject.Object):
         self.emit("state-changed")
 
     def pause(self):
+        if self.override is not None:
+            self.override.set_playing(False)
+            return
+        self._pause_now()
+
+    def _pause_now(self):
         if self.current is None:
             return
         if self._resolving is not None:
@@ -314,11 +339,17 @@ class Player(GObject.Object):
         self.emit("state-changed")
 
     def next(self):
+        if self.override is not None:
+            self.override.next()
+            return
         target = self._next_index(automatic=False)
         if target is not None:
             self._load(target, play=True)
 
     def previous(self):
+        if self.override is not None:
+            self.override.previous()
+            return
         if self.position() > 3 or self.index <= 0:
             if self.index <= 0 and self.repeat == "all" and self.position() <= 3 and self.items:
                 self._load(len(self.items) - 1)
@@ -328,6 +359,12 @@ class Player(GObject.Object):
         self._load(self.index - 1)
 
     def seek(self, seconds):
+        if self.override is not None:
+            self.override.seek(max(0.0, seconds))
+            return
+        self.seek_direct(seconds)
+
+    def seek_direct(self, seconds):
         if self.current is None:
             return
         seconds = max(0.0, seconds)
@@ -344,7 +381,7 @@ class Player(GObject.Object):
 
     def _next_index(self, automatic):
         count = len(self.items)
-        if count == 0:
+        if count == 0 or self.single:
             return None
         if automatic and self.repeat == "one":
             return self.index
@@ -393,6 +430,9 @@ class Player(GObject.Object):
     # ── Queue ──
 
     def play_next(self, tracks):
+        if self.override is not None:
+            self.override.add(tracks, True)
+            return
         if self.current is None:
             self.play_list(tracks)
             return
@@ -403,6 +443,9 @@ class Player(GObject.Object):
         self.emit("queue-changed")
 
     def add_to_queue(self, tracks):
+        if self.override is not None:
+            self.override.add(tracks, False)
+            return
         if self.current is None:
             self.play_list(tracks)
             return
@@ -448,6 +491,32 @@ class Player(GObject.Object):
         indexes = [i for i, t in enumerate(self.items) if t.path in paths]
         self.remove(indexes)
 
+    # ── Used by the Jam, past the override ──
+
+    def play_only(self, track, seconds, play):
+        """Plays only this song, from `seconds`, playing or paused."""
+        with self._lock:
+            self.items = [track]
+            self._original = None
+        self._start_at = seconds if seconds > 0.5 else None
+        self._load(0, play)
+        self.emit("queue-changed")
+
+    def set_playing(self, play):
+        if play:
+            self._play_now()
+        else:
+            self._pause_now()
+
+    def clear(self):
+        self.stop()
+        with self._lock:
+            self.items = []
+            self.index = -1
+            self._original = None
+        self.emit("track-changed")
+        self.emit("queue-changed")
+
     # ── GStreamer callbacks ──
 
     def _about_to_finish(self, playbin):
@@ -489,6 +558,11 @@ class Player(GObject.Object):
                 self.playing = False
                 self.stopped = True
                 self.emit("state-changed")
+                self.emit("finished")
+        elif kind == Gst.MessageType.ASYNC_DONE and self._start_at is not None:
+            # A song asked to start part-way (in a Jam): go there once it is ready.
+            seconds, self._start_at = self._start_at, None
+            self._seek_now(seconds)
         elif kind == Gst.MessageType.ERROR:
             error, _debug = message.parse_error()
             self._pending = None
