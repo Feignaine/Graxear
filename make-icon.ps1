@@ -1,19 +1,19 @@
-# Creates icon.ico for Graxear (and discord-icon.png, a 1024 px copy for the Discord Developer Portal).
-#   make-icon.ps1               -> draws the default Graxear icon (chibi cat-ear mascot wearing headphones)
+# Creates icon.ico for Graxify (and discord-icon.png, a 1024 px copy for the Discord Developer Portal).
+#   make-icon.ps1               -> draws the default Graxify icon (chibi cat-ear mascot wearing headphones)
 #   make-icon.ps1 picture.png   -> turns your own picture (PNG/JPG/BMP) into the icon (center-cropped to a square)
-#   make-icon.ps1 -RefreshShell Graxear.exe -> asks Explorer to redraw that file's icon (it keeps old icons in memory)
+#   make-icon.ps1 -RefreshShell Graxify.exe -> asks Explorer to redraw that file's icon (it keeps old icons in memory)
 param([string]$Image = '', [string]$Out = (Join-Path $PSScriptRoot 'icon.ico'), [string]$RefreshShell = '')
 
 if ($RefreshShell) {
-    Add-Type -Namespace Graxear -Name Shell -MemberDefinition @'
+    Add-Type -Namespace Graxify -Name Shell -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
 public static extern void SHChangeNotify(int eventId, uint flags, string item1, System.IntPtr item2);
 [System.Runtime.InteropServices.DllImport("shell32.dll")]
 public static extern void SHChangeNotify(int eventId, uint flags, System.IntPtr item1, System.IntPtr item2);
 '@
     $target = (Resolve-Path -LiteralPath $RefreshShell).Path
-    [Graxear.Shell]::SHChangeNotify(0x2000, 0x1005, $target, [IntPtr]::Zero)             # this file changed
-    [Graxear.Shell]::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero)  # refresh icons everywhere
+    [Graxify.Shell]::SHChangeNotify(0x2000, 0x1005, $target, [IntPtr]::Zero)             # this file changed
+    [Graxify.Shell]::SHChangeNotify(0x08000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero)  # refresh icons everywhere
     "Explorer refreshed: $target"
     return
 }

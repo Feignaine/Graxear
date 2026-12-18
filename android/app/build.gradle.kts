@@ -6,7 +6,7 @@ plugins {
 
 // Release signing comes from environment variables (set by GitHub Actions from repository secrets).
 // Without them the release build is signed with the debug key, which is fine for testing.
-val releaseKeystore = System.getenv("GRAXEAR_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+val releaseKeystore = System.getenv("GRAXIFY_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
 
 android {
     namespace = "io.github.feignaine.graxear"
@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.feignaine.graxear"
         minSdk = 26
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = 5
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -25,9 +25,9 @@ android {
             create("release") {
                 storeFile = releaseKeystore
                 storeType = "pkcs12"
-                storePassword = System.getenv("GRAXEAR_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("GRAXEAR_KEY_ALIAS") ?: "graxear"
-                keyPassword = System.getenv("GRAXEAR_KEYSTORE_PASSWORD")
+                storePassword = System.getenv("GRAXIFY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("GRAXIFY_KEY_ALIAS") ?: "graxear" // the alias inside the existing signing key
+                keyPassword = System.getenv("GRAXIFY_KEYSTORE_PASSWORD")
             }
         }
     }

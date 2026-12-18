@@ -1,5 +1,5 @@
 // Online features: streaming from a Subsonic-compatible music server (Navidrome, Jellyfin, Gonic…) and
-// internet radio (radio-browser.info). The player itself is in GraxearApp.cs.
+// internet radio (radio-browser.info). The player itself is in GraxifyApp.cs.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -29,7 +29,7 @@ using NAudio.Wave;
 
 internal static class Web
 {
-    public static readonly string UserAgent = "Graxear/" + AppInfo.Version + " (Windows; +" + AppInfo.ProjectUrl + ")";
+    public static readonly string UserAgent = "Graxify/" + AppInfo.Version + " (Windows; +" + AppInfo.ProjectUrl + ")";
 
     static Web()
     {
@@ -157,7 +157,7 @@ internal sealed class ServerConfig
     public string Api(string method, string parameters)
     {
         return Url + "/rest/" + method + ".view?u=" + Uri.EscapeDataString(User) + "&t=" + Token + "&s=" + Salt
-            + "&v=1.16.1&c=Graxear&f=json" + (String.IsNullOrEmpty(parameters) ? "" : "&" + parameters);
+            + "&v=1.16.1&c=Graxify&f=json" + (String.IsNullOrEmpty(parameters) ? "" : "&" + parameters);
     }
 
     private static string Hex(byte[] data)
@@ -269,7 +269,7 @@ internal static class Subsonic
         return suffix == "M4A" ? "AAC" : suffix;
     }
 
-    // A small copy of the list, so the server's songs show up at once when Graxear starts.
+    // A small copy of the list, so the server's songs show up at once when Graxify starts.
     public static void SaveCache(string file, List<object> songs)
     {
         List<Dictionary<string, object>> saved = new List<Dictionary<string, object>>();
@@ -377,7 +377,7 @@ internal sealed class StreamDownload : Stream
             length = response.ContentLength;
             ranges = response.StatusCode == HttpStatusCode.PartialContent && length > 0;
             if (ranges) have = new bool[(int)((length + BlockSize - 1) / BlockSize)];
-            file = new FileStream(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "graxear-" + Guid.NewGuid().ToString("N") + ".tmp"),
+            file = new FileStream(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "graxify-" + Guid.NewGuid().ToString("N") + ".tmp"),
                 FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 4096, FileOptions.DeleteOnClose);
         }
         catch
@@ -1844,7 +1844,7 @@ internal static class OnlineTexts
         { "connect", "Connect" }, { "connecting", "Connecting…" }, { "connectingTo", "Connecting: {0}" },
         { "disconnect", "Disconnect" }, { "refresh", "Refresh" },
         { "disconnectTitle", "Disconnect this server?" },
-        { "disconnectMessage", "Its songs disappear from Graxear. Nothing on the server is changed, and favorites and playlists come back when you connect again." },
+        { "disconnectMessage", "Its songs disappear from Graxify. Nothing on the server is changed, and favorites and playlists come back when you connect again." },
         { "serverLoading", "Loading songs from the server…" }, { "serverOffline", "Not reachable" },
         { "serverSongs", "{0} songs on the server" }, { "serverLoaded", "{0} songs loaded from the server" },
         { "serverDisconnected", "Music server disconnected" },
@@ -1875,7 +1875,7 @@ internal static class OnlineTexts
         { "connect", "Hubungkan" }, { "connecting", "Menghubungkan…" }, { "connectingTo", "Menghubungkan: {0}" },
         { "disconnect", "Putuskan" }, { "refresh", "Muat ulang" },
         { "disconnectTitle", "Putuskan server ini?" },
-        { "disconnectMessage", "Lagu-lagunya hilang dari Graxear. Isi server tidak berubah, dan favorit serta playlist muncul lagi saat kamu menghubungkannya kembali." },
+        { "disconnectMessage", "Lagu-lagunya hilang dari Graxify. Isi server tidak berubah, dan favorit serta playlist muncul lagi saat kamu menghubungkannya kembali." },
         { "serverLoading", "Memuat lagu dari server…" }, { "serverOffline", "Tidak bisa dihubungi" },
         { "serverSongs", "{0} lagu di server" }, { "serverLoaded", "{0} lagu dimuat dari server" },
         { "serverDisconnected", "Server musik diputuskan" },

@@ -11,8 +11,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            GraxearTheme(model.state) {
-                GraxearApp(model.state)
+            GraxifyTheme(model.state) {
+                GraxifyApp(model.state)
             }
         }
     }

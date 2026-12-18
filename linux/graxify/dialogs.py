@@ -369,7 +369,7 @@ class SettingsWindow(Gtk.Window):
 
     def _about(self, page):
         self._heading(page, t("settingsAbout"))
-        self._row(page, "Graxear " + VERSION + " " + t("forLinux"), t("aboutHint"),
+        self._row(page, "Graxify " + VERSION + " " + t("forLinux"), t("aboutHint"),
                   text_button("GitHub", lambda: open_location(PROJECT_URL), icon="web-browser-symbolic"))
         where = self.app.paths.data + ("  (" + t("portable") + ")" if self.app.paths.portable else "")
         self._row(page, t("settingsData"), where, text_button(t("open"), lambda: open_location(self.app.paths.data)))

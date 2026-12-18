@@ -60,8 +60,8 @@ data class Palette(
     val outlineSoft: Color,
 )
 
-/** Graxear's own colours (the same as the Windows version). */
-private val GraxearDark = Palette(
+/** Graxify's own colours (the same as the Windows version). */
+private val GraxifyDark = Palette(
     dark = true,
     bg = Color(0xFF111315),
     panel = Color(0xFF171A1D),
@@ -78,11 +78,11 @@ private val GraxearDark = Palette(
     outlineSoft = Color(0xFF2B3034),
 )
 
-val GraxearTint = Tint(128f, 0.17f)
+val GraxifyTint = Tint(128f, 0.17f)
 
-val LocalPalette = staticCompositionLocalOf { GraxearDark }
+val LocalPalette = staticCompositionLocalOf { GraxifyDark }
 /** The colour of the playing bar (it can differ from the theme) and what is readable on it. */
-val LocalBarColor = staticCompositionLocalOf { GraxearDark.accent }
+val LocalBarColor = staticCompositionLocalOf { GraxifyDark.accent }
 
 val GxBg: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.bg
 val GxPanel: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.panel
@@ -165,7 +165,7 @@ fun paletteOf(tint: Tint, dark: Boolean): Palette {
 val wallpaperColorsAvailable: Boolean get() = Build.VERSION.SDK_INT >= 31
 
 private fun wallpaperPalette(context: Context, dark: Boolean): Palette {
-    if (Build.VERSION.SDK_INT < 31) return if (dark) GraxearDark else paletteOf(GraxearTint, false)
+    if (Build.VERSION.SDK_INT < 31) return if (dark) GraxifyDark else paletteOf(GraxifyTint, false)
     val s = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     return Palette(
         dark, s.surface, s.surfaceContainer, s.surfaceContainerHigh, s.surfaceContainerHighest, s.primary, s.secondaryContainer,
@@ -200,7 +200,7 @@ suspend fun coverTint(context: Context, uri: Uri): Tint? = withContext(Dispatche
 }
 
 @Composable
-fun GraxearTheme(state: AppState, content: @Composable () -> Unit) {
+fun GraxifyTheme(state: AppState, content: @Composable () -> Unit) {
     val store = state.store
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -223,7 +223,7 @@ fun GraxearTheme(state: AppState, content: @Composable () -> Unit) {
             "cover" -> cover?.let { paletteOf(it, dark) }
             "custom" -> paletteOf(store.themeTint, dark)
             else -> null
-        } ?: if (dark) GraxearDark else paletteOf(GraxearTint, false)
+        } ?: if (dark) GraxifyDark else paletteOf(GraxifyTint, false)
         if (store.themeMode == "black") base.copy(bg = Color.Black, panel = lerpBlack(base.panel), card = lerpBlack(base.card)) else base
     }
     val bar = when (store.barColor) {

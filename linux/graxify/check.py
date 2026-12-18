@@ -1,8 +1,8 @@
-"""Checks that the system libraries Graxear needs are installed, and explains how to install them."""
+"""Checks that the system libraries Graxify needs are installed, and explains how to install them."""
 
 import sys
 
-HELP = """Graxear needs GTK 3, GStreamer and Mutagen. Install them with:
+HELP = """Graxify needs GTK 3, GStreamer and Mutagen. Install them with:
 
   Ubuntu / Debian / Mint:  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-gstreamer-1.0 \\
                              gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-good python3-mutagen
@@ -36,13 +36,13 @@ def missing():
 
 
 def report(problem):
-    sys.stderr.write("Graxear cannot start: %s\n\n%s" % (problem, HELP))
+    sys.stderr.write("Graxify cannot start: %s\n\n%s" % (problem, HELP))
     try:
         import gi
         gi.require_version("Gtk", "3.0")
         from gi.repository import Gtk
         dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE,
-                                   text="Graxear cannot start")
+                                   text="Graxify cannot start")
         dialog.format_secondary_text(problem + "\n\n" + HELP)
         dialog.run()
     except Exception:

@@ -1,4 +1,4 @@
-# Installs a released Graxear APK on Android emulators and opens it, to check that it installs and starts.
+# Installs a released Graxify APK on Android emulators and opens it, to check that it installs and starts.
 name: Android install test
 
 on:

@@ -1,13 +1,13 @@
-// Graxear Setup: a small per-user installer (no administrator rights needed).
+// Graxify Setup: a small per-user installer (no administrator rights needed).
 //
-//   Graxear-Setup.exe                      installer window
-//   Graxear-Setup.exe /S [/DIR=path] [/NODESKTOP]
+//   Graxify-Setup.exe                      installer window
+//   Graxify-Setup.exe /S [/DIR=path] [/NODESKTOP]
 //                                          silent install
 //   Uninstall.exe /uninstall [/S] [/PURGE] uninstall (/PURGE also deletes settings and playlists)
 //   /TESTROOT=path                         puts every file, shortcut and registry entry somewhere harmless
 //                                          (used by the automated tests)
 //
-// Built by package.ps1, which embeds Graxear.exe, the icon and the license files as resources.
+// Built by package.ps1, which embeds Graxify.exe, the icon and the license files as resources.
 
 using System;
 using System.Collections.Generic;
@@ -28,10 +28,10 @@ using Forms = System.Windows.Forms;
 
 internal static class Setup
 {
-    public const string AppName = "Graxear";
-    public const string Publisher = "Graxear contributors";
+    public const string AppName = "Graxify";
+    public const string Publisher = "Graxify contributors";
     // Files this installer owns inside the install folder. Anything else there is left alone.
-    public static readonly string[] InstalledFiles = { "Graxear.exe", "LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "Uninstall.exe" };
+    public static readonly string[] InstalledFiles = { "Graxify.exe", "LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "Uninstall.exe" };
 
     public static bool Silent;
     public static bool UninstallMode;
@@ -87,8 +87,8 @@ internal static class Setup
 
 internal static class Installer
 {
-    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Graxear";
-    private const string TestUninstallKey = @"Software\GraxearSetupTest\Uninstall\Graxear";
+    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Graxify";
+    private const string TestUninstallKey = @"Software\GraxifySetupTest\Uninstall\Graxify";
 
     private static string LocalAppData
     {
@@ -118,13 +118,13 @@ internal static class Installer
         }
     }
 
-    // Where Graxear keeps settings, playlists and the list of music folders.
+    // Where Graxify keeps settings, playlists and the list of music folders.
     public static string UserDataFolder
     {
         get
         {
             return Setup.TestRoot != null ? System.IO.Path.Combine(Setup.TestRoot, "UserData")
-                : System.IO.Path.Combine(LocalAppData, "Graxear");
+                : System.IO.Path.Combine(LocalAppData, "Graxify");
         }
     }
 
@@ -132,8 +132,8 @@ internal static class Installer
     {
         string existing = InstalledDirectory();
         if (existing != null) return existing;
-        return Setup.TestRoot != null ? System.IO.Path.Combine(Setup.TestRoot, "Programs", "Graxear")
-            : System.IO.Path.Combine(LocalAppData, "Programs", "Graxear");
+        return Setup.TestRoot != null ? System.IO.Path.Combine(Setup.TestRoot, "Programs", "Graxify")
+            : System.IO.Path.Combine(LocalAppData, "Programs", "Graxify");
     }
 
     // The folder of an earlier install, from its Windows "Installed apps" entry.
@@ -144,7 +144,7 @@ internal static class Installer
             using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RegistryPath))
             {
                 string location = key == null ? null : key.GetValue("InstallLocation") as string;
-                return !String.IsNullOrEmpty(location) && File.Exists(System.IO.Path.Combine(location, "Graxear.exe")) ? location : null;
+                return !String.IsNullOrEmpty(location) && File.Exists(System.IO.Path.Combine(location, "Graxify.exe")) ? location : null;
             }
         }
         catch
@@ -170,16 +170,21 @@ internal static class Installer
     public static string CurrentInstallDirectory()
     {
         string own = System.IO.Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-        if (File.Exists(System.IO.Path.Combine(own, "Graxear.exe")) && File.Exists(System.IO.Path.Combine(own, "Uninstall.exe"))) return own;
+        if (File.Exists(System.IO.Path.Combine(own, "Graxify.exe")) && File.Exists(System.IO.Path.Combine(own, "Uninstall.exe"))) return own;
         return InstalledDirectory();
     }
 
-    // Graxear windows running from this folder (they must close before their file can be replaced).
+    // Graxify windows running from this folder (they must close before their file can be replaced).
     public static List<Process> RunningCopies(string directory)
     {
+        return RunningCopies(directory, "Graxify");
+    }
+
+    private static List<Process> RunningCopies(string directory, string name)
+    {
         List<Process> running = new List<Process>();
-        string target = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory, "Graxear.exe"));
-        foreach (Process process in Process.GetProcessesByName("Graxear"))
+        string target = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory, name + ".exe"));
+        foreach (Process process in Process.GetProcessesByName(name))
         {
             try
             {
@@ -193,10 +198,15 @@ internal static class Installer
         return running;
     }
 
-    // Asks the running copies to close (Graxear saves its settings when it closes) and waits a little.
+    // Asks the running copies to close (Graxify saves its settings when it closes) and waits a little.
     public static bool CloseRunningCopies(string directory)
     {
-        List<Process> running = RunningCopies(directory);
+        return CloseRunningCopies(directory, "Graxify");
+    }
+
+    private static bool CloseRunningCopies(string directory, string name)
+    {
+        List<Process> running = RunningCopies(directory, name);
         foreach (Process process in running)
         {
             try { process.CloseMainWindow(); }
@@ -207,19 +217,19 @@ internal static class Installer
             try { process.WaitForExit(10000); }
             catch { }
         }
-        return RunningCopies(directory).Count == 0;
+        return RunningCopies(directory, name).Count == 0;
     }
 
     public static void Install(string directory, bool desktopShortcut, Action<string> progress)
     {
         directory = System.IO.Path.GetFullPath(directory.Trim());
-        Report(progress, "Closing Graxear…");
-        if (!CloseRunningCopies(directory)) throw new IOException("Graxear is still running. Close it and try again.");
+        Report(progress, "Closing Graxify…");
+        if (!CloseRunningCopies(directory)) throw new IOException("Graxify is still running. Close it and try again.");
 
         Report(progress, "Copying files…");
         System.IO.Directory.CreateDirectory(directory);
-        string exe = System.IO.Path.Combine(directory, "Graxear.exe");
-        WriteResource("Graxear.exe", exe);
+        string exe = System.IO.Path.Combine(directory, "Graxify.exe");
+        WriteResource("Graxify.exe", exe);
         WriteResource("LICENSE.txt", System.IO.Path.Combine(directory, "LICENSE.txt"));
         WriteResource("THIRD-PARTY-NOTICES.txt", System.IO.Path.Combine(directory, "THIRD-PARTY-NOTICES.txt"));
         string uninstaller = System.IO.Path.Combine(directory, "Uninstall.exe");
@@ -229,8 +239,8 @@ internal static class Installer
 
         Report(progress, "Creating shortcuts…");
         System.IO.Directory.CreateDirectory(StartMenuFolder);
-        CreateShortcut(System.IO.Path.Combine(StartMenuFolder, "Graxear.lnk"), exe, directory);
-        string desktopLink = System.IO.Path.Combine(DesktopFolder, "Graxear.lnk");
+        CreateShortcut(System.IO.Path.Combine(StartMenuFolder, "Graxify.lnk"), exe, directory);
+        string desktopLink = System.IO.Path.Combine(DesktopFolder, "Graxify.lnk");
         if (desktopShortcut)
         {
             System.IO.Directory.CreateDirectory(DesktopFolder);
@@ -263,18 +273,66 @@ internal static class Installer
                 key.SetValue("HelpLink", SetupInfo.ProjectUrl);
             }
         }
+        RemoveOldName(directory, progress);
         Report(progress, "Done.");
+    }
+
+    // Graxify was called Graxear before 1.3.0. An install under the old name is removed (program files, shortcuts and
+    // its "Installed apps" entry); its settings stay, and Graxify copies them to its own folder when it starts.
+    private static void RemoveOldName(string newDirectory, Action<string> progress)
+    {
+        string oldKey = Setup.TestRoot != null ? @"Software\GraxifySetupTest\Uninstall\Graxear" : @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Graxear";
+        string oldDirectory;
+        try
+        {
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(oldKey))
+                oldDirectory = key == null ? null : key.GetValue("InstallLocation") as string;
+        }
+        catch
+        {
+            return;
+        }
+        if (String.IsNullOrEmpty(oldDirectory)) return;
+        try
+        {
+            Report(progress, "Removing the old Graxear…");
+            if (Directory.Exists(oldDirectory))
+            {
+                CloseRunningCopies(oldDirectory, "Graxear");
+                DeleteShortcutTo(System.IO.Path.Combine(StartMenuFolder, "Graxear.lnk"), oldDirectory);
+                DeleteShortcutTo(System.IO.Path.Combine(DesktopFolder, "Graxear.lnk"), oldDirectory);
+                bool same = String.Equals(System.IO.Path.GetFullPath(oldDirectory).TrimEnd('\\'),
+                    System.IO.Path.GetFullPath(newDirectory).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+                string[] files = same ? new[] { "Graxear.exe" } : new[] { "Graxear.exe", "LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "Uninstall.exe" };
+                foreach (string name in files)
+                {
+                    string path = System.IO.Path.Combine(oldDirectory, name);
+                    try { if (File.Exists(path)) File.Delete(path); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
+                if (!same) TryRemoveEmptyFolder(oldDirectory);
+            }
+            using (RegistryKey parent = Registry.CurrentUser.OpenSubKey(System.IO.Path.GetDirectoryName(oldKey), true))
+            {
+                if (parent != null) parent.DeleteSubKeyTree("Graxear", false);
+            }
+        }
+        catch (Exception)
+        {
+            // The new install works anyway; the old one can still be removed from Windows settings.
+        }
     }
 
     public static void Uninstall(string directory, bool purge, Action<string> progress)
     {
-        if (directory == null) throw new DirectoryNotFoundException("Graxear is not installed.");
-        Report(progress, "Closing Graxear…");
-        if (!CloseRunningCopies(directory)) throw new IOException("Graxear is still running. Close it and try again.");
+        if (directory == null) throw new DirectoryNotFoundException("Graxify is not installed.");
+        Report(progress, "Closing Graxify…");
+        if (!CloseRunningCopies(directory)) throw new IOException("Graxify is still running. Close it and try again.");
 
         Report(progress, "Removing shortcuts…");
-        DeleteShortcutTo(System.IO.Path.Combine(StartMenuFolder, "Graxear.lnk"), directory);
-        DeleteShortcutTo(System.IO.Path.Combine(DesktopFolder, "Graxear.lnk"), directory);
+        DeleteShortcutTo(System.IO.Path.Combine(StartMenuFolder, "Graxify.lnk"), directory);
+        DeleteShortcutTo(System.IO.Path.Combine(DesktopFolder, "Graxify.lnk"), directory);
 
         Report(progress, "Removing files…");
         string self = System.IO.Path.GetFullPath(Assembly.GetExecutingAssembly().Location);
@@ -293,16 +351,16 @@ internal static class Installer
         {
             Report(progress, "Deleting settings and playlists…");
             DeleteFolder(UserDataFolder);
-            DeleteFolder(System.IO.Path.Combine(directory, "Graxear-data"));
+            DeleteFolder(System.IO.Path.Combine(directory, "Graxify-data"));
             string marker = System.IO.Path.Combine(directory, "portable.txt");
             if (File.Exists(marker)) File.Delete(marker);
         }
 
         using (RegistryKey parent = Registry.CurrentUser.OpenSubKey(System.IO.Path.GetDirectoryName(RegistryPath), true))
         {
-            if (parent != null) parent.DeleteSubKeyTree("Graxear", false);
+            if (parent != null) parent.DeleteSubKeyTree("Graxify", false);
         }
-        if (Setup.TestRoot != null) Registry.CurrentUser.DeleteSubKeyTree(@"Software\GraxearSetupTest", false);
+        if (Setup.TestRoot != null) Registry.CurrentUser.DeleteSubKeyTree(@"Software\GraxifySetupTest", false);
 
         if (removeSelfLater) DeleteAfterExit(self, directory);
         else TryRemoveEmptyFolder(directory);
@@ -337,7 +395,7 @@ internal static class Installer
             {
                 link.TargetPath = target;
                 link.WorkingDirectory = workingDirectory;
-                link.Description = "Graxear music player";
+                link.Description = "Graxify music player";
                 link.IconLocation = target + ",0";
                 link.Save();
             }
@@ -432,7 +490,7 @@ internal sealed class SetupWindow : Window
     public SetupWindow(bool uninstall)
     {
         this.uninstall = uninstall;
-        Title = uninstall ? "Uninstall Graxear" : "Graxear Setup";
+        Title = uninstall ? "Uninstall Graxify" : "Graxify Setup";
         Width = 540;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -466,10 +524,10 @@ internal sealed class SetupWindow : Window
             headerRow.Children.Add(logo);
         }
         StackPanel titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        titles.Children.Add(Text(uninstall ? "Uninstall Graxear" : "Graxear", 22, "#F3F4F4", FontWeights.Bold));
+        titles.Children.Add(Text(uninstall ? "Uninstall Graxify" : "Graxify", 22, "#F3F4F4", FontWeights.Bold));
         string installed = Installer.InstalledVersion();
         string subtitle;
-        if (uninstall) subtitle = "Remove Graxear from this PC";
+        if (uninstall) subtitle = "Remove Graxify from this PC";
         else if (installed == null) subtitle = "Version " + SetupInfo.Version + "  ·  music player for Windows";
         else if (installed == SetupInfo.Version) subtitle = "Version " + SetupInfo.Version + " is already installed  ·  reinstall";
         else subtitle = "Update from version " + installed + " to " + SetupInfo.Version;
@@ -503,10 +561,10 @@ internal sealed class SetupWindow : Window
         root.Children.Add(options);
         if (uninstall)
         {
-            TextBlock message = Text("Graxear will be removed from this PC. Your music files are not touched.", 13, "#C9CED1", null);
+            TextBlock message = Text("Graxify will be removed from this PC. Your music files are not touched.", 13, "#C9CED1", null);
             message.TextWrapping = TextWrapping.Wrap;
             options.Children.Add(message);
-            purgeBox = MakeCheckBox("Also delete my Graxear settings, playlists and favorites", false);
+            purgeBox = MakeCheckBox("Also delete my Graxify settings, playlists and favorites", false);
             purgeBox.Margin = new Thickness(0, 16, 0, 0);
             options.Children.Add(purgeBox);
             TextBlock where = Text(Installer.UserDataFolder, 11, "#6F787E", null);
@@ -539,7 +597,7 @@ internal sealed class SetupWindow : Window
             desktopBox = MakeCheckBox("Create a desktop shortcut", Setup.Desktop);
             desktopBox.Margin = new Thickness(0, 16, 0, 0);
             options.Children.Add(desktopBox);
-            launchBox = MakeCheckBox("Start Graxear when setup is done", true);
+            launchBox = MakeCheckBox("Start Graxify when setup is done", true);
             launchBox.Margin = new Thickness(0, 8, 0, 0);
             options.Children.Add(launchBox);
             TextBlock note = Text("Installs for your Windows account only, so no administrator rights are needed. Your settings and playlists are kept when you update.", 11.5, "#7C858B", null);
@@ -554,12 +612,12 @@ internal sealed class SetupWindow : Window
     {
         using (Forms.FolderBrowserDialog dialog = new Forms.FolderBrowserDialog())
         {
-            dialog.Description = "Choose where to install Graxear. A Graxear folder is added if needed.";
+            dialog.Description = "Choose where to install Graxify. A Graxify folder is added if needed.";
             dialog.ShowNewFolderButton = true;
             if (dialog.ShowDialog() != Forms.DialogResult.OK) return;
             string chosen = dialog.SelectedPath;
-            if (!String.Equals(System.IO.Path.GetFileName(chosen.TrimEnd('\\')), "Graxear", StringComparison.OrdinalIgnoreCase))
-                chosen = System.IO.Path.Combine(chosen, "Graxear");
+            if (!String.Equals(System.IO.Path.GetFileName(chosen.TrimEnd('\\')), "Graxify", StringComparison.OrdinalIgnoreCase))
+                chosen = System.IO.Path.Combine(chosen, "Graxify");
             folderBox.Text = chosen;
         }
     }
@@ -579,13 +637,13 @@ internal sealed class SetupWindow : Window
         }
         if (uninstall && directory == null)
         {
-            ShowStatus("Graxear does not seem to be installed.", true);
+            ShowStatus("Graxify does not seem to be installed.", true);
             return;
         }
         if (Installer.RunningCopies(directory).Count > 0)
         {
             MessageBoxResult answer = MessageBox.Show(this,
-                "Graxear is running. Close it now? Your settings are saved first.",
+                "Graxify is running. Close it now? Your settings are saved first.",
                 Title, MessageBoxButton.OKCancel, MessageBoxImage.Question);
             if (answer != MessageBoxResult.OK) return;
         }
@@ -633,13 +691,13 @@ internal sealed class SetupWindow : Window
         primaryButton.Background = Accent;
         primaryButton.Foreground = Make("#17200F");
         cancelButton.Visibility = Visibility.Collapsed;
-        ShowStatus(uninstall ? "Graxear was removed." : "Graxear is installed. Find it in the Start menu.", false);
+        ShowStatus(uninstall ? "Graxify was removed." : "Graxify is installed. Find it in the Start menu.", false);
         statusText.Foreground = Make("#C8F393");
         if (!uninstall && launch)
         {
             try
             {
-                Process.Start(new ProcessStartInfo(System.IO.Path.Combine(directory, "Graxear.exe")) { WorkingDirectory = directory });
+                Process.Start(new ProcessStartInfo(System.IO.Path.Combine(directory, "Graxify.exe")) { WorkingDirectory = directory });
                 Close();
             }
             catch (Exception ex)

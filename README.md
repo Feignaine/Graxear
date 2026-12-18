@@ -1,6 +1,8 @@
-# Graxear — hi-fi music player
+# Graxify — hi-fi music player
 
 A free music player for **Windows**, **Linux** and **Android**, inspired by MusicBee and foobar2000. It plays your own FLAC, MP3, M4A, WAV, OGG and WMA files (and, on Windows and Android, [streams from your own music server and internet radio](#online-music-server-and-radio)) with a bit-perfect FLAC decoder, album and artist views, playlists, a 10-band equalizer, and a Spotify-style **"Listening to"** card on your Discord profile. The interface is in English or Bahasa Indonesia.
+
+> **Graxear is now Graxify.** Version 1.3.0 is the same app with a new name. It installs over Graxear and keeps your settings, playlists and favorites: the Windows installer replaces the old program, the Android update installs over the old app, and on Windows and Linux Graxify copies your old settings the first time it starts (the old folder is left as it was).
 
 ## Download
 
@@ -8,17 +10,17 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 
 | File | What it is |
 |---|---|
-| `Graxear-<version>-Setup.exe` | **Installer.** Installs for your Windows account only, so no administrator rights are needed. Adds Start menu and (optional) desktop shortcuts and an entry in *Settings → Apps* for uninstalling. Running a newer installer updates Graxear and keeps your settings. |
-| `Graxear-<version>-portable.zip` | **Portable.** Unzip anywhere (even a USB stick) and run `Graxear.exe`. Settings stay in a `Graxear-data` folder next to it. |
-| `Graxear-<version>-android.apk` | **Android** app (Android 8.0 or newer). See [Android](#android). |
-| `Graxear-<version>-linux.deb` | **Linux**: Ubuntu, Debian, Linux Mint, Pop!_OS, Zorin, elementary. See [Linux](#linux). |
-| `Graxear-<version>-linux.rpm` | **Linux**: Fedora. |
-| `Graxear-<version>-linux.tar.gz` | **Linux**: any distribution (Arch, Manjaro, openSUSE…). Run it from the folder or install it for your user. |
+| `Graxify-<version>-Setup.exe` | **Installer.** Installs for your Windows account only, so no administrator rights are needed. Adds Start menu and (optional) desktop shortcuts and an entry in *Settings → Apps* for uninstalling. Running a newer installer updates Graxify and keeps your settings. |
+| `Graxify-<version>-portable.zip` | **Portable.** Unzip anywhere (even a USB stick) and run `Graxify.exe`. Settings stay in a `Graxify-data` folder next to it. |
+| `Graxify-<version>-android.apk` | **Android** app (Android 8.0 or newer). See [Android](#android). |
+| `Graxify-<version>-linux.deb` | **Linux**: Ubuntu, Debian, Linux Mint, Pop!_OS, Zorin, elementary. See [Linux](#linux). |
+| `Graxify-<version>-linux.rpm` | **Linux**: Fedora. |
+| `Graxify-<version>-linux.tar.gz` | **Linux**: any distribution (Arch, Manjaro, openSUSE…). Run it from the folder or install it for your user. |
 | `SHA256SUMS.txt` | Checksums of the Windows files (the APK has its own `.sha256`, the Linux files are in `SHA256SUMS-linux.txt`). |
 
-**Requirements:** Windows 10 or 11, 64-bit. Graxear uses .NET Framework 4.8, which is already part of Windows 10 (version 1903 and later) and Windows 11.
+**Requirements:** Windows 10 or 11, 64-bit. Graxify uses .NET Framework 4.8, which is already part of Windows 10 (version 1903 and later) and Windows 11.
 
-> **"Windows protected your PC"?** Graxear is not code-signed (a certificate costs money), so Microsoft Defender SmartScreen may warn about it the first time. Click **More info → Run anyway**. You can compare the file with `SHA256SUMS.txt`, or build it yourself from this source code (see *Building*).
+> **"Windows protected your PC"?** Graxify is not code-signed (a certificate costs money), so Microsoft Defender SmartScreen may warn about it the first time. Click **More info → Run anyway**. You can compare the file with `SHA256SUMS.txt`, or build it yourself from this source code (see *Building*).
 
 **macOS:** not available yet; see [Other platforms](#other-platforms).
 
@@ -53,36 +55,36 @@ Get the latest version from the [**Releases**](../../releases/latest) page:
 
 ## Online: music server and radio
 
-On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not in the Linux version yet). Both are optional: without them Graxear stays a local player.
+On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not in the Linux version yet). Both are optional: without them Graxify stays a local player.
 
-**Your own music server.** Graxear streams from any Subsonic-compatible server, such as [Navidrome](https://www.navidrome.org), Gonic, Airsonic, or Jellyfin with its Subsonic plugin. Open *Settings → Online → Connect a music server* and enter the address (for example `https://music.example.com` or `http://192.168.1.10:4533`), your username and your password.
+**Your own music server.** Graxify streams from any Subsonic-compatible server, such as [Navidrome](https://www.navidrome.org), Gonic, Airsonic, or Jellyfin with its Subsonic plugin. Open *Settings → Online → Connect a music server* and enter the address (for example `https://music.example.com` or `http://192.168.1.10:4533`), your username and your password.
 - The server's songs appear in the library next to your local ones, with covers, search, favorites and playlists. On Windows they are marked with ☁.
 - Songs are streamed in their original format, without conversion.
-- The password itself is not saved, only a login token made from it. Treat that token like a password: it is kept in Graxear's settings. Use an `https://` address when the server is reached over the internet.
+- The password itself is not saved, only a login token made from it. Treat that token like a password: it is kept in Graxify's settings. Use an `https://` address when the server is reached over the internet.
 
-**Internet radio.** The *Radio* page lists stations from [radio-browser.info](https://www.radio-browser.info), a free community directory: by country, popular worldwide, or by search. Click ☆ to save a station. When the station sends the song title, Graxear shows it. Radio is live, so it stops instead of pausing.
+**Internet radio.** The *Radio* page lists stations from [radio-browser.info](https://www.radio-browser.info), a free community directory: by country, popular worldwide, or by search. Click ☆ to save a station. When the station sends the song title, Graxify shows it. Radio is live, so it stops instead of pausing.
 
 **YouTube Music (Android 1.3.0 and later).** The *Online* tab searches YouTube Music and plays any song right away, with no account. Songs you open go to *Recently played*; you can add them to favorites, playlists and the queue like your own songs, and *Song radio* fills the queue with similar songs. Lyrics come from lrclib.net. On mobile data the audio quality follows the bit rate set in *Settings*.
-- Songs are **streamed only**; Graxear does not download songs from YouTube.
-- This uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxear update is needed.
-- YouTube sees the songs you search and play, as with any YouTube app. Graxear itself sends nothing anywhere else.
+- Songs are **streamed only**; Graxify does not download songs from YouTube.
+- This uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxify update is needed.
+- YouTube sees the songs you search and play, as with any YouTube app. Graxify itself sends nothing anywhere else.
 
 ## Discord "Listening to" card
 
-- Your Discord profile shows **Listening to Graxear** with the song title, the artist, the album cover and a progress bar with elapsed and total time, like Spotify. When paused, the time disappears and the artist line starts with ⏸. When playback stops or Graxear closes, the card goes away.
+- Your Discord profile shows **Listening to Graxify** with the song title, the artist, the album cover and a progress bar with elapsed and total time, like Spotify. When paused, the time disappears and the artist line starts with ⏸. When playback stops or Graxify closes, the card goes away.
 - Friends also see two buttons, *Find on Spotify* and *Find on YouTube*, that search for the song (Discord does not show them on your own profile). They can be turned off in Settings.
-- **Works out of the box** for every Discord account: Graxear has its own Discord application (ID `1583096438135717981`) built in. A different application can be set in *Settings → Discord → Application ID*.
-- The Discord **desktop** app must be running on the same PC (Graxear connects by itself when Discord starts later), and *User Settings → Activity Privacy → Share your detected activities with others* must be on.
-- **Album covers are automatic.** Discord can only show pictures from the internet, so for each song Graxear:
+- **Works out of the box** for every Discord account: Graxify has its own Discord application (ID `1583096438135717981`) built in. A different application can be set in *Settings → Discord → Application ID*.
+- The Discord **desktop** app must be running on the same PC (Graxify connects by itself when Discord starts later), and *User Settings → Activity Privacy → Share your detected activities with others* must be on.
+- **Album covers are automatic.** Discord can only show pictures from the internet, so for each song Graxify:
   1. takes the song's own cover (embedded, or `cover.jpg` / `folder.jpg`), shrinks it to 512 px and uploads it once to [freeimage.host](https://freeimage.host); the links are remembered in `cover-links.json`;
   2. if the song has no cover of its own, searches iTunes and then Deezer by artist, album and title;
   3. if nothing is found, Discord shows the application icon.
 
-  Covers are only looked up or uploaded while Graxear is connected to Discord. Uploaded covers are public to anyone who has the link and cannot be deleted without a freeimage.host account. Turn *Album covers (automatic)* off in Settings if you prefer.
+  Covers are only looked up or uploaded while Graxify is connected to Discord. Uploaded covers are public to anyone who has the link and cannot be deleted without a freeimage.host account. Turn *Album covers (automatic)* off in Settings if you prefer.
 
 ## Android
 
-`Graxear-<version>-android.apk` on the [Releases](../../releases/latest) page is the Android version (Android 8.0 or newer). It is a separate app in the `android` folder, written in Kotlin with Jetpack Compose and AndroidX Media3.
+`Graxify-<version>-android.apk` on the [Releases](../../releases/latest) page is the Android version (Android 8.0 or newer). It is a separate app in the `android` folder, written in Kotlin with Jetpack Compose and AndroidX Media3.
 
 **Installing:** open the APK on the phone. Android asks to allow installing apps from your browser or file manager the first time; allow it, then tap *Install*. Google Play Protect may say the app is unknown, because it is not from the Play Store. Updates install over the old version and keep your playlists, as long as they come from this project.
 
@@ -93,7 +95,7 @@ On **Windows** and **Android** (Windows 1.2.0 and Android 1.1.0 and later; not i
 - Favorites and playlists (by file, so they survive a rescan).
 - The phone's built-in equalizer, with its presets and band sliders.
 - **Synced lyrics** that follow the song; tap a line to jump to it. They come from the song's own tags, an `.lrc` file with the same name, your music server, or [lrclib.net](https://lrclib.net), and lyrics found online are kept for offline use. You can also pick an `.lrc` file yourself and adjust the timing. Android hides `.lrc` files from music apps, so open their folder once in *Settings → Lyrics*. Online search sends only the song's title, artist, album and length, only when you open the lyrics, and can be turned off.
-- **Appearance**: light, dark, black (OLED) or follow the phone; Graxear's own colors, Monet (from the wallpaper, Android 12 or newer), colors from the album cover, or your own; four playing bar styles with their own color; and a full-width or floating mini player.
+- **Appearance**: light, dark, black (OLED) or follow the phone; Graxify's own colors, Monet (from the wallpaper, Android 12 or newer), colors from the album cover, or your own; four playing bar styles with their own color; and a full-width or floating mini player.
 - **Swipes**: up on the mini player opens the player, up again opens the lyrics, down closes them.
 - The player shows the **file name** and the **sound device** in use. Bluetooth and USB devices tell their own name. A 3.5 mm jack does not, so wired IEMs and headphones look the same to the phone; tap the device to name it yourself.
 - **Online tab**: search and stream songs from YouTube Music, with song radio; see [Online](#online-music-server-and-radio).
@@ -110,9 +112,9 @@ The Linux version is a separate program in the `linux` folder, written in Python
 
 **Installing**
 
-- **Ubuntu, Debian, Mint and other Debian-based systems:** download `Graxear-<version>-linux.deb` and open it with the Software app, or run `sudo apt install ./Graxear-<version>-linux.deb` in the download folder. Everything Graxear needs is installed with it.
-- **Fedora:** `sudo dnf install ./Graxear-<version>-linux.rpm`
-- **Any other distribution:** unpack `Graxear-<version>-linux.tar.gz`, then run `./graxear.sh` to start it straight from the folder, or `./install.sh` to add it to your applications menu (for your user only; `./uninstall.sh` removes it). It needs Python 3.8+, GTK 3, GStreamer and Mutagen; on Arch / Manjaro: `sudo pacman -S python-gobject python-cairo gtk3 gst-plugins-good python-mutagen`. If something is missing, Graxear says what to install.
+- **Ubuntu, Debian, Mint and other Debian-based systems:** download `Graxify-<version>-linux.deb` and open it with the Software app, or run `sudo apt install ./Graxify-<version>-linux.deb` in the download folder. Everything Graxify needs is installed with it.
+- **Fedora:** `sudo dnf install ./Graxify-<version>-linux.rpm`
+- **Any other distribution:** unpack `Graxify-<version>-linux.tar.gz`, then run `./graxify.sh` to start it straight from the folder, or `./install.sh` to add it to your applications menu (for your user only; `./uninstall.sh` removes it). It needs Python 3.8+, GTK 3, GStreamer and Mutagen; on Arch / Manjaro: `sudo pacman -S python-gobject python-cairo gtk3 gst-plugins-good python-mutagen`. If something is missing, Graxify says what to install.
 - For **AAC / ALAC (.m4a) and WMA** files, also install GStreamer's libav plugin (`gstreamer1.0-libav`, `gstreamer1-plugin-libav` or `gst-libav`). FLAC, MP3, Ogg Vorbis, Opus and WAV work out of the box.
 
 **Features**
@@ -124,9 +126,9 @@ The Linux version is a separate program in the `linux` folder, written in Python
 - Settings window (Ctrl+,), the same keyboard shortcuts as on Windows, English and Bahasa Indonesia.
 - Sound goes through GStreamer to PipeWire or PulseAudio at each file's own sample rate. The WASAPI exclusive mode of the Windows version has no Linux equivalent here; choose the output device in the system's sound settings.
 
-**Your data:** settings, favorites and playlists are in `~/.config/graxear`, the song list and cover thumbnails in `~/.cache/graxear`. With a `portable.txt` file next to `graxear.sh` (from the .tar.gz), everything stays in a `Graxear-data` folder there instead.
+**Your data:** settings, favorites and playlists are in `~/.config/graxify`, the song list and cover thumbnails in `~/.cache/graxify`. With a `portable.txt` file next to `graxify.sh` (from the .tar.gz), everything stays in a `Graxify-data` folder there instead.
 
-**Building:** `bash linux/build-packages.sh` makes the .deb (needs `dpkg-deb`), the .rpm (needs `rpmbuild`) and the .tar.gz in `dist-linux`. To run from the source: `cd linux && python3 -m graxear`. GitHub Actions also runs a self-test on every push: it starts the real window on a virtual screen, plays test files (gapless join, ReplayGain, equalizer, seeking), talks to it through MPRIS, and test-installs the packages on Ubuntu, Debian, Fedora and Arch. The Linux version number is `VERSION` in `linux/graxear/__init__.py`.
+**Building:** `bash linux/build-packages.sh` makes the .deb (needs `dpkg-deb`), the .rpm (needs `rpmbuild`) and the .tar.gz in `dist-linux`. To run from the source: `cd linux && python3 -m graxify`. GitHub Actions also runs a self-test on every push: it starts the real window on a virtual screen, plays test files (gapless join, ReplayGain, equalizer, seeking), talks to it through MPRIS, and test-installs the packages on Ubuntu, Debian, Fedora and Arch. The Linux version number is `VERSION` in `linux/graxify/__init__.py`.
 
 ## Keyboard
 
@@ -148,8 +150,8 @@ The Linux version is a separate program in the `linux` folder, written in Python
 
 Folders, favorites, playlists, equalizer, Discord settings, language, output mode, ReplayGain, gapless, volume and the chosen view are saved in `library.json`:
 
-- **Installed** (or `Graxear.exe` on its own): `%LOCALAPPDATA%\Graxear`
-- **Portable** (a `portable.txt` file or a `Graxear-data` folder next to `Graxear.exe`): the `Graxear-data` folder
+- **Installed** (or `Graxify.exe` on its own): `%LOCALAPPDATA%\Graxify`
+- **Portable** (a `portable.txt` file or a `Graxify-data` folder next to `Graxify.exe`): the `Graxify-data` folder
 
 *Settings → About* has a button that opens this folder. Saved folders are rescanned at startup. Music files are never moved or changed. The uninstaller asks whether to delete these settings too (it keeps them unless you tick the box).
 
@@ -159,22 +161,22 @@ Everything builds with the C# compiler that is part of Windows (.NET Framework 4
 
 | Command | Result |
 |---|---|
-| `build.bat` | `Graxear.exe` from `GraxearApp.cs` and `GraxearOnline.cs` (NAudio from `lib\NAudio.dll` is embedded, so the exe is a single file) |
-| `powershell -ExecutionPolicy Bypass -File package.ps1` | `dist\Graxear-<version>-Setup.exe`, `dist\Graxear-<version>-portable.zip` and `dist\SHA256SUMS.txt` |
+| `build.bat` | `Graxify.exe` from `GraxifyApp.cs` and `GraxifyOnline.cs` (NAudio from `lib\NAudio.dll` is embedded, so the exe is a single file) |
+| `powershell -ExecutionPolicy Bypass -File package.ps1` | `dist\Graxify-<version>-Setup.exe`, `dist\Graxify-<version>-portable.zip` and `dist\SHA256SUMS.txt` |
 
-The installer's source is `installer\Setup.cs`. The version number is `AppInfo.Version` in `GraxearApp.cs`.
+The installer's source is `installer\Setup.cs`. The version number is `AppInfo.Version` in `GraxifyApp.cs`.
 
 **Releasing:** raise `AppInfo.Version`, commit, then push a tag with the same number (for example `git tag v1.0.1` and `git push origin v1.0.1`). GitHub Actions (`.github/workflows/build.yml`) builds the installer and the portable zip and publishes them as a release.
 
-**Silent install / uninstall** (for scripts): `Graxear-Setup.exe /S [/DIR=path] [/NODESKTOP]`, and `Uninstall.exe /uninstall /S [/PURGE]` (`/PURGE` also deletes settings and playlists).
+**Silent install / uninstall** (for scripts): `Graxify-Setup.exe /S [/DIR=path] [/NODESKTOP]`, and `Uninstall.exe /uninstall /S [/PURGE]` (`/PURGE` also deletes settings and playlists).
 
 ## Program icon
 
-`icon.ico` is built into `Graxear.exe`, the installer and the sidebar logo. To use your own picture, close Graxear and drag a PNG or JPG onto **`set-icon.bat`**. It crops the picture to a square, makes a new `icon.ico` (plus `discord-icon.png` for the Discord Developer Portal) and rebuilds the program. Running `make-icon.ps1` with no picture recreates the default icon: a chibi cat-eared mascot with lavender hair and lime headphones.
+`icon.ico` is built into `Graxify.exe`, the installer and the sidebar logo. To use your own picture, close Graxify and drag a PNG or JPG onto **`set-icon.bat`**. It crops the picture to a square, makes a new `icon.ico` (plus `discord-icon.png` for the Discord Developer Portal) and rebuilds the program. Running `make-icon.ps1` with no picture recreates the default icon: a chibi cat-eared mascot with lavender hair and lime headphones.
 
 ## Other platforms
 
-Graxear's player, interface and audio output are built on Windows-only parts (WPF, WASAPI, Media Foundation). Bringing it to other systems means writing a new app:
+Graxify's player, interface and audio output are built on Windows-only parts (WPF, WASAPI, Media Foundation). Bringing it to other systems means writing a new app:
 
 - **macOS**: not available yet. It would need its own app (the Linux version's GTK and GStreamer can run on a Mac, but not as a normal Mac app).
 - **Linux**: available; see [Linux](#linux).
@@ -182,4 +184,4 @@ Graxear's player, interface and audio output are built on Windows-only parts (WP
 
 ## License
 
-The Windows and Linux versions are [MIT](LICENSE). The Android version (the `android` folder) is [GPL-3.0](android/LICENSE), because it includes [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0); Android 1.2.1 and older were MIT. Graxear uses [NAudio](https://github.com/naudio/NAudio) (MIT); see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The Linux version uses the system's GTK and PyGObject (LGPL), GStreamer (LGPL) and [Mutagen](https://github.com/quodlibet/mutagen) (GPL-2.0-or-later); they are installed by your distribution, not included in Graxear's files. Graxear is not affiliated with Discord, Spotify, YouTube, Apple, Deezer, freeimage.host, Navidrome or radio-browser.info.
+The Windows and Linux versions are [MIT](LICENSE). The Android version (the `android` folder) is [GPL-3.0](android/LICENSE), because it includes [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0); Android 1.2.1 and older were MIT. Graxify uses [NAudio](https://github.com/naudio/NAudio) (MIT); see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt). The Linux version uses the system's GTK and PyGObject (LGPL), GStreamer (LGPL) and [Mutagen](https://github.com/quodlibet/mutagen) (GPL-2.0-or-later); they are installed by your distribution, not included in Graxify's files. Graxify is not affiliated with Discord, Spotify, YouTube, Apple, Deezer, freeimage.host, Navidrome or radio-browser.info.

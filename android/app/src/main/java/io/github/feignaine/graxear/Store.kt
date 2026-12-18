@@ -12,7 +12,7 @@ import java.util.Locale
 import java.util.UUID
 
 object Keys {
-    const val PREFS = "graxear"
+    const val PREFS = "graxear" // the saved settings keep the old name, so they survive the rename
     const val LANGUAGE = "language"
     const val SKIP_SILENCE = "skip_silence"
     const val PLAY_IN_CALLS = "play_in_calls"
@@ -111,8 +111,8 @@ class Store(context: Context) {
     /** "system", "light", "dark" or "black" (for OLED screens). */
     var themeMode by mutableStateOf(prefs.getString(Keys.THEME_MODE, null) ?: "dark")
         private set
-    /** Where the colours come from: "graxear", "wallpaper" (Monet), "cover" (the playing song) or "custom". */
-    var themeColor by mutableStateOf(prefs.getString(Keys.THEME_COLOR, null) ?: "graxear")
+    /** Where the colours come from: "graxify", "wallpaper" (Monet), "cover" (the playing song) or "custom". */
+    var themeColor by mutableStateOf(prefs.getString(Keys.THEME_COLOR, null)?.let { if (it == "graxear") "graxify" else it } ?: "graxify")
         private set
     var themeTint by mutableStateOf(loadTint(Keys.THEME_TINT))
         private set
@@ -131,7 +131,7 @@ class Store(context: Context) {
 
     private fun loadTint(key: String): Tint {
         val parts = prefs.getString(key, null)?.split(",")?.mapNotNull { it.toFloatOrNull() }
-        return if (parts?.size == 2) Tint(parts[0], parts[1]) else GraxearTint
+        return if (parts?.size == 2) Tint(parts[0], parts[1]) else GraxifyTint
     }
 
     private fun saveTint(key: String, tint: Tint) = prefs.edit().putString(key, "${tint.hue},${tint.chroma}").apply()
@@ -180,7 +180,7 @@ class Store(context: Context) {
 
     var lyricsOnline by mutableStateOf(prefs.getBoolean(Keys.LYRICS_ONLINE, true))
         private set
-    /** A folder (tree URI) the user opened to Graxear, for .lrc files; empty when there is none. */
+    /** A folder (tree URI) the user opened to Graxify, for .lrc files; empty when there is none. */
     var lyricsFolder by mutableStateOf(prefs.getString(Keys.LYRICS_FOLDER, null) ?: "")
         private set
     /** Names the user gave to headphones and other sound devices, by [AudioOutput.key]. */

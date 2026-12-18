@@ -34,10 +34,10 @@ class YouTubeTest {
         assertEquals(null to "Kali Kedua (Acoustic)", YouTube.splitVideoTitle("Kali Kedua (Acoustic)"))
     }
 
-    /** Talks to YouTube for real; runs only when GRAXEAR_LIVE_YT is set (in CI). */
+    /** Talks to YouTube for real; runs only when GRAXIFY_LIVE_YT is set (in CI). */
     @Test
     fun searchesAndStreams() {
-        assumeTrue(System.getenv("GRAXEAR_LIVE_YT") != null)
+        assumeTrue(System.getenv("GRAXIFY_LIVE_YT") != null)
         val results = YouTube.search("Raisa Kali Kedua")
         println("Search: " + results.songs.take(5).joinToString { "${it.title} – ${it.artist} (${it.durationMs / 1000}s) ${it.coverId}" })
         assertTrue("no songs found", results.songs.isNotEmpty())

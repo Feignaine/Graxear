@@ -1,4 +1,4 @@
-/* Graxear: dark interface with a lime accent, matching the Windows and Android versions. */
+/* Graxify: dark interface with a lime accent, matching the Windows and Android versions. */
 
 @define-color gx_bg #111315;
 @define-color gx_panel #171a1d;
@@ -15,7 +15,7 @@
 @define-color theme_selected_bg_color @gx_lime_dark;
 @define-color theme_selected_fg_color @gx_text;
 
-/* Graxear's style sheet only applies inside Graxear, so common widgets are styled here too:
+/* Graxify's style sheet only applies inside Graxify, so common widgets are styled here too:
    the program then looks the same on every desktop theme, light or dark. */
 
 window, dialog, messagedialog, .background {

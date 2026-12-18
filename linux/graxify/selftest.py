@@ -1,4 +1,4 @@
-"""Automatic check of the whole program, used by the build (GRAXEAR_SELFTEST=<folder for results>).
+"""Automatic check of the whole program, used by the build (GRAXIFY_SELFTEST=<folder for results>).
 
 Drives the real window: waits for the scan, opens pages, plays songs (gapless join, ReplayGain, equalizer,
 seeking), talks to the MPRIS interface over D-Bus, makes a playlist, switches language, and saves a
@@ -88,7 +88,7 @@ class SelfTest:
 
     def run(self):
         app = self.app
-        expected = int(os.environ.get("GRAXEAR_SELFTEST_EXPECT", "0"))
+        expected = int(os.environ.get("GRAXIFY_SELFTEST_EXPECT", "0"))
         for _ in range(300):
             if not app.scanning and len(app.library.tracks) >= max(1, expected):
                 break
@@ -105,7 +105,7 @@ class SelfTest:
         mp3 = titles.get("City Lights")
         self.check("MP3 tags read", mp3 is not None and mp3.codec == "MP3" and mp3.album == "Night Drive" and mp3.track == 2,
                    mp3.to_dict() if mp3 else "")
-        self.check("albums grouped", len(library.albums) == int(os.environ.get("GRAXEAR_SELFTEST_ALBUMS", "0")),
+        self.check("albums grouped", len(library.albums) == int(os.environ.get("GRAXIFY_SELFTEST_ALBUMS", "0")),
                    [(a.title, a.artist, len(a.tracks)) for a in library.albums])
         win = app.window
         win.resize(1400, 820)

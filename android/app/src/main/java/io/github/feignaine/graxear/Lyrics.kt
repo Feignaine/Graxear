@@ -173,7 +173,7 @@ class LyricsRepository(private val context: Context, private val store: Store) {
         null
     }
 
-    /** "Song.lrc" next to "Song.flac". Newer Android versions hide such files unless the user opens the folder to Graxear. */
+    /** "Song.lrc" next to "Song.flac". Newer Android versions hide such files unless the user opens the folder to Graxify. */
     private fun sideFile(song: Song): String? {
         val lrcPath = song.path.substringBeforeLast('.') + ".lrc"
         try {

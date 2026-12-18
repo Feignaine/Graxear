@@ -2,7 +2,7 @@ import sys
 
 if "--version" in sys.argv[1:]:
     from . import VERSION
-    print("Graxear " + VERSION)
+    print("Graxify " + VERSION)
     sys.exit(0)
 
 from .check import missing, report  # noqa: E402

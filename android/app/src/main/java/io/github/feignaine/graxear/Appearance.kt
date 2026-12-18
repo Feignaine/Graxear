@@ -56,8 +56,8 @@ fun AppearanceScreen(state: AppState) {
                 }
             })
             // Colours from the wallpaper ("Monet", Material You) need Android 12.
-            val colors = listOfNotNull("graxear", "wallpaper".takeIf { wallpaperColorsAvailable }, "cover", "custom")
-            val names = mapOf("graxear" to "Graxear", "wallpaper" to "Monet", "cover" to tr("colorCover"), "custom" to tr("colorCustom"))
+            val colors = listOfNotNull("graxify", "wallpaper".takeIf { wallpaperColorsAvailable }, "cover", "custom")
+            val names = mapOf("graxify" to "Graxify", "wallpaper" to "Monet", "cover" to tr("colorCover"), "custom" to tr("colorCustom"))
             val hint = when (store.themeColor) {
                 "wallpaper" -> tr("colorWallpaperHint")
                 "cover" -> tr("colorCoverHint")

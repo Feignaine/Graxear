@@ -13,7 +13,7 @@ class LyricsTest {
     private val lrc = "[ar:Someone]\r\n[00:01.50]Satu\r\n[00:04]Dua\r\n[00:03.5][00:09.250]Reff\r\n[01:02:30]<01:02.30>Kata <01:03.00>demi kata"
 
     private fun readTags(bytes: ByteArray): String? {
-        val file = File.createTempFile("graxear", ".bin")
+        val file = File.createTempFile("graxify", ".bin")
         try {
             file.writeBytes(bytes)
             return file.inputStream().channel.use { TagLyrics.read(it) }
@@ -81,9 +81,9 @@ class LyricsTest {
         assertNull(readTags(ByteArray(5000) { (it * 7).toByte() }))
     }
 
-    /** Files made by ffmpeg, in the folder GRAXEAR_TEST_MEDIA (set by the GitHub workflow). */
+    /** Files made by ffmpeg, in the folder GRAXIFY_TEST_MEDIA (set by the GitHub workflow). */
     @Test fun readsRealFiles() {
-        val files = System.getenv("GRAXEAR_TEST_MEDIA")?.let { File(it).listFiles() }
+        val files = System.getenv("GRAXIFY_TEST_MEDIA")?.let { File(it).listFiles() }
         assumeTrue(files != null)
         assertEquals(setOf("flac", "mp3", "m4a", "ogg", "opus"), files!!.map { it.extension }.toSet())
         val expected = listOf(1000L, 3000L, 5500L)

@@ -1,9 +1,9 @@
-Graxear includes the following third-party software.
+Graxify includes the following third-party software.
 
 ================================================================================
 NAudio 1.10.0
 https://github.com/naudio/NAudio
-Built into Graxear.exe (and in lib\NAudio.dll in the source code).
+Built into Graxify.exe (and in lib\NAudio.dll in the source code).
 ================================================================================
 
 Copyright 2020 Mark Heath
@@ -26,7 +26,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-Online services used by Graxear (only while Discord Rich Presence is on)
+Online services used by Graxify (only while Discord Rich Presence is on)
 ================================================================================
 
 - Discord Rich Presence talks to the Discord desktop app on your own PC.
@@ -34,14 +34,14 @@ Online services used by Graxear (only while Discord Rich Presence is on)
 - Covers that exist only inside your music files are uploaded to
   freeimage.host so Discord can show them.
 
-Graxear is not affiliated with or endorsed by Discord, Apple, Deezer, Spotify,
+Graxify is not affiliated with or endorsed by Discord, Apple, Deezer, Spotify,
 YouTube or freeimage.host.
 
 Linux version
 -------------
-The Linux version (the "linux" folder and the .deb / .rpm / .tar.gz downloads) contains only Graxear's own
+The Linux version (the "linux" folder and the .deb / .rpm / .tar.gz downloads) contains only Graxify's own
 code and icons. It uses these libraries from the user's Linux distribution, which are not included in
-Graxear's files:
+Graxify's files:
   - GTK 3 and PyGObject (GNU LGPL 2.1 or later)
   - GStreamer and its plugins (GNU LGPL 2.1 or later)
   - Mutagen (GNU GPL 2.0 or later), https://github.com/quodlibet/mutagen

@@ -132,10 +132,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-const val ProjectUrl = "https://github.com/Feignaine/Graxear"
+const val ProjectUrl = "https://github.com/Feignaine/Graxify"
 
 @Composable
-fun GraxearApp(state: AppState) {
+fun GraxifyApp(state: AppState) {
     CompositionLocalProvider(LocalLang provides state.store.language) {
         val context = LocalContext.current
         val audioPermission =
@@ -220,7 +220,7 @@ fun PermissionScreen(asked: Boolean, onAllow: () -> Unit, onOnline: () -> Unit, 
         Centered {
             Icon(Icons.Filled.LibraryMusic, contentDescription = null, tint = GxLime, modifier = Modifier.size(72.dp))
             Spacer(Modifier.height(20.dp))
-            Text("Graxear", color = GxText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Graxify", color = GxText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
             Text(tr("permissionTitle"), color = GxText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Text(tr("permissionMessage"), color = GxMuted, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
@@ -240,7 +240,7 @@ fun PermissionScreen(asked: Boolean, onAllow: () -> Unit, onOnline: () -> Unit, 
 fun HomeScreen(state: AppState) {
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
-        TopBar("Graxear", state, back = false) {
+        TopBar("Graxify", state, back = false) {
             IconButton(onClick = { state.open(Screen.Search) }) { Icon(Icons.Filled.Search, contentDescription = tr("search")) }
             IconButton(onClick = { state.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = tr("settings")) }
         }
@@ -1019,7 +1019,7 @@ fun SettingsScreen(state: AppState) {
             })
 
             SectionHeading(tr("about"))
-            SettingRow("Graxear " + BuildConfig.VERSION_NAME, tr("aboutHint"), trailing = {
+            SettingRow("Graxify " + BuildConfig.VERSION_NAME, tr("aboutHint"), trailing = {
                 OutlinedButton(onClick = {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ProjectUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }) { Text("GitHub", color = GxText) }

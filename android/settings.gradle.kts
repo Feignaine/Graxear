@@ -14,5 +14,5 @@ dependencyResolutionManagement {
         maven(url = "https://jitpack.io")
     }
 }
-rootProject.name = "Graxear"
+rootProject.name = "Graxify"
 include(":app")

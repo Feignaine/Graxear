@@ -10,7 +10,7 @@ import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-private val UserAgent = "Graxear/${BuildConfig.VERSION_NAME} (Android; +https://github.com/Feignaine/Graxear)"
+private val UserAgent = "Graxify/${BuildConfig.VERSION_NAME} (Android; +https://github.com/Feignaine/Graxify)"
 
 /** 64-bit FNV-1a, turned negative so it can never equal a (positive) Android media ID. */
 fun remoteId(text: String): Long {
@@ -44,7 +44,7 @@ fun httpGet(url: String, timeoutMs: Int = 15000): String {
 /** The password itself is never saved: only a salted token, which is what the Subsonic API asks for. */
 data class ServerConfig(val url: String, val user: String, val salt: String, val token: String) {
     private fun auth(): String =
-        "u=${enc(user)}&t=$token&s=$salt&v=1.16.1&c=Graxear&f=json"
+        "u=${enc(user)}&t=$token&s=$salt&v=1.16.1&c=Graxify&f=json"
 
     fun api(method: String, params: String = ""): String =
         "$url/rest/$method.view?${auth()}" + if (params.isEmpty()) "" else "&$params"

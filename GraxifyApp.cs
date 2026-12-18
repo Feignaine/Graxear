@@ -29,11 +29,11 @@ using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using Forms = System.Windows.Forms;
 
-[assembly: AssemblyTitle("Graxear")]
-[assembly: AssemblyProduct("Graxear")]
-[assembly: AssemblyDescription("Graxear music player")]
-[assembly: AssemblyCompany("Graxear")]
-[assembly: AssemblyCopyright("Copyright (c) 2026 Graxear contributors. MIT License.")]
+[assembly: AssemblyTitle("Graxify")]
+[assembly: AssemblyProduct("Graxify")]
+[assembly: AssemblyDescription("Graxify music player")]
+[assembly: AssemblyCompany("Graxify")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Graxify contributors. MIT License.")]
 [assembly: AssemblyVersion(AppInfo.Version + ".0")]
 [assembly: AssemblyFileVersion(AppInfo.Version + ".0")]
 [assembly: AssemblyInformationalVersion(AppInfo.Version)]
@@ -42,19 +42,23 @@ using Forms = System.Windows.Forms;
 
 internal static class AppInfo
 {
-    public const string Version = "1.2.1";
+    public const string Version = "1.3.0";
     // The project's home page (GitHub). Empty hides the link in Settings.
-    public const string ProjectUrl = "https://github.com/Feignaine/Graxear";
+    public const string ProjectUrl = "https://github.com/Feignaine/Graxify";
 
-    // Portable mode: a "portable.txt" file or a "Graxear-data" folder next to Graxear.exe keeps all settings
-    // there (for a USB stick). Otherwise they live in %LOCALAPPDATA%\Graxear.
+    // Portable mode: a "portable.txt" file or a "Graxify-data" folder next to Graxify.exe keeps all settings
+    // there (for a USB stick). Otherwise they live in %LOCALAPPDATA%\Graxify.
     public static readonly bool Portable;
     public static readonly string DataDirectory;
 
     static AppInfo()
     {
         string exeDirectory = AppDomain.CurrentDomain.BaseDirectory;
-        string portableDirectory = System.IO.Path.Combine(exeDirectory, "Graxear-data");
+        string portableDirectory = System.IO.Path.Combine(exeDirectory, "Graxify-data");
+        // Graxify was called Graxear before 1.3.0: settings saved under the old name are copied over once.
+        // The old folder is left as it was.
+        CopyOldData(System.IO.Path.Combine(exeDirectory, "Graxear-data"), portableDirectory);
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         bool wanted = Directory.Exists(portableDirectory)
             || File.Exists(System.IO.Path.Combine(exeDirectory, "portable.txt"))
             || File.Exists(System.IO.Path.Combine(exeDirectory, "portable"));
@@ -65,9 +69,36 @@ internal static class AppInfo
         }
         else
         {
-            DataDirectory = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Graxear");
+            DataDirectory = System.IO.Path.Combine(localAppData, "Graxify");
+            CopyOldData(System.IO.Path.Combine(localAppData, "Graxear"), DataDirectory);
         }
+    }
+
+    private static void CopyOldData(string oldDirectory, string newDirectory)
+    {
+        if (Directory.Exists(newDirectory) || !Directory.Exists(oldDirectory)) return;
+        string temporary = newDirectory + ".copying";
+        try
+        {
+            if (Directory.Exists(temporary)) Directory.Delete(temporary, true);
+            CopyFolder(oldDirectory, temporary);
+            Directory.Move(temporary, newDirectory);
+        }
+        catch (Exception)
+        {
+            // Starting fresh is better than not starting; the old settings are still there.
+            try { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); }
+            catch (Exception) { }
+        }
+    }
+
+    private static void CopyFolder(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (string file in Directory.GetFiles(from))
+            File.Copy(file, System.IO.Path.Combine(to, System.IO.Path.GetFileName(file)));
+        foreach (string folder in Directory.GetDirectories(from))
+            CopyFolder(folder, System.IO.Path.Combine(to, System.IO.Path.GetFileName(folder)));
     }
 
     private static bool CanWriteTo(string directory)
@@ -731,7 +762,7 @@ internal static class TagReader
 }
 
 // ───────────────────────────── Native FLAC decoder ─────────────────────────────
-// Graxear decodes FLAC itself (like foobar2000) instead of using Windows' decoder, which can freeze after a seek.
+// Graxify decodes FLAC itself (like foobar2000) instead of using Windows' decoder, which can freeze after a seek.
 // Output is 32-bit float, which holds 16- and 24-bit samples exactly, so playback stays bit-perfect.
 
 internal sealed class FlacBitReader
@@ -2616,7 +2647,7 @@ internal static class OnlineCovers
         System.Net.HttpWebRequest request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
         request.Timeout = 8000;
         request.ReadWriteTimeout = 8000;
-        request.UserAgent = "Graxear";
+        request.UserAgent = "Graxify";
         using (System.Net.WebResponse response = request.GetResponse())
         using (Stream stream = response.GetResponseStream())
             return new DataContractJsonSerializer(typeof(T)).ReadObject(stream) as T;
@@ -2769,11 +2800,11 @@ internal static class CoverUploader
     private static string Upload(byte[] jpeg)
     {
         System.Net.ServicePointManager.SecurityProtocol |= (System.Net.SecurityProtocolType)3072;  // TLS 1.2
-        string boundary = "----Graxear" + Guid.NewGuid().ToString("N");
+        string boundary = "----Graxify" + Guid.NewGuid().ToString("N");
         System.Net.HttpWebRequest request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(Endpoint);
         request.Method = "POST";
         request.ContentType = "multipart/form-data; boundary=" + boundary;
-        request.UserAgent = "Graxear";
+        request.UserAgent = "Graxify";
         request.Timeout = 30000;
         request.ReadWriteTimeout = 30000;
         using (MemoryStream body = new MemoryStream())
@@ -3136,7 +3167,7 @@ internal static class Theme
 
 // ───────────────────────────── Application entry ─────────────────────────────
 
-internal static class GraxearApp
+internal static class GraxifyApp
 {
     [STAThread]
     private static void Main()
@@ -3157,7 +3188,7 @@ internal static class GraxearApp
     private static Assembly ResolveEmbeddedAssembly(object sender, ResolveEventArgs args)
     {
         if (new AssemblyName(args.Name).Name != "NAudio") return null;
-        using (Stream stream = typeof(GraxearApp).Assembly.GetManifestResourceStream("NAudio.dll"))
+        using (Stream stream = typeof(GraxifyApp).Assembly.GetManifestResourceStream("NAudio.dll"))
         {
             if (stream == null) return null;
             byte[] data = new byte[stream.Length];
@@ -3210,7 +3241,7 @@ internal sealed partial class PlayerWindow : Window
     private string viewMode = "albums";
 
     // Discord Rich Presence
-    // Graxear's own Discord application ("Listening to Graxear"). Works for every Discord account; a different ID
+    // Graxify's own Discord application ("Listening to Graxify"). Works for every Discord account; a different ID
     // can still be set from the Discord menu.
     private const string DefaultDiscordAppId = "1583096438135717981";
     private static readonly DateTime UnixEpoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -3233,7 +3264,7 @@ internal sealed partial class PlayerWindow : Window
     private DateTime discordWaitSince;
 
     // Playlists
-    private const string TrackDragFormat = "GraxearTracks";
+    private const string TrackDragFormat = "GraxifyTracks";
     private readonly Dictionary<string, Track> trackByPath = new Dictionary<string, Track>(StringComparer.OrdinalIgnoreCase);
     private readonly List<PlaylistData> playlists = new List<PlaylistData>();
     private PlaylistData currentPlaylist;
@@ -3468,7 +3499,7 @@ internal sealed partial class PlayerWindow : Window
         engine.Ended += HandlePlaybackEnded;
         engine.Failed += HandlePlaybackFailed;
 
-        Title = "Graxear";
+        Title = "Graxify";
         Rect workArea = SystemParameters.WorkArea;
         Width = Math.Min(1440, workArea.Width - 40);
         Height = Math.Min(880, workArea.Height - 30);
@@ -3525,7 +3556,7 @@ internal sealed partial class PlayerWindow : Window
     {
         try
         {
-            using (Stream stream = typeof(GraxearApp).Assembly.GetManifestResourceStream("AppIcon.ico"))
+            using (Stream stream = typeof(GraxifyApp).Assembly.GetManifestResourceStream("AppIcon.ico"))
             {
                 if (stream == null) return null;
                 BitmapDecoder decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
@@ -3725,7 +3756,7 @@ internal sealed partial class PlayerWindow : Window
             brand.Children.Add(brandIcon);
         }
         StackPanel brandText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        brandText.Children.Add(MakeText("GRAXEAR", 15, "#F3F4F4", FontWeights.Bold));
+        brandText.Children.Add(MakeText("GRAXIFY", 15, "#F3F4F4", FontWeights.Bold));
         brandSubtitle = MakeText("", 9, "#7C858B", null);
         brandText.Children.Add(brandSubtitle);
         brand.Children.Add(brandText);
@@ -5147,7 +5178,7 @@ internal sealed partial class PlayerWindow : Window
             site = MakeSettingsAction("GitHub", false);
             site.Click += delegate { OpenUrl(AppInfo.ProjectUrl); };
         }
-        AddSettingsRow("Graxear " + AppInfo.Version, T("settingsAboutHint"), site);
+        AddSettingsRow("Graxify " + AppInfo.Version, T("settingsAboutHint"), site);
         Button data = MakeSettingsAction(T("settingsOpen"), false);
         data.Click += delegate
         {
@@ -6055,13 +6086,13 @@ internal sealed partial class PlayerWindow : Window
     {
         Dictionary<string, string> en = new Dictionary<string, string>
         {
-            { "windowTitle", "Graxear · Music player" }, { "brandSubtitle", "HI-FI LOCAL AUDIO" },
+            { "windowTitle", "Graxify · Music player" }, { "brandSubtitle", "HI-FI LOCAL AUDIO" },
             { "sidebarHeading", "LIBRARY" }, { "library", "♫    All music" }, { "favorites", "♡    Favorites" },
             { "queueHeading", "QUEUE" }, { "queueEmpty", "Empty. Right-click songs and choose Play next or Add to queue." },
             { "queueMore", "+ {0} more" }, { "clearQueue", "✕  Clear queue" },
             { "audioHeading", "AUDIO" },
             { "outputShared", "Output · WASAPI shared" }, { "outputExclusive", "Output · WASAPI exclusive" },
-            { "outputTip", "Exclusive mode sends audio straight to the sound card without Windows mixing (bit-perfect). Other apps go silent while Graxear plays." },
+            { "outputTip", "Exclusive mode sends audio straight to the sound card without Windows mixing (bit-perfect). Other apps go silent while Graxify plays." },
             { "gainOff", "ReplayGain · off" }, { "gainTrack", "ReplayGain · track" }, { "gainAlbum", "ReplayGain · album" },
             { "gainTip", "Evens out loudness between songs using REPLAYGAIN tags." },
             { "gaplessOn", "Gapless · on" }, { "gaplessOff", "Gapless · off" },
@@ -6080,8 +6111,8 @@ internal sealed partial class PlayerWindow : Window
             { "discordAppIdMenu", "Application ID…" },
             { "discordPortal", "Open the Discord Developer Portal" },
             { "discordIdTitle", "Discord Application ID" },
-            { "discordIdMessage", "Discord shows \"Listening to\" plus the name of a Discord application. Create one named Graxear in the Discord Developer Portal (New Application), then copy the Application ID from its General Information page. It is filled in here by itself." },
-            { "discordIdMessageSetup", "One-time setup. The Discord Developer Portal just opened in your browser (sign in with your Discord account if asked):\n\n1.  Click New Application, name it Graxear, and click Create.\n2.  Click Copy under Application ID.\n3.  Come back here: the ID fills in by itself. Click Save." },
+            { "discordIdMessage", "Discord shows \"Listening to\" plus the name of a Discord application. Create one named Graxify in the Discord Developer Portal (New Application), then copy the Application ID from its General Information page. It is filled in here by itself." },
+            { "discordIdMessageSetup", "One-time setup. The Discord Developer Portal just opened in your browser (sign in with your Discord account if asked):\n\n1.  Click New Application, name it Graxify, and click Create.\n2.  Click Copy under Application ID.\n3.  Come back here: the ID fills in by itself. Click Save." },
             { "discordIdSave", "Save" },
             { "discordSpotify", "Find on Spotify" }, { "discordYouTube", "Find on YouTube" },
             { "settingsTip", "Settings (Ctrl+,)" }, { "settingsTitle", "Settings" },
@@ -6107,7 +6138,7 @@ internal sealed partial class PlayerWindow : Window
             { "settingsDiscordButtons", "\"Find on Spotify / YouTube\" buttons" },
             { "settingsDiscordButtonsHint", "Buttons under your status that search for the song. Other people see them; you don't." },
             { "settingsChange", "Change…" }, { "settingsUseBuiltIn", "Use built-in" },
-            { "settingsBuiltInId", "Built-in Graxear app ({0}): shows as \"Listening to Graxear\"." },
+            { "settingsBuiltInId", "Built-in Graxify app ({0}): shows as \"Listening to Graxify\"." },
             { "settingsCustomId", "Your own Discord application: {0}" },
             { "settingsAbout", "ABOUT" },
             { "settingsAboutHint", "Free, open-source music player for Windows (MIT License). Audio by NAudio. Not affiliated with Discord." },
@@ -6145,7 +6176,7 @@ internal sealed partial class PlayerWindow : Window
             { "exclusiveFallback", "Exclusive mode unavailable for this format, using shared" },
             { "gainApplied", "ReplayGain {0} dB" }, { "gainNone", "ReplayGain · no tags" }, { "gainDisabled", "ReplayGain · off" },
             { "unknownArtist", "Unknown artist" }, { "unknownAlbum", "Unknown album" },
-            { "miniTitle", "GRAXEAR" }, { "miniReady", "Ready when you are" },
+            { "miniTitle", "GRAXIFY" }, { "miniReady", "Ready when you are" },
             { "playTip", "Play or pause (Space)" }, { "folderTip", "Add a music folder (Ctrl+O)" },
             { "trackTip", "Double-click to play · right-click for more" }, { "languageTip", "Change interface language" },
             { "shuffleTip", "Shuffle" }, { "previousTip", "Previous (Ctrl+Left)" }, { "nextTip", "Next (Ctrl+Right)" },
@@ -6195,13 +6226,13 @@ internal sealed partial class PlayerWindow : Window
         };
         Dictionary<string, string> id = new Dictionary<string, string>
         {
-            { "windowTitle", "Graxear · Pemutar musik" }, { "brandSubtitle", "AUDIO LOKAL HI-FI" },
+            { "windowTitle", "Graxify · Pemutar musik" }, { "brandSubtitle", "AUDIO LOKAL HI-FI" },
             { "sidebarHeading", "PUSTAKA" }, { "library", "♫    Semua musik" }, { "favorites", "♡    Favorit" },
             { "queueHeading", "ANTREAN" }, { "queueEmpty", "Kosong. Klik kanan lagu lalu pilih Putar berikutnya atau Tambahkan ke antrean." },
             { "queueMore", "+ {0} lagi" }, { "clearQueue", "✕  Kosongkan antrean" },
             { "audioHeading", "AUDIO" },
             { "outputShared", "Output · WASAPI bersama" }, { "outputExclusive", "Output · WASAPI eksklusif" },
-            { "outputTip", "Mode eksklusif mengirim audio langsung ke kartu suara tanpa mixer Windows (bit-perfect). Aplikasi lain tidak bersuara selama Graxear memutar." },
+            { "outputTip", "Mode eksklusif mengirim audio langsung ke kartu suara tanpa mixer Windows (bit-perfect). Aplikasi lain tidak bersuara selama Graxify memutar." },
             { "gainOff", "ReplayGain · mati" }, { "gainTrack", "ReplayGain · per lagu" }, { "gainAlbum", "ReplayGain · per album" },
             { "gainTip", "Menyamakan kerasnya suara antar lagu memakai tag REPLAYGAIN." },
             { "gaplessOn", "Gapless · aktif" }, { "gaplessOff", "Gapless · mati" },
@@ -6220,8 +6251,8 @@ internal sealed partial class PlayerWindow : Window
             { "discordAppIdMenu", "Application ID…" },
             { "discordPortal", "Buka Discord Developer Portal" },
             { "discordIdTitle", "Application ID Discord" },
-            { "discordIdMessage", "Discord menampilkan \"Listening to\" ditambah nama aplikasi Discord. Buat aplikasi bernama Graxear di Discord Developer Portal (New Application), lalu salin Application ID dari halaman General Information. ID-nya akan terisi sendiri di sini." },
-            { "discordIdMessageSetup", "Setup sekali saja. Discord Developer Portal baru saja terbuka di browser (login dengan akun Discord-mu kalau diminta):\n\n1.  Klik New Application, beri nama Graxear, lalu Create.\n2.  Klik Copy di bawah Application ID.\n3.  Kembali ke sini: ID-nya terisi sendiri. Klik Simpan." },
+            { "discordIdMessage", "Discord menampilkan \"Listening to\" ditambah nama aplikasi Discord. Buat aplikasi bernama Graxify di Discord Developer Portal (New Application), lalu salin Application ID dari halaman General Information. ID-nya akan terisi sendiri di sini." },
+            { "discordIdMessageSetup", "Setup sekali saja. Discord Developer Portal baru saja terbuka di browser (login dengan akun Discord-mu kalau diminta):\n\n1.  Klik New Application, beri nama Graxify, lalu Create.\n2.  Klik Copy di bawah Application ID.\n3.  Kembali ke sini: ID-nya terisi sendiri. Klik Simpan." },
             { "discordIdSave", "Simpan" },
             { "discordSpotify", "Cari di Spotify" }, { "discordYouTube", "Cari di YouTube" },
             { "settingsTip", "Pengaturan (Ctrl+,)" }, { "settingsTitle", "Pengaturan" },
@@ -6247,7 +6278,7 @@ internal sealed partial class PlayerWindow : Window
             { "settingsDiscordButtons", "Tombol \"Cari di Spotify / YouTube\"" },
             { "settingsDiscordButtonsHint", "Tombol di bawah status yang mencari lagu tersebut. Orang lain bisa melihatnya; kamu sendiri tidak." },
             { "settingsChange", "Ganti…" }, { "settingsUseBuiltIn", "Pakai bawaan" },
-            { "settingsBuiltInId", "Aplikasi Graxear bawaan ({0}): tampil sebagai \"Listening to Graxear\"." },
+            { "settingsBuiltInId", "Aplikasi Graxify bawaan ({0}): tampil sebagai \"Listening to Graxify\"." },
             { "settingsCustomId", "Aplikasi Discord milikmu: {0}" },
             { "settingsAbout", "TENTANG" },
             { "settingsAboutHint", "Pemutar musik gratis dan open source untuk Windows (Lisensi MIT). Audio memakai NAudio. Tidak berafiliasi dengan Discord." },
@@ -6285,7 +6316,7 @@ internal sealed partial class PlayerWindow : Window
             { "exclusiveFallback", "Mode eksklusif tidak tersedia untuk format ini, memakai mode bersama" },
             { "gainApplied", "ReplayGain {0} dB" }, { "gainNone", "ReplayGain · tidak ada tag" }, { "gainDisabled", "ReplayGain · mati" },
             { "unknownArtist", "Artis tidak diketahui" }, { "unknownAlbum", "Album tidak diketahui" },
-            { "miniTitle", "GRAXEAR" }, { "miniReady", "Siap memutar musik" },
+            { "miniTitle", "GRAXIFY" }, { "miniReady", "Siap memutar musik" },
             { "playTip", "Putar atau jeda (Spasi)" }, { "folderTip", "Tambahkan folder musik (Ctrl+O)" },
             { "trackTip", "Klik dua kali untuk memutar · klik kanan untuk opsi lain" }, { "languageTip", "Ganti bahasa antarmuka" },
             { "shuffleTip", "Acak urutan" }, { "previousTip", "Sebelumnya (Ctrl+Kiri)" }, { "nextTip", "Berikutnya (Ctrl+Kanan)" },
@@ -7175,7 +7206,7 @@ internal sealed partial class PlayerWindow : Window
             return;
         }
 
-        Title = currentTrack.Title + " — " + currentTrack.Artist + "  ·  Graxear";
+        Title = currentTrack.Title + " — " + currentTrack.Artist + "  ·  Graxify";
         nowTitle.Text = currentTrack.Title;
         nowArtist.Text = currentTrack.Artist;
         nowAlbum.Text = currentTrack.Year > 0 ? currentTrack.Album + " (" + currentTrack.Year + ")" : currentTrack.Album;
@@ -7410,7 +7441,7 @@ internal sealed partial class PlayerWindow : Window
         {
             MessageBox.Show(
                 "Pustaka tersimpan tidak dapat dibaca / Could not read saved library:\r\n\r\n" + ex.Message,
-                "Graxear",
+                "Graxify",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             state = new PlayerState();

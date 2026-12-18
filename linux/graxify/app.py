@@ -1,4 +1,4 @@
-"""The Graxear application and its main window."""
+"""The Graxify application and its main window."""
 
 import os
 import sys
@@ -9,10 +9,10 @@ import types
 
 def main(argv):
     from gi.repository import GLib, Gst
-    GLib.set_prgname("graxear")
-    GLib.set_application_name("Graxear")
+    GLib.set_prgname("graxify")
+    GLib.set_application_name("Graxify")
     Gst.init(None)
-    app = GraxearApplication()
+    app = GraxifyApplication()
     return app.run(argv)
 
 
@@ -58,14 +58,14 @@ def load_css():
     try:
         provider.load_from_path(path)
     except GLib.Error as error:
-        sys.stderr.write("Graxear: style sheet not loaded: %s\n" % error)
+        sys.stderr.write("Graxify: style sheet not loaded: %s\n" % error)
         return
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
 
 # ───────────────────────────── Application ─────────────────────────────
 
-class GraxearApplication(Gtk.Application):
+class GraxifyApplication(Gtk.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.window = None
@@ -120,7 +120,7 @@ class GraxearApplication(Gtk.Application):
             self.started = True
             if self.settings["folders"]:
                 self.rescan()
-            selftest = os.environ.get("GRAXEAR_SELFTEST")
+            selftest = os.environ.get("GRAXIFY_SELFTEST")
             if selftest:
                 from .selftest import SelfTest
                 SelfTest(self, selftest).start()
@@ -226,7 +226,7 @@ class GraxearApplication(Gtk.Application):
             try:
                 tracks = scan(folders, known, progress=lambda n: GLib.idle_add(self._scan_progress, n))
             except Exception as error:  # a broken folder must never stop the program
-                sys.stderr.write("Graxear: scan failed: %s\n" % error)
+                sys.stderr.write("Graxify: scan failed: %s\n" % error)
                 tracks = list(known.values())
             save_cache(library_file, tracks)
             GLib.idle_add(self._scanned, tracks)
@@ -416,7 +416,7 @@ class GraxearApplication(Gtk.Application):
 
 class MainWindow(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Graxear")
+        super().__init__(application=app, title="Graxify")
         self.app = app
         self.settings = app.settings
         self.player = app.player
@@ -511,7 +511,7 @@ class MainWindow(Gtk.ApplicationWindow):
         if icon:
             pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon, 34, 34, True)
             logo.pack_start(Gtk.Image.new_from_pixbuf(pixbuf), False, False, 0)
-        logo.pack_start(label("Graxear", "gx-logo"), False, False, 0)
+        logo.pack_start(label("Graxify", "gx-logo"), False, False, 0)
         box.pack_start(logo, False, False, 0)
 
         self.nav = Gtk.ListBox()
@@ -1378,7 +1378,7 @@ class MainWindow(Gtk.ApplicationWindow):
             self.np_cover.set_from_pixbuf(placeholder(60, 6))
             self.favorite_button.set_sensitive(False)
             self.seek.set_sensitive(False)
-            self.set_title("Graxear")
+            self.set_title("Graxify")
             return
         self.seek.set_sensitive(True)
         self.np_title.set_text(track.name)

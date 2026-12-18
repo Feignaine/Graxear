@@ -1,8 +1,9 @@
-"""Where Graxear keeps its files, and the settings / favorites / playlists saved between runs."""
+"""Where Graxify keeps its files, and the settings / favorites / playlists saved between runs."""
 
 import json
 import locale
 import os
+import shutil
 import uuid
 
 from gi.repository import GLib
@@ -25,14 +26,28 @@ def _writable(directory):
         return False
 
 
+def _copy_old(old, new):
+    """Graxify was called Graxear before 1.3.0: copies settings saved under the old name once (the old folder stays)."""
+    if os.path.exists(new) or not os.path.isdir(old):
+        return
+    temporary = new + ".copying"
+    try:
+        shutil.rmtree(temporary, ignore_errors=True)
+        shutil.copytree(old, temporary)
+        os.rename(temporary, new)
+    except OSError:
+        shutil.rmtree(temporary, ignore_errors=True)
+
+
 class Paths:
-    """Normal install: ~/.config/graxear and ~/.cache/graxear. Portable (a portable.txt file or a
-    Graxear-data folder next to the program): everything in Graxear-data."""
+    """Normal install: ~/.config/graxify and ~/.cache/graxify. Portable (a portable.txt file or a
+    Graxify-data folder next to the program): everything in Graxify-data."""
 
     def __init__(self):
         program = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        override = os.environ.get("GRAXEAR_DATA_DIR")
-        portable_dir = os.path.join(program, "Graxear-data")
+        override = os.environ.get("GRAXIFY_DATA_DIR")
+        portable_dir = os.path.join(program, "Graxify-data")
+        _copy_old(os.path.join(program, "Graxear-data"), portable_dir)
         self.portable = False
         if override:
             self.data = override
@@ -42,8 +57,10 @@ class Paths:
             self.data = portable_dir
             self.cache = os.path.join(portable_dir, "cache")
         else:
-            self.data = os.path.join(_xdg("XDG_CONFIG_HOME", "~/.config"), "graxear")
-            self.cache = os.path.join(_xdg("XDG_CACHE_HOME", "~/.cache"), "graxear")
+            self.data = os.path.join(_xdg("XDG_CONFIG_HOME", "~/.config"), "graxify")
+            self.cache = os.path.join(_xdg("XDG_CACHE_HOME", "~/.cache"), "graxify")
+            _copy_old(os.path.join(_xdg("XDG_CONFIG_HOME", "~/.config"), "graxear"), self.data)
+            _copy_old(os.path.join(_xdg("XDG_CACHE_HOME", "~/.cache"), "graxear"), self.cache)
         os.makedirs(self.data, exist_ok=True)
         os.makedirs(self.cache, exist_ok=True)
         self.settings = os.path.join(self.data, "settings.json")

@@ -1,12 +1,12 @@
 # Build output (releases carry the built files)
-/Graxear.exe
+/Graxify.exe
 /obj/
 /dist/
 *.tmp
 *.new
 
 # Settings from running a portable dev build
-/Graxear-data/
+/Graxify-data/
 /portable.txt
 /portable
 __pycache__/

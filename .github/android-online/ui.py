@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drives Graxear on an emulator through adb and uiautomator, for the online test.
+"""Drives Graxify on an emulator through adb and uiautomator, for the online test.
 
   ui.py wait TEXT [SECONDS]     wait until TEXT is on screen
   ui.py tap TEXT [SECONDS] [last]  tap it (the lowest match on screen with "last")

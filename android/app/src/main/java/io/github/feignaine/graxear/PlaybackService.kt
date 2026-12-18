@@ -70,7 +70,7 @@ class PlaybackService : MediaSessionService() {
         // Streams (music server, radio): a clear user agent, and redirects between http and https are followed.
         // The user agent is a default header so YouTube streams can send their own.
         val http = DefaultHttpDataSource.Factory()
-            .setDefaultRequestProperties(mapOf("User-Agent" to "Graxear/${BuildConfig.VERSION_NAME} (Android; +$ProjectUrl)"))
+            .setDefaultRequestProperties(mapOf("User-Agent" to "Graxify/${BuildConfig.VERSION_NAME} (Android; +$ProjectUrl)"))
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15000)
             .setReadTimeoutMs(20000)
@@ -214,7 +214,7 @@ class PlaybackService : MediaSessionService() {
 
     /**
      * "Keep playing during calls": a call in an app such as Discord or WhatsApp takes the audio focus, which
-     * pauses music. While such a call runs, Graxear plays without audio focus. Outside calls (and in normal phone
+     * pauses music. While such a call runs, Graxify plays without audio focus. Outside calls (and in normal phone
      * calls, where Android silences music anyway) other apps pause it as usual.
      */
     private fun checkCall() {

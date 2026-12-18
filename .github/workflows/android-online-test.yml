@@ -1,5 +1,5 @@
 # Tests streaming on an Android emulator: a Navidrome music server with three test songs runs on the host,
-# Graxear connects to it and plays an album, then plays an internet radio station and YouTube Music. See .github/android-online.
+# Graxify connects to it and plays an album, then plays an internet radio station and YouTube Music. See .github/android-online.
 name: Android online test
 
 on:
@@ -51,8 +51,8 @@ jobs:
       - name: Run the unit tests and build the release APK (shrunk by R8, signed with the debug key here)
         working-directory: android
         env:
-          GRAXEAR_TEST_MEDIA: ${{ github.workspace }}/tag-test
-          GRAXEAR_LIVE_YT: '1'
+          GRAXIFY_TEST_MEDIA: ${{ github.workspace }}/tag-test
+          GRAXIFY_LIVE_YT: '1'
         run: gradle testDebugUnitTest assembleRelease --no-daemon
 
       - name: Build the helper app that imitates a call
@@ -81,8 +81,8 @@ jobs:
           docker run -d --name navidrome -p 4533:4533 -v "$PWD/music:/music:ro" -e ND_LOGLEVEL=debug deluan/navidrome:latest
           for i in $(seq 1 60); do curl -sf http://localhost:4533/ping > /dev/null && break; sleep 1; done
           curl -sf -X POST -H 'Content-Type: application/json' \
-            -d '{"username":"graxear","password":"graxearTest1"}' http://localhost:4533/auth/createAdmin > /dev/null
-          api="u=graxear&p=graxearTest1&v=1.16.1&c=ci&f=json"
+            -d '{"username":"graxify","password":"graxifyTest1"}' http://localhost:4533/auth/createAdmin > /dev/null
+          api="u=graxify&p=graxifyTest1&v=1.16.1&c=ci&f=json"
           curl -sf "http://localhost:4533/rest/startScan.view?$api" > /dev/null || true
           for i in $(seq 1 60); do
             count=$(curl -sf "http://localhost:4533/rest/search3.view?$api&query=&songCount=50" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['subsonic-response'].get('searchResult3',{}).get('song',[])))" || echo 0)

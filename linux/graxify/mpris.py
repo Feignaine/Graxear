@@ -1,10 +1,10 @@
-"""MPRIS: lets the desktop (media keys, GNOME / KDE media controls, headset buttons, playerctl) control Graxear."""
+"""MPRIS: lets the desktop (media keys, GNOME / KDE media controls, headset buttons, playerctl) control Graxify."""
 
 import threading
 
 from gi.repository import Gio, GLib
 
-BUS_NAME = "org.mpris.MediaPlayer2.graxear"
+BUS_NAME = "org.mpris.MediaPlayer2.graxify"
 OBJECT_PATH = "/org/mpris/MediaPlayer2"
 
 INTERFACE_XML = """
@@ -87,7 +87,7 @@ class Mpris:
     # ── Values ──
 
     def _track_id(self):
-        return "/io/github/feignaine/graxear/track/%d" % max(self.player.index, 0)
+        return "/io/github/feignaine/graxify/track/%d" % max(self.player.index, 0)
 
     def _metadata(self):
         track = self.player.current
@@ -137,7 +137,7 @@ class Mpris:
                 "CanQuit": GLib.Variant("b", True),
                 "CanRaise": GLib.Variant("b", True),
                 "HasTrackList": GLib.Variant("b", False),
-                "Identity": GLib.Variant("s", "Graxear"),
+                "Identity": GLib.Variant("s", "Graxify"),
                 "DesktopEntry": GLib.Variant("s", self.desktop_id),
                 "SupportedUriSchemes": GLib.Variant("as", ["file"]),
                 "SupportedMimeTypes": GLib.Variant("as", ["audio/flac", "audio/mpeg", "audio/mp4", "audio/ogg", "audio/x-wav", "audio/opus"]),

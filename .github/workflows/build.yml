@@ -1,4 +1,4 @@
-# Builds Graxear on every push and pull request. Pushing a tag such as v1.0.1 also publishes a GitHub release
+# Builds Graxify on every push and pull request. Pushing a tag such as v1.0.1 also publishes a GitHub release
 # with the Windows installer and portable zip, the Android APK, the Linux packages and the checksums.
 name: Build
 
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Graxear.exe, the installer and the portable zip
+      - name: Build Graxify.exe, the installer and the portable zip
         shell: pwsh
         run: powershell -NoProfile -ExecutionPolicy Bypass -File package.ps1
 
@@ -26,14 +26,14 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          $version = [Diagnostics.FileVersionInfo]::GetVersionInfo("$PWD\Graxear.exe").ProductVersion
+          $version = [Diagnostics.FileVersionInfo]::GetVersionInfo("$PWD\Graxify.exe").ProductVersion
           if ("v$version" -ne "${{ github.ref_name }}") {
-            throw "Tag ${{ github.ref_name }} does not match AppInfo.Version $version in GraxearApp.cs."
+            throw "Tag ${{ github.ref_name }} does not match AppInfo.Version $version in GraxifyApp.cs."
           }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: graxear-windows
+          name: graxify-windows
           path: dist/*
 
       - name: Publish the release
@@ -48,7 +48,7 @@ jobs:
             # The release already exists (made by hand): just replace its files.
             gh release upload "${{ github.ref_name }}" $files --clobber
           } else {
-            gh release create "${{ github.ref_name }}" $files --title "Graxear ${{ github.ref_name }}" --generate-notes
+            gh release create "${{ github.ref_name }}" $files --title "Graxify ${{ github.ref_name }}" --generate-notes
           }
           if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed.' }
 
@@ -77,31 +77,31 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/graxear-release.p12"
-            echo "GRAXEAR_KEYSTORE=$RUNNER_TEMP/graxear-release.p12" >> "$GITHUB_ENV"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/graxify-release.p12"
+            echo "GRAXIFY_KEYSTORE=$RUNNER_TEMP/graxify-release.p12" >> "$GITHUB_ENV"
             # The key's alias, whatever the tool that made the keystore called it.
-            alias=$(keytool -list -storetype pkcs12 -keystore "$RUNNER_TEMP/graxear-release.p12" -storepass:env KEYSTORE_PASSWORD | grep PrivateKeyEntry | head -1 | cut -d, -f1)
-            echo "GRAXEAR_KEY_ALIAS=$alias" >> "$GITHUB_ENV"
+            alias=$(keytool -list -storetype pkcs12 -keystore "$RUNNER_TEMP/graxify-release.p12" -storepass:env KEYSTORE_PASSWORD | grep PrivateKeyEntry | head -1 | cut -d, -f1)
+            echo "GRAXIFY_KEY_ALIAS=$alias" >> "$GITHUB_ENV"
           else
             echo "No signing key secret: the APK is signed with a debug key."
           fi
 
       - name: Build the APK
         env:
-          GRAXEAR_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GRAXIFY_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: gradle assembleRelease --no-daemon --stacktrace
 
       - name: Name the APK
         run: |
           version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
           mkdir -p ../dist-android
-          cp app/build/outputs/apk/release/app-release.apk "../dist-android/Graxear-$version-android.apk"
-          cd ../dist-android && sha256sum *.apk > "Graxear-$version-android.apk.sha256" && cat *.sha256
+          cp app/build/outputs/apk/release/app-release.apk "../dist-android/Graxify-$version-android.apk"
+          cd ../dist-android && sha256sum *.apk > "Graxify-$version-android.apk.sha256" && cat *.sha256
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --print-certs *.apk | head -3
 
       - uses: actions/upload-artifact@v4
         with:
-          name: graxear-android
+          name: graxify-android
           path: dist-android/*
 
       - name: Add the APK to the release
@@ -127,7 +127,7 @@ jobs:
             x11-apps imagemagick rpm desktop-file-utils appstream
 
       - name: Check the code
-        run: python3 -m compileall -q linux/graxear
+        run: python3 -m compileall -q linux/graxify
 
       - name: Make test music
         run: python3 linux/tests/make_test_music.py "$RUNNER_TEMP/music"
@@ -135,13 +135,13 @@ jobs:
       - name: Self-test (the real window on a virtual screen)
         working-directory: linux
         run: |
-          data="$RUNNER_TEMP/graxear-data"
+          data="$RUNNER_TEMP/graxify-data"
           mkdir -p "$data"
           printf '{"folders": ["%s"], "language": "en"}' "$RUNNER_TEMP/music" > "$data/settings.json"
-          export GRAXEAR_DATA_DIR="$data" GRAXEAR_SELFTEST="$RUNNER_TEMP/selftest" GRAXEAR_SELFTEST_EXPECT=7 \
-            GRAXEAR_SELFTEST_ALBUMS=4 GRAXEAR_AUDIOSINK="fakesink sync=true"
+          export GRAXIFY_DATA_DIR="$data" GRAXIFY_SELFTEST="$RUNNER_TEMP/selftest" GRAXIFY_SELFTEST_EXPECT=7 \
+            GRAXIFY_SELFTEST_ALBUMS=4 GRAXIFY_AUDIOSINK="fakesink sync=true"
           mkdir -p "$RUNNER_TEMP/selftest"
-          timeout 300 dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" python3 -X faulthandler -m graxear 2>&1 | tee "$RUNNER_TEMP/selftest/log.txt" || true
+          timeout 300 dbus-run-session -- xvfb-run -a -s "-screen 0 1440x900x24" python3 -X faulthandler -m graxify 2>&1 | tee "$RUNNER_TEMP/selftest/log.txt" || true
           python3 - "$RUNNER_TEMP/selftest/results.json" <<'PY'
           import json, sys
           results = json.load(open(sys.argv[1]))
@@ -152,7 +152,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: graxear-linux-selftest
+          name: graxify-linux-selftest
           path: ${{ runner.temp }}/selftest
 
       - name: Build the .deb, .rpm and .tar.gz
@@ -160,41 +160,41 @@ jobs:
 
       - name: Validate the menu entry and the software-center data
         run: |
-          desktop-file-validate linux/data/io.github.feignaine.Graxear.desktop
-          appstreamcli validate --no-net --explain linux/data/io.github.feignaine.Graxear.metainfo.xml || true
+          desktop-file-validate linux/data/io.github.feignaine.Graxify.desktop
+          appstreamcli validate --no-net --explain linux/data/io.github.feignaine.Graxify.metainfo.xml || true
 
       - name: Install the .deb here and start it
         run: |
           sudo apt-get install -y -qq ./dist-linux/*.deb
-          graxear --version
+          graxify --version
           status=0
-          timeout 10 dbus-run-session -- xvfb-run -a env GRAXEAR_DATA_DIR="$RUNNER_TEMP/deb-data" GRAXEAR_AUDIOSINK=fakesink graxear || status=$?
+          timeout 10 dbus-run-session -- xvfb-run -a env GRAXIFY_DATA_DIR="$RUNNER_TEMP/deb-data" GRAXIFY_AUDIOSINK=fakesink graxify || status=$?
           echo "exit status $status (124 = still running after 10 s, as it should be)"
           test "$status" -eq 124
-          sudo apt-get remove -y -qq graxear
+          sudo apt-get remove -y -qq graxify
 
       - name: Install on Debian 12, Fedora 41 and Arch Linux
         run: |
           cat > "$RUNNER_TEMP/check.py" <<'PY'
           import sys
           sys.path.insert(0, sys.argv[1])
-          from graxear.check import missing
+          from graxify.check import missing
           problem = missing()
           print(problem or "all requirements found")
           sys.exit(1 if problem else 0)
           PY
           run() { docker run --rm -v "$PWD/dist-linux:/dist:ro" -v "$RUNNER_TEMP/check.py:/check.py:ro" "$1" bash -ec "$2"; }
           run debian:12 'apt-get update -qq && apt-get install -y -qq /dist/*.deb >/dev/null
-            graxear --version && python3 -I /check.py /usr/share/graxear'
+            graxify --version && python3 -I /check.py /usr/share/graxify'
           run fedora:41 'dnf install -y -q /dist/*.rpm >/dev/null
-            graxear --version && python3 -I /check.py /usr/share/graxear'
+            graxify --version && python3 -I /check.py /usr/share/graxify'
           run archlinux:latest 'pacman -Sy --noconfirm --quiet python-gobject python-cairo gtk3 gst-plugins-good python-mutagen >/dev/null
-            mkdir /work && tar -xzf /dist/*.tar.gz -C /work && cd /work/Graxear-*-linux
-            ./graxear.sh --version && python3 /check.py "$PWD"'
+            mkdir /work && tar -xzf /dist/*.tar.gz -C /work && cd /work/Graxify-*-linux
+            ./graxify.sh --version && python3 /check.py "$PWD"'
 
       - uses: actions/upload-artifact@v4
         with:
-          name: graxear-linux
+          name: graxify-linux
           path: dist-linux/*
 
       - name: Add the Linux packages to the release

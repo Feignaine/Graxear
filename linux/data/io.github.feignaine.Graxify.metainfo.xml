@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.feignaine.Graxear</id>
+  <id>io.github.feignaine.Graxify</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>Graxear</name>
+  <name>Graxify</name>
   <summary>Hi-fi music player for your own music library</summary>
   <developer id="io.github.feignaine">
-    <name>Graxear contributors</name>
+    <name>Graxify contributors</name>
   </developer>
   <description>
     <p>
-      Graxear plays your own FLAC, MP3, M4A, OGG, Opus and WAV files, inspired by MusicBee and foobar2000.
+      Graxify plays your own FLAC, MP3, M4A, OGG, Opus and WAV files, inspired by MusicBee and foobar2000.
     </p>
     <ul>
       <li>Album grid with covers, artist pages, a sortable song list and search</li>
@@ -21,9 +21,9 @@
       <li>English and Bahasa Indonesia</li>
     </ul>
   </description>
-  <launchable type="desktop-id">io.github.feignaine.Graxear.desktop</launchable>
-  <url type="homepage">https://github.com/Feignaine/Graxear</url>
-  <url type="bugtracker">https://github.com/Feignaine/Graxear/issues</url>
+  <launchable type="desktop-id">io.github.feignaine.Graxify.desktop</launchable>
+  <url type="homepage">https://github.com/Feignaine/Graxify</url>
+  <url type="bugtracker">https://github.com/Feignaine/Graxify/issues</url>
   <categories>
     <category>AudioVideo</category>
     <category>Audio</category>
@@ -31,7 +31,7 @@
   </categories>
   <content_rating type="oars-1.1"/>
   <provides>
-    <binary>graxear</binary>
+    <binary>graxify</binary>
   </provides>
   <releases>
     <release version="1.0.0" date="2026-12-17">

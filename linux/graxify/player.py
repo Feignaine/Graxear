@@ -66,7 +66,7 @@ class Player(GObject.Object):
         if self.playbin is None:
             raise RuntimeError("GStreamer's playbin is missing (install gstreamer1.0-plugins-base).")
         self.playbin.set_property("flags", PLAY_FLAG_AUDIO | PLAY_FLAG_SOFT_VOLUME)
-        sink_name = os.environ.get("GRAXEAR_AUDIOSINK")
+        sink_name = os.environ.get("GRAXIFY_AUDIOSINK")
         if sink_name:
             sink = Gst.parse_bin_from_description(sink_name, True)
             self.playbin.set_property("audio-sink", sink)
@@ -98,7 +98,7 @@ class Player(GObject.Object):
             chain.append(_make("audioconvert"))
         if any(element is None for element in chain):
             return  # without audioconvert / volume nothing can be filtered; play unfiltered
-        bin_ = Gst.Bin.new("graxear-filter")
+        bin_ = Gst.Bin.new("graxify-filter")
         for element in chain:
             bin_.add(element)
         for first, second in zip(chain, chain[1:]):

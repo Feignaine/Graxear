@@ -90,7 +90,7 @@ class DiscordPresence:
                 self.on_status(status)
 
     def _wait(self, seconds=None, wake_on_activity=True):
-        """Sleeps until the time is up, the settings change, Graxear closes, or (optionally) a new
+        """Sleeps until the time is up, the settings change, Graxify closes, or (optionally) a new
         activity arrives. Never returns early otherwise, so the thread does not spin."""
         deadline = None if seconds is None else time.monotonic() + seconds
         with self.gate:
@@ -416,7 +416,7 @@ class CoverUploader:
         return url
 
     def _upload(self, jpeg):
-        boundary = "----graxear" + uuid.uuid4().hex
+        boundary = "----graxify" + uuid.uuid4().hex
         parts = []
         for name, value in (("key", self.PUBLIC_KEY), ("action", "upload"), ("format", "json")):
             parts.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (boundary, name, value)).encode())
