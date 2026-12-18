@@ -263,6 +263,8 @@ class FriendsPage:
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroller.add(people)
+        scroller.set_hexpand(True)
+        main.set_hexpand(True)
         main.pack_start(scroller, True, True, 0)
         body.pack_start(main, True, True, 0)
         body.pack_start(self._friends_profile(), False, False, 0)
@@ -293,10 +295,18 @@ class FriendsPage:
             row.pack_start(text_button(t("accFollowBack"), lambda: self.follow(handle, True)), False, False, 0)
         return row
 
+    @staticmethod
+    def _narrow(widget, chars=34):
+        """A wrapping text asks for its whole line's width unless told otherwise; this keeps columns narrow."""
+        widget.set_max_width_chars(chars)
+        widget.set_width_chars(min(chars, 20))
+        return widget
+
     def _friends_profile(self):
         session = self.app.account
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        side.set_size_request(270, -1)
+        side.set_size_request(280, -1)
+        side.set_hexpand(False)
         side.set_margin_end(24)
         side.get_style_context().add_class("gx-card")
         side.pack_start(label(t("accProfile"), "gx-sidebar-heading"), False, False, 0)
@@ -314,9 +324,9 @@ class FriendsPage:
         save.set_halign(Gtk.Align.START)
         side.pack_start(save, False, False, 0)
         side.pack_start(label(session.email, "gx-small"), False, False, 8)
-        side.pack_start(label(t("accOnlyYou"), "gx-muted gx-small", wrap=True), False, False, 0)
+        side.pack_start(self._narrow(label(t("accOnlyYou"), "gx-muted gx-small", wrap=True)), False, False, 0)
         side.pack_start(label(t("accTaste"), "gx-sidebar-heading"), False, False, 8)
-        side.pack_start(label(t("accTasteInfo"), "gx-muted gx-small", wrap=True), False, False, 0)
+        side.pack_start(self._narrow(label(t("accTasteInfo"), "gx-muted gx-small", wrap=True)), False, False, 0)
         share = text_button(t("accTasteShare"), lambda: self.share_taste(True))
         share.set_halign(Gtk.Align.START)
         side.pack_start(share, False, False, 0)
@@ -334,7 +344,7 @@ class FriendsPage:
         box.set_size_request(440, -1)
         box.pack_start(label(t("accEyebrow"), "gx-sidebar-heading"), False, False, 0)
         box.pack_start(label(t("accPage"), "gx-root-title"), False, False, 0)
-        box.pack_start(label(t("accIntro"), "gx-muted", wrap=True), False, False, 6)
+        box.pack_start(self._narrow(label(t("accIntro"), "gx-muted", wrap=True), 56), False, False, 6)
         box.pack_start(label(t("accEmail"), "gx-muted gx-small"), False, False, 0)
         email = Gtk.Entry()
         email.set_input_purpose(Gtk.InputPurpose.EMAIL)
