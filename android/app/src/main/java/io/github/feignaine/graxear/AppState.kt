@@ -76,7 +76,7 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         private set
 
     // ── Radio ──
-    /** 0 = stations from the phone's country, 1 = most popular worldwide, 2 = saved. */
+    /** 0 = Indonesia, 1 = most popular worldwide, 2 = saved, 3 = the phone's country (when it is not Indonesia). */
     var radioMode by mutableIntStateOf(0)
     var radioQuery by mutableStateOf("")
     var stations by mutableStateOf<List<Station>>(emptyList())
@@ -220,7 +220,8 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
             try {
                 stations = withContext(Dispatchers.IO) {
                     when {
-                        mode == 0 -> RadioBrowser.search(query, countryCode)
+                        mode == 0 -> RadioBrowser.indonesia(query)
+                        mode == 3 -> RadioBrowser.search(query, countryCode)
                         query.isNotBlank() -> RadioBrowser.search(query, null)
                         else -> RadioBrowser.top()
                     }

@@ -1220,10 +1220,18 @@ fun RadioTab(state: AppState) {
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
             )
             Row(Modifier.padding(horizontal = 16.dp)) {
-                val country = java.util.Locale("", state.countryCode).getDisplayCountry(
-                    java.util.Locale(if (store.language == "id") "in" else "en")
-                ).ifEmpty { state.countryCode }
-                ChoiceChips(listOf(country, tr("radioTop"), tr("radioSaved")), state.radioMode) { state.radioMode = it }
+                // Indonesia always; the phone's own country too when it is somewhere else.
+                val modes = if (state.countryCode == "ID") listOf(0, 1, 2) else listOf(0, 3, 1, 2)
+                val names = modes.map { mode ->
+                    when (mode) {
+                        0 -> "Indonesia"
+                        1 -> tr("radioTop")
+                        2 -> tr("radioSaved")
+                        else -> java.util.Locale("", state.countryCode)
+                            .getDisplayCountry(java.util.Locale(if (store.language == "id") "in" else "en")).ifEmpty { state.countryCode }
+                    }
+                }
+                ChoiceChips(names, modes.indexOf(state.radioMode)) { state.radioMode = modes[it] }
             }
         }
         when {

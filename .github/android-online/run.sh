@@ -121,6 +121,14 @@ sleep 2
 echo "== Radio =="
 home
 ui tap Radio
+ui wait "~Prambors" 60
+first=$(python3 .github/android-online/ui.py texts | python3 -c "import ast,sys; t=ast.literal_eval(sys.stdin.read()); i=t.index('Popular'); print(next(x for x in t[i+1:] if x not in ('Saved',)))")
+if echo "$first" | grep -qi prambors; then pass "the Indonesia list starts with Prambors"; else fail "the Indonesia list starts with '$first'"; fi
+ui shot 07a-radio-indonesia
+ui tap "~Prambors"
+sleep 8
+echo "Prambors session state: $(session_state) (3 = playing; GitHub's computers abroad may be refused)"
+ui tap Popular
 ui tap "Search stations"
 adb shell input text "groove%ssalad"
 adb shell input keyevent 66

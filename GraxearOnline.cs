@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Net;
 using System.Runtime.Serialization;
 using System.Security.Cryptography;
@@ -999,7 +1000,8 @@ internal sealed class Station
         if (station.Url.Length == 0) station.Url = Web.Text(node, "url");
         if (station.Name.Length == 0) station.Name = station.Url;
         // Windows has no decoder for HLS playlists, Ogg or video streams.
-        bool playable = Web.Int(node, "hls") == 0 && !station.Codec.Contains(",")
+        string url = station.Url.ToLowerInvariant();
+        bool playable = Web.Int(node, "hls") == 0 && !url.Contains(".m3u8") && !url.Contains("chunklist") && !station.Codec.Contains(",")
             && (station.Codec.StartsWith("MP3") || station.Codec.StartsWith("AAC") || station.Codec == "UNKNOWN" || station.Codec == "");
         return station.Id.Length > 0 && station.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase) && playable ? station : null;
     }
@@ -1053,10 +1055,49 @@ internal static class RadioBrowser
     {
         string path = query.Length == 0 && country == null
             ? "/json/stations/topclick/200?hidebroken=true"
-            : "/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=200"
+            : "/json/stations/search?hidebroken=true&order=clickcount&reverse=true&limit=" + (country == "ID" ? 500 : 200)
                 + (query.Length > 0 ? "&name=" + Uri.EscapeDataString(query) : "") + (country != null ? "&countrycode=" + country : "");
-        return Web.Items(Get(path)).Select(Station.FromJson).Where(station => station != null)
+        List<Station> stations = Web.Items(Get(path)).Select(Station.FromJson).Where(station => station != null)
             .GroupBy(station => station.Id).Select(group => group.First()).ToList();
+        return country == "ID" ? FeaturedFirst(stations) : stations;
+    }
+
+    // The best-known Indonesian stations (Prambors, I-Radio, Jak FM...) come first, in this order.
+    private static readonly Regex[] Featured =
+    {
+        new Regex(@"prambors", RegexOptions.IgnoreCase),
+        new Regex(@"\bi-?radio\b|iradio", RegexOptions.IgnoreCase),
+        new Regex(@"\bjak\s*(fm|101)", RegexOptions.IgnoreCase),
+        new Regex(@"\bgen\s*(98|fm)", RegexOptions.IgnoreCase),
+        new Regex(@"\bdelta\s*fm", RegexOptions.IgnoreCase),
+        new Regex(@"hard\s*rock\s*fm", RegexOptions.IgnoreCase),
+        new Regex(@"elshinta", RegexOptions.IgnoreCase),
+        new Regex(@"\brri\b", RegexOptions.IgnoreCase),
+        new Regex(@"\bhot\s*93", RegexOptions.IgnoreCase),
+        new Regex(@"\bkis\s*(95|fm)", RegexOptions.IgnoreCase),
+        new Regex(@"\bmost\s*(105|fm)", RegexOptions.IgnoreCase),
+        new Regex(@"trijaya", RegexOptions.IgnoreCase),
+        new Regex(@"^\s*v\s*radio", RegexOptions.IgnoreCase),
+        new Regex(@"\bardan\b", RegexOptions.IgnoreCase),
+        new Regex(@"suara\s*surabaya", RegexOptions.IgnoreCase),
+        new Regex(@"\boz\s*radio", RegexOptions.IgnoreCase),
+        new Regex(@"\bfemale\s*(radio|fm)", RegexOptions.IgnoreCase),
+        new Regex(@"\btrax\s*fm", RegexOptions.IgnoreCase),
+        new Regex(@"\bmustang\b", RegexOptions.IgnoreCase),
+        new Regex(@"\bsonora\b", RegexOptions.IgnoreCase),
+        new Regex(@"\bsmart\s*fm", RegexOptions.IgnoreCase),
+        new Regex(@"\bglobal\s*radio", RegexOptions.IgnoreCase),
+        new Regex(@"swaragama", RegexOptions.IgnoreCase),
+        new Regex(@"\bradio\s*dangdut\s*indonesia|\brdi\b", RegexOptions.IgnoreCase)
+    };
+
+    // One station per well-known name (the most listened-to copy), then the others.
+    private static List<Station> FeaturedFirst(List<Station> stations)
+    {
+        HashSet<string> urls = new HashSet<string>();
+        List<Station> unique = stations.Where(s => urls.Add(s.Url.Split('?')[0].TrimEnd('/', ';').ToLowerInvariant())).ToList();
+        List<Station> top = Featured.Select(pattern => unique.FirstOrDefault(s => pattern.IsMatch(s.Name))).Where(s => s != null).Distinct().ToList();
+        return top.Concat(unique.Where(s => !top.Contains(s))).ToList();
     }
 
     // Counts a listen, as the directory asks apps to do.
@@ -1276,7 +1317,7 @@ internal sealed partial class PlayerWindow
         }
         if (savedState.Stations != null)
             savedStations.AddRange(savedState.Stations.Where(s => s != null && !String.IsNullOrEmpty(s.Id) && !String.IsNullOrEmpty(s.Url)));
-        try { radioCountry = new RegionInfo(String.IsNullOrEmpty(savedState.RadioCountry) ? RegionInfo.CurrentRegion.Name : savedState.RadioCountry); }
+        try { radioCountry = new RegionInfo(String.IsNullOrEmpty(savedState.RadioCountry) ? "ID" : savedState.RadioCountry); }
         catch (ArgumentException) { radioCountry = RegionInfo.CurrentRegion; }
         engine.RadioTitle += HandleRadioTitle;
         radioTimer.Interval = TimeSpan.FromMilliseconds(450);

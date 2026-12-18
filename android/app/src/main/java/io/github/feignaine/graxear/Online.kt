@@ -270,6 +270,48 @@ object RadioBrowser {
 
     fun top(): List<Station> = parse(get("/json/stations/topclick/150?hidebroken=true"))
 
+    /** Indonesian stations: the best-known ones (Prambors, I-Radio, Jak FM…) first, then the rest by popularity. */
+    fun indonesia(query: String): List<Station> {
+        val params = StringBuilder("hidebroken=true&order=clickcount&reverse=true&limit=500&countrycode=ID")
+        if (query.isNotBlank()) params.append("&name=").append(enc(query.trim()))
+        return featuredFirst(parse(get("/json/stations/search?$params")))
+    }
+
+    private val featured = listOf(
+        Regex("""prambors""", RegexOption.IGNORE_CASE),
+        Regex("""\bi-?radio\b|iradio""", RegexOption.IGNORE_CASE),
+        Regex("""\bjak\s*(fm|101)""", RegexOption.IGNORE_CASE),
+        Regex("""\bgen\s*(98|fm)""", RegexOption.IGNORE_CASE),
+        Regex("""\bdelta\s*fm""", RegexOption.IGNORE_CASE),
+        Regex("""hard\s*rock\s*fm""", RegexOption.IGNORE_CASE),
+        Regex("""elshinta""", RegexOption.IGNORE_CASE),
+        Regex("""\brri\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bhot\s*93""", RegexOption.IGNORE_CASE),
+        Regex("""\bkis\s*(95|fm)""", RegexOption.IGNORE_CASE),
+        Regex("""\bmost\s*(105|fm)""", RegexOption.IGNORE_CASE),
+        Regex("""trijaya""", RegexOption.IGNORE_CASE),
+        Regex("""^\s*v\s*radio""", RegexOption.IGNORE_CASE),
+        Regex("""\bardan\b""", RegexOption.IGNORE_CASE),
+        Regex("""suara\s*surabaya""", RegexOption.IGNORE_CASE),
+        Regex("""\boz\s*radio""", RegexOption.IGNORE_CASE),
+        Regex("""\bfemale\s*(radio|fm)""", RegexOption.IGNORE_CASE),
+        Regex("""\btrax\s*fm""", RegexOption.IGNORE_CASE),
+        Regex("""\bmustang\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bsonora\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bsmart\s*fm""", RegexOption.IGNORE_CASE),
+        Regex("""\bglobal\s*radio""", RegexOption.IGNORE_CASE),
+        Regex("""swaragama""", RegexOption.IGNORE_CASE),
+        Regex("""\bradio\s*dangdut\s*indonesia|\brdi\b""", RegexOption.IGNORE_CASE),
+    )
+
+    /** One station per well-known name (the most listened-to copy), in [featured] order; then the others. */
+    fun featuredFirst(stations: List<Station>): List<Station> {
+        val seenUrls = HashSet<String>()
+        val unique = stations.filter { seenUrls.add(it.url.substringBefore('?').trimEnd('/', ';').lowercase()) }
+        val top = featured.mapNotNull { pattern -> unique.firstOrNull { pattern.containsMatchIn(it.name) } }.distinct()
+        return top + unique.filter { it !in top }
+    }
+
     /** Counts a listen, as the directory asks apps to do. */
     fun click(station: Station) {
         try {
