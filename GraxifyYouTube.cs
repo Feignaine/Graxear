@@ -1308,7 +1308,7 @@ internal static class PlaylistLinks
         return list;
     }
 
-    private static List<string> SplitCsv(string line, char separator)
+    internal static List<string> SplitCsv(string line, char separator)
     {
         List<string> cells = new List<string>();
         StringBuilder cell = new StringBuilder();
@@ -1388,6 +1388,11 @@ internal sealed partial class PlayerWindow
     // Each song: the same song on this PC or the music server if there is one, otherwise the best match on YouTube Music.
     private void MatchAndCreate(WantedList list)
     {
+        MatchAndCreate(list, FinishImport);
+    }
+
+    private void MatchAndCreate(WantedList list, Action<string, Track[], Exception> finish)
+    {
         if (list.Songs.Count == 0)
         {
             importingPlaylist = false;
@@ -1443,7 +1448,7 @@ internal sealed partial class PlayerWindow
                 threads.Add(thread);
             }
             foreach (Thread thread in threads) thread.Join();
-            Dispatcher.BeginInvoke(new Action(delegate { FinishImport(name, results, blocked); }));
+            Dispatcher.BeginInvoke(new Action(delegate { finish(name, results, blocked); }));
         });
     }
 

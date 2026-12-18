@@ -3835,8 +3835,11 @@ internal sealed partial class PlayerWindow : Window
             MenuItem link = new MenuItem { Header = T("menuImportLink") };
             link.Click += delegate { PromptPlaylistLink(); };
             menu.Items.Add(create);
+            MenuItem history = new MenuItem { Header = T("menuImportHistory") };
+            history.Click += delegate { ImportHistory(); };
             menu.Items.Add(link);
             menu.Items.Add(import);
+            menu.Items.Add(history);
             menu.IsOpen = true;
         };
         playlistHeader.Children.Add(newPlaylistButton);
@@ -6269,6 +6272,12 @@ internal sealed partial class PlayerWindow : Window
             { "importProgress", "Finding the songs of {0} · {1} of {2}" }, { "importBusy", "A playlist is still being imported" },
             { "importDone", "Playlist imported · {0} · {1} of {2} songs found" }, { "importNotFound", " · {0} could not be found" },
             { "importNothing", "None of the songs could be found" }, { "importDefaultName", "Imported playlist" },
+            { "menuImportHistory", "Import listening history…" },
+            { "historyOpenFilter", "Listening history (Spotify, YouTube Music, Apple Music)|*.json;*.html;*.csv;*.zip|All files|*.*" },
+            { "historyReading", "Reading your listening history…" },
+            { "historyNothing", "No songs were found in these files. Pick the files from Spotify (StreamingHistory / Streaming_History_Audio .json), Google Takeout (watch-history .json or .html) or Apple (Play History Daily Tracks .csv), or the .zip itself" },
+            { "historyPlaylistName", "Most played" },
+            { "historyDone", "Listening history imported · {0} songs in Most played · {1} added to Recently played" },
             { "importNotPlaylist", "That link is not a playlist Graxify can read" },
             { "importPrivate", "That playlist is private or no longer exists" },
             { "noPlaylistsHint", "No playlists yet. Press + to make one, or right-click songs → Add to playlist." },
@@ -6418,6 +6427,12 @@ internal sealed partial class PlayerWindow : Window
             { "importProgress", "Mencari lagu {0} · {1} dari {2}" }, { "importBusy", "Masih ada playlist yang sedang diimpor" },
             { "importDone", "Playlist diimpor · {0} · {1} dari {2} lagu ditemukan" }, { "importNotFound", " · {0} tidak ditemukan" },
             { "importNothing", "Tidak ada lagu yang ditemukan" }, { "importDefaultName", "Playlist impor" },
+            { "menuImportHistory", "Impor riwayat dengar…" },
+            { "historyOpenFilter", "Riwayat dengar (Spotify, YouTube Music, Apple Music)|*.json;*.html;*.csv;*.zip|Semua file|*.*" },
+            { "historyReading", "Membaca riwayat dengar…" },
+            { "historyNothing", "Tidak ada lagu di file ini. Pilih file dari Spotify (StreamingHistory / Streaming_History_Audio .json), Google Takeout (watch-history .json atau .html) atau Apple (Play History Daily Tracks .csv), atau file .zip-nya langsung" },
+            { "historyPlaylistName", "Paling sering diputar" },
+            { "historyDone", "Riwayat dengar diimpor · {0} lagu di Paling sering diputar · {1} ditambahkan ke Baru diputar" },
             { "importNotPlaylist", "Link itu bukan playlist yang bisa dibaca Graxify" },
             { "importPrivate", "Playlist itu privat atau sudah tidak ada" },
             { "noPlaylistsHint", "Belum ada playlist. Tekan + untuk membuat, atau klik kanan lagu → Tambahkan ke playlist." },
