@@ -2,6 +2,8 @@
 // playback clock ("song X, at second Y, playing or paused, as of server time T"). Every player plays
 // the song itself and follows that clock; no audio passes through here.
 
+import { handleAccounts, isAccountPath } from "./accounts.js";
+
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   // no 0/O or 1/I
 const CODE_LENGTH = 6;
 const MAX_MEMBERS = 20;
@@ -11,8 +13,8 @@ const IDLE_LIFETIME = 6 * 60 * 60 * 1000;   // a Jam nobody is in is forgotten a
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
 function json(data, status = 200) {
@@ -39,6 +41,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     if (url.pathname === "/" || url.pathname === "/health") return json({ service: "graxify-jam", ok: true });
+    if (isAccountPath(url.pathname)) return handleAccounts(request, env, url, json);
 
     // POST /jam/new {member, name, platform} → {code}
     if (url.pathname === "/jam/new" && request.method === "POST") {

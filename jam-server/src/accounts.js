@@ -1,0 +1,378 @@
+// Graxify accounts: sign in with a code sent to your email (no passwords), follow people, and a Blend
+// with anyone you follow who follows you back (mutuals). Data lives in D1 (binding DB).
+//
+// What others can see of you: your handle, your name, and (only to mutuals, through a Blend) the songs
+// your player shared as your taste. Your email is never shown to anyone.
+
+const CODE_LIFETIME = 10 * 60 * 1000;
+const CODE_ATTEMPTS = 5;
+const RESEND_WAIT = 60 * 1000;
+const CODES_PER_HOUR = 5;          // per email
+const CODES_PER_HOUR_IP = 20;      // per address the requests come from
+const SESSION_LIFETIME = 180 * 24 * 60 * 60 * 1000;
+const MAX_TASTE = 200;
+const BLEND_SIZE = 50;
+const HANDLE = /^[a-z0-9_.]{3,20}$/;
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const FROM = "Graxify <noreply@graxify.my.id>";
+
+class Problem extends Error {
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function clean(value, max) {
+  return String(value == null ? "" : value).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max);
+}
+
+function simplify(text) {
+  return String(text || "").toLowerCase().replace(/[([].*?[)\]]/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+async function sha256(text) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function randomToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function randomCode() {
+  // Uniform over 000000–999999: values at the top of the 32-bit range are drawn again.
+  const limit = Math.floor(0x100000000 / 1000000) * 1000000;
+  const word = new Uint32Array(1);
+  do crypto.getRandomValues(word); while (word[0] >= limit);
+  return String(word[0] % 1000000).padStart(6, "0");
+}
+
+function sameText(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function publicUser(row) {
+  return { handle: row.handle, name: row.name };
+}
+
+export function isAccountPath(path) {
+  return /^\/(auth|me|friends|follow|users|blend)(\/|$)/.test(path);
+}
+
+export async function handleAccounts(request, env, url, json) {
+  try {
+    if (!env.DB) throw new Problem(503, "accounts-unavailable");
+    const path = url.pathname;
+    const method = request.method;
+    const body = method === "POST" || method === "PUT" || method === "PATCH" ? await readBody(request) : {};
+
+    if (path === "/auth/start" && method === "POST") return json(await startSignIn(env, body, request));
+    if (path === "/auth/verify" && method === "POST") return json(await verifyCode(env, body));
+
+    const me = await signedIn(env, request);
+    if (path === "/auth/logout" && method === "POST") {
+      await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(me.session).run();
+      return json({ ok: true });
+    }
+    if (path === "/me" && method === "GET") return json({ handle: me.handle, name: me.name, email: me.email });
+    if (path === "/me" && method === "PATCH") return json(await changeProfile(env, me, body));
+    if (path === "/me" && method === "DELETE") {
+      await deleteAccount(env, me.id);
+      return json({ ok: true });
+    }
+    if (path === "/me/taste" && method === "PUT") return json(await saveTaste(env, me, body));
+    if (path === "/friends" && method === "GET") return json(await friends(env, me));
+    if (path === "/users" && method === "GET") return json(await search(env, me, url.searchParams.get("q")));
+
+    let match = path.match(/^\/users\/([^/]+)$/);
+    if (match && method === "GET") return json(await profile(env, me, await userByHandle(env, match[1])));
+    match = path.match(/^\/follow\/([^/]+)$/);
+    if (match && (method === "POST" || method === "DELETE")) {
+      const other = await userByHandle(env, match[1]);
+      if (other.id === me.id) throw new Problem(400, "self");
+      if (method === "POST") {
+        await env.DB.prepare("INSERT OR IGNORE INTO follows (follower, followee, created) VALUES (?, ?, ?)").bind(me.id, other.id, Date.now()).run();
+      } else {
+        await env.DB.prepare("DELETE FROM follows WHERE follower = ? AND followee = ?").bind(me.id, other.id).run();
+      }
+      return json(await profile(env, me, other));
+    }
+    match = path.match(/^\/blend\/([^/]+)$/);
+    if (match && method === "GET") return json(await blend(env, me, await userByHandle(env, match[1])));
+    throw new Problem(404, "not-found");
+  } catch (error) {
+    if (error instanceof Problem) return json({ error: error.code }, error.status);
+    console.log("accounts error", error && error.stack);
+    return json({ error: "server" }, 500);
+  }
+}
+
+async function readBody(request) {
+  const text = await request.text();
+  if (text.length > 256 * 1024) throw new Problem(413, "too-large");
+  if (!text) return {};
+  try {
+    const value = JSON.parse(text);
+    return value && typeof value === "object" ? value : {};
+  } catch (e) {
+    throw new Problem(400, "bad-request");
+  }
+}
+
+// ── Signing in ──
+
+async function startSignIn(env, body, request) {
+  const email = clean(body.email, 254).toLowerCase();
+  if (!EMAIL.test(email)) throw new Problem(400, "bad-email");
+  const language = body.language === "id" ? "id" : "en";
+  const now = Date.now();
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const ipKey = "ip:" + (await sha256(ip));
+
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n, MAX(created) AS last FROM code_log WHERE key = ? AND created > ?")
+    .bind(email, now - 3600000).first();
+  if (recent.last && now - recent.last < RESEND_WAIT) throw new Problem(429, "wait");
+  if (recent.n >= CODES_PER_HOUR) throw new Problem(429, "too-many");
+  const fromIp = await env.DB.prepare("SELECT COUNT(*) AS n FROM code_log WHERE key = ? AND created > ?").bind(ipKey, now - 3600000).first();
+  if (fromIp.n >= CODES_PER_HOUR_IP) throw new Problem(429, "too-many");
+
+  const code = randomCode();
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR REPLACE INTO codes (email, hash, expires, attempts) VALUES (?, ?, ?, 0)")
+      .bind(email, await sha256(email + "|" + code), now + CODE_LIFETIME),
+    env.DB.prepare("INSERT INTO code_log (key, created) VALUES (?, ?), (?, ?)").bind(email, now, ipKey, now),
+    env.DB.prepare("DELETE FROM code_log WHERE created < ?").bind(now - 86400000),
+  ]);
+  await sendCode(env, email, code, language);
+  return { ok: true, expires: CODE_LIFETIME / 1000 };
+}
+
+async function sendCode(env, email, code, language) {
+  if (!env.RESEND_API_KEY) {
+    // Only for `wrangler dev` with DEV_LOG_CODES=1 in .dev.vars; the real server has no such setting.
+    if (env.DEV_LOG_CODES === "1") {
+      console.log("DEV sign-in code for " + email + ": " + code);
+      return;
+    }
+    throw new Problem(503, "email-unavailable");
+  }
+  const id = language === "id";
+  const subject = (id ? "Kode masuk Graxify: " : "Your Graxify sign-in code: ") + code;
+  const lines = id
+    ? ["Kode masuk Graxify kamu:", code, "Kode ini berlaku 10 menit. Kalau kamu tidak sedang masuk ke Graxify, abaikan email ini."]
+    : ["Your Graxify sign-in code:", code, "It works for 10 minutes. If you are not signing in to Graxify, you can ignore this email."];
+  const html = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:420px;margin:auto;padding:24px;color:#1b1f22">' +
+    '<p style="font-size:15px">' + lines[0] + '</p>' +
+    '<p style="font-size:34px;letter-spacing:8px;font-weight:700;margin:18px 0;color:#111">' + code + '</p>' +
+    '<p style="font-size:13px;color:#5b6468">' + lines[2] + '</p></div>';
+  const reply = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + env.RESEND_API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env.EMAIL_FROM || FROM, to: [email], subject, text: lines.join("\n\n"), html }),
+  });
+  if (!reply.ok) {
+    console.log("resend failed", reply.status, (await reply.text()).slice(0, 300));
+    throw new Problem(502, "email-failed");
+  }
+}
+
+async function verifyCode(env, body) {
+  const email = clean(body.email, 254).toLowerCase();
+  const code = clean(body.code, 12).replace(/\D/g, "");
+  if (!EMAIL.test(email) || code.length !== 6) throw new Problem(400, "bad-code");
+  const now = Date.now();
+  const row = await env.DB.prepare("SELECT hash, expires, attempts FROM codes WHERE email = ?").bind(email).first();
+  if (!row || row.expires < now) throw new Problem(400, "expired");
+  if (row.attempts >= CODE_ATTEMPTS) throw new Problem(429, "too-many");
+  if (!sameText(row.hash, await sha256(email + "|" + code))) {
+    await env.DB.prepare("UPDATE codes SET attempts = attempts + 1 WHERE email = ?").bind(email).run();
+    throw new Problem(400, row.attempts + 1 >= CODE_ATTEMPTS ? "too-many" : "wrong-code");
+  }
+  await env.DB.prepare("DELETE FROM codes WHERE email = ?").bind(email).run();
+
+  let user = await env.DB.prepare("SELECT id, handle, name FROM users WHERE email = ?").bind(email).first();
+  let created = false;
+  if (!user) {
+    const name = clean(body.name, 40) || email.split("@")[0].slice(0, 40);
+    const handle = await freeHandle(env, email.split("@")[0]);
+    const id = crypto.randomUUID();
+    await env.DB.prepare("INSERT INTO users (id, email, handle, name, taste, created) VALUES (?, ?, ?, ?, '[]', ?)")
+      .bind(id, email, handle, name, now).run();
+    user = { id, handle, name };
+    created = true;
+  }
+  const token = randomToken();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO sessions (token, user_id, created, used) VALUES (?, ?, ?, ?)").bind(await sha256(token), user.id, now, now),
+    env.DB.prepare("DELETE FROM sessions WHERE used < ?").bind(now - SESSION_LIFETIME),
+  ]);
+  return { token, created, handle: user.handle, name: user.name };
+}
+
+async function freeHandle(env, start) {
+  let base = simplify(start).replace(/[^a-z0-9]/g, "").slice(0, 14);
+  if (base.length < 3) base = "user";
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const handle = attempt === 0 ? base : base + Math.floor(1000 + Math.random() * 9000);
+    const taken = await env.DB.prepare("SELECT 1 FROM users WHERE handle = ?").bind(handle).first();
+    if (!taken) return handle;
+  }
+  return "user" + randomToken().replace(/[^a-z0-9]/g, "").slice(0, 10);
+}
+
+async function signedIn(env, request) {
+  const header = request.headers.get("Authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+  if (!token || token.length > 100) throw new Problem(401, "signed-out");
+  const hash = await sha256(token);
+  const now = Date.now();
+  const row = await env.DB.prepare(
+    "SELECT u.id, u.email, u.handle, u.name, s.used FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?").bind(hash).first();
+  if (!row || row.used < now - SESSION_LIFETIME) throw new Problem(401, "signed-out");
+  if (now - row.used > 3600000) await env.DB.prepare("UPDATE sessions SET used = ? WHERE token = ?").bind(now, hash).run();
+  return { ...row, session: hash };
+}
+
+// ── Profile ──
+
+async function changeProfile(env, me, body) {
+  if (body.name !== undefined) {
+    const name = clean(body.name, 40);
+    if (!name) throw new Problem(400, "bad-name");
+    await env.DB.prepare("UPDATE users SET name = ? WHERE id = ?").bind(name, me.id).run();
+    me.name = name;
+  }
+  if (body.handle !== undefined) {
+    const handle = clean(body.handle, 40).toLowerCase().replace(/^@/, "");
+    if (!HANDLE.test(handle)) throw new Problem(400, "bad-handle");
+    if (handle !== me.handle) {
+      const taken = await env.DB.prepare("SELECT 1 FROM users WHERE handle = ?").bind(handle).first();
+      if (taken) throw new Problem(409, "handle-taken");
+      await env.DB.prepare("UPDATE users SET handle = ? WHERE id = ?").bind(handle, me.id).run();
+      me.handle = handle;
+    }
+  }
+  return { handle: me.handle, name: me.name, email: me.email };
+}
+
+async function deleteAccount(env, id) {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM follows WHERE follower = ? OR followee = ?").bind(id, id),
+    env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
+  ]);
+}
+
+// The player sends the songs it knows you like best (most played, imported history); only mutuals see them, as a Blend.
+async function saveTaste(env, me, body) {
+  const songs = Array.isArray(body.songs) ? body.songs : [];
+  const taste = [];
+  const seen = new Set();
+  for (const song of songs) {
+    if (!song || typeof song !== "object") continue;
+    const title = clean(song.title, 200);
+    const artist = clean(song.artist, 200);
+    const key = simplify(artist) + "|" + simplify(title);
+    if (!title || seen.has(key)) continue;
+    seen.add(key);
+    const videoId = /^[\w-]{11}$/.test(String(song.videoId || "")) ? song.videoId : undefined;
+    const plays = Math.max(1, Math.min(1000000, Math.floor(Number(song.plays) || 1)));
+    taste.push(videoId ? { title, artist, videoId, plays } : { title, artist, plays });
+    if (taste.length >= MAX_TASTE) break;
+  }
+  await env.DB.prepare("UPDATE users SET taste = ? WHERE id = ?").bind(JSON.stringify(taste), me.id).run();
+  return { ok: true, songs: taste.length };
+}
+
+// ── People ──
+
+async function userByHandle(env, raw) {
+  const handle = decodeURIComponent(raw).toLowerCase().replace(/^@/, "");
+  if (!HANDLE.test(handle)) throw new Problem(404, "no-user");
+  const user = await env.DB.prepare("SELECT id, handle, name, taste FROM users WHERE handle = ?").bind(handle).first();
+  if (!user) throw new Problem(404, "no-user");
+  return user;
+}
+
+async function relation(env, me, other) {
+  const rows = await env.DB.prepare("SELECT follower FROM follows WHERE (follower = ? AND followee = ?) OR (follower = ? AND followee = ?)")
+    .bind(me.id, other.id, other.id, me.id).all();
+  const following = rows.results.some((r) => r.follower === me.id);
+  const followsYou = rows.results.some((r) => r.follower === other.id);
+  return { following, followsYou, mutual: following && followsYou };
+}
+
+async function profile(env, me, other) {
+  return { ...publicUser(other), self: other.id === me.id, ...(await relation(env, me, other)) };
+}
+
+async function friends(env, me) {
+  const following = await env.DB.prepare(
+    "SELECT u.handle, u.name, EXISTS (SELECT 1 FROM follows b WHERE b.follower = u.id AND b.followee = ?) AS back " +
+    "FROM follows f JOIN users u ON u.id = f.followee WHERE f.follower = ? ORDER BY f.created DESC").bind(me.id, me.id).all();
+  const followers = await env.DB.prepare(
+    "SELECT u.handle, u.name, EXISTS (SELECT 1 FROM follows b WHERE b.follower = ? AND b.followee = u.id) AS back " +
+    "FROM follows f JOIN users u ON u.id = f.follower WHERE f.followee = ? ORDER BY f.created DESC").bind(me.id, me.id).all();
+  const shape = (rows) => rows.results.map((r) => ({ handle: r.handle, name: r.name, mutual: !!r.back }));
+  return { following: shape(following), followers: shape(followers) };
+}
+
+async function search(env, me, query) {
+  const text = clean(query, 40).toLowerCase().replace(/^@/, "");
+  if (text.length < 2) return { users: [] };
+  const like = text.replace(/[%_\\]/g, (c) => "\\" + c) + "%";
+  const rows = await env.DB.prepare(
+    "SELECT handle, name FROM users WHERE (handle LIKE ? ESCAPE '\\' OR lower(name) LIKE ? ESCAPE '\\') AND id != ? ORDER BY handle = ? DESC, handle LIMIT 10")
+    .bind(like, like, me.id, text).all();
+  return { users: rows.results.map(publicUser) };
+}
+
+// ── Blend ──
+// Songs you both like come first, then turns: one of yours, one of theirs, most played first.
+
+async function blend(env, me, other) {
+  if (other.id === me.id) throw new Problem(400, "self");
+  const rel = await relation(env, me, other);
+  if (!rel.mutual) throw new Problem(403, "not-mutual");
+  const mine = JSON.parse((await env.DB.prepare("SELECT taste FROM users WHERE id = ?").bind(me.id).first()).taste || "[]");
+  const theirs = JSON.parse(other.taste || "[]");
+  return { with: publicUser(other), me: { handle: me.handle, name: me.name }, ...mixTastes(mine, theirs, me.handle, other.handle) };
+}
+
+export function mixTastes(mine, theirs, meHandle, otherHandle) {
+  const key = (s) => simplify(s.artist) + "|" + simplify(s.title);
+  const byPlays = (list) => [...list].sort((a, b) => (b.plays || 1) - (a.plays || 1));
+  const theirKeys = new Map(theirs.map((s) => [key(s), s]));
+  const shared = [];
+  for (const song of mine) {
+    const other = theirKeys.get(key(song));
+    if (other) shared.push({ ...song, videoId: song.videoId || other.videoId, plays: (song.plays || 1) + (other.plays || 1) });
+  }
+  const sharedKeys = new Set(shared.map(key));
+  const songs = byPlays(shared).map((s) => ({ title: s.title, artist: s.artist, videoId: s.videoId, from: [meHandle, otherHandle] }));
+  const a = byPlays(mine.filter((s) => !sharedKeys.has(key(s))));
+  const b = byPlays(theirs.filter((s) => !sharedKeys.has(key(s))));
+  for (let i = 0; songs.length < BLEND_SIZE && (i < a.length || i < b.length); i++) {
+    if (i < a.length) songs.push({ title: a[i].title, artist: a[i].artist, videoId: a[i].videoId, from: [meHandle] });
+    if (songs.length < BLEND_SIZE && i < b.length) songs.push({ title: b[i].title, artist: b[i].artist, videoId: b[i].videoId, from: [otherHandle] });
+  }
+  songs.length = Math.min(songs.length, BLEND_SIZE);
+  for (const song of songs) if (!song.videoId) delete song.videoId;
+
+  // Taste match: shared songs count fully, shared artists count half.
+  const artists = (list) => new Set(list.map((s) => simplify(s.artist)).filter(Boolean));
+  const artistsA = artists(mine), artistsB = artists(theirs);
+  const sharedArtists = [...artistsA].filter((x) => artistsB.has(x)).length;
+  const smaller = Math.min(mine.length, theirs.length);
+  const smallerArtists = Math.min(artistsA.size, artistsB.size);
+  const score = smaller === 0 ? 0 : Math.round(100 * Math.min(1,
+    0.6 * (shared.length / smaller) + 0.4 * (smallerArtists ? sharedArtists / smallerArtists : 0)));
+  return { score, songs };
+}

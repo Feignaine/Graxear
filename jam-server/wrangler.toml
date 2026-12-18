@@ -11,3 +11,10 @@ class_name = "Jam"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Jam"]
+
+# Accounts (sign in with an emailed code, follows, Blend). The email key is a secret: wrangler secret put RESEND_API_KEY
+[[d1_databases]]
+binding = "DB"
+database_name = "graxify-accounts"
+database_id = "367084d7-80c3-41b4-83f7-7bf624fd2b19"
+migrations_dir = "migrations"
