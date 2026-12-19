@@ -386,7 +386,6 @@ internal sealed partial class PlayerWindow
                 accountFriends = null;
                 accountMe = null;
                 accountView = null;
-                lastBackup = null;
                 SetAccountStatus("", false);
                 SaveState();
                 UpdateAccountPage();
@@ -408,7 +407,7 @@ internal sealed partial class PlayerWindow
         accountResults = null;
         accountMe = null;
         accountView = null;
-        lastBackup = null;
+        ForgetSync();
         accountTasteShared = DateTime.MinValue;
         SaveState();
         UpdateAccountPage();

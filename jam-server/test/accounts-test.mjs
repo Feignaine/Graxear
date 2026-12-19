@@ -131,6 +131,8 @@ const road = s1.data.playlists && s1.data.playlists.find((p) => p.id === "p1");
 check(s1.status === 200 && s1.data.playlists.length === 2 && road && road.songs.length === 3 && road.public === true,
   "first sync joins a playlist with the same name", s1.data);
 const v1 = s1.data.version;
+const s1b = await call("POST", "/me/sync", { first: true, changed: [{ id: "p2", name: "Secret", at: T, songs: [] }] }, A);
+check(s1b.data.version === s1.data.version && s1b.data.playlists.find((p) => p.id === "p2").songs.length === 1, "an old copy from signing in again does not empty a playlist", s1b.data);
 let s2 = await call("POST", "/me/sync", {}, A);
 check(s2.data.version === v1 && names(s2) === names(s1), "a sync without changes changes nothing", s2.data);
 s2 = await call("POST", "/me/sync", { changed: [{ id: "p3", name: "Gym", at: T + 1, songs: [{ title: "Stronger", artist: "Kanye West", videoId: "PsO6ZnUZI0g" }, { title: "Mine", artist: "Me", path: "audius:abc12" }] }] }, A);

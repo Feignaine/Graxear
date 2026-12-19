@@ -181,6 +181,7 @@ internal sealed class PlaylistData
     [DataMember] public string Name { get; set; }
     [DataMember] public List<string> Paths { get; set; }
     [DataMember] public bool Public { get; set; }   // shown on the account's profile
+    [DataMember] public long ChangedAt { get; set; } // when it changed here and is not synced yet (ms since 1970)
 }
 
 // ───────────────────────────── Track model ─────────────────────────────

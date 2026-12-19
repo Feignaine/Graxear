@@ -637,6 +637,7 @@ class SelfTest:
         app.settings.values["playlists"] = []
         app.settings.favorites.clear()
         app.backup.restoring = False
+        app.backup.snapshot = None
         win.restore_library()
         yield from wait(lambda: not app.backup.restoring and app.settings.playlists, 300)
         after = sorted(p["name"] for p in app.settings.playlists)
@@ -644,6 +645,65 @@ class SelfTest:
         self.check("backup: favorites come back", "youtube:dQw4w9WgXcQ" in app.settings.favorites, sorted(app.settings.favorites))
         shown = next((p for p in app.settings.playlists if p["name"] == blend["name"]), {})
         self.check("backup: shown playlists stay shown", shown.get("public") is True, shown)
+        yield from self.sync_steps()
+
+    def sync_steps(self):
+        """Sync with another device of the same account: what changes there comes here, and the other way round."""
+        import time as clock
+        from . import account
+        app, settings, token = self.app, self.app.settings, self.app.account.token
+
+        def wait(condition, steps=150):
+            for _ in range(steps):
+                if condition():
+                    return True
+                yield 0.1
+            return False
+
+        def sync_now():
+            yield from wait(lambda: not app.backup.busy)
+            app.backup.send(True)
+            yield 0.2
+            yield from wait(lambda: not app.backup.busy)
+
+        def server_names():
+            return sorted(p["name"] for p in account.call("GET", "/me/backup", None, token)["data"]["playlists"])
+
+        now = int(clock.time() * 1000)
+        account.call("POST", "/me/sync", {"changed": [{"id": "fromphone", "name": "From phone", "at": now, "songs": [
+            {"title": "Never Gonna Give You Up", "artist": "Rick Astley", "videoId": "dQw4w9WgXcQ"},
+            {"title": "Somewhere else", "artist": "Nobody", "path": "C:\\Music\\elsewhere.flac"}]}],
+            "favorites": {"added": [{"title": "Rick Roll", "artist": "Rick Astley", "videoId": "oHg5SJYRHA0"}], "removed": []}}, token)
+        yield from sync_now()
+        phone = settings.playlist("fromphone")
+        self.check("sync: a playlist made on another device comes here", phone is not None and phone["paths"] == ["youtube:dQw4w9WgXcQ"], phone)
+        self.check("sync: a favorite added on another device comes here", "youtube:oHg5SJYRHA0" in settings.favorites, sorted(settings.favorites))
+        self.app.window.refresh_playlists()
+
+        settings.rename_playlist("fromphone", "From phone 2")
+        settings.add_to_playlist("fromphone", ["youtube:oHg5SJYRHA0"])
+        yield from sync_now()
+        there = next((p for p in account.call("GET", "/me/backup", None, token)["data"]["playlists"] if p["id"] == "fromphone"), {})
+        titles = [song.get("title") for song in there.get("songs") or []]
+        self.check("sync: a change here goes to the account, songs from elsewhere stay",
+                   there.get("name") == "From phone 2" and titles == ["Never Gonna Give You Up", "Somewhere else", "Rick Roll"], there)
+
+        settings.favorites.discard("youtube:oHg5SJYRHA0")
+        settings.delete_playlist("fromphone")
+        yield from sync_now()
+        data = account.call("GET", "/me/backup", None, token)["data"]
+        self.check("sync: a playlist deleted here is deleted on the account", "From phone 2" not in server_names(), server_names())
+        self.check("sync: a favorite removed here is removed on the account",
+                   all(song.get("videoId") != "oHg5SJYRHA0" for song in data.get("favorites") or []), data.get("favorites"))
+
+        some = settings.playlists[0]
+        account.call("POST", "/me/sync", {"deleted": [{"id": some["id"], "at": int(clock.time() * 1000)}]}, token)
+        yield from sync_now()
+        self.check("sync: a playlist deleted on another device goes away here", settings.playlist(some["id"]) is None,
+                   [p["name"] for p in settings.playlists])
+        version = app.backup.snapshot.get("version")
+        yield from sync_now()
+        self.check("sync: nothing changed, nothing sent", app.backup.snapshot.get("version") == version, (version, app.backup.snapshot.get("version")))
 
     def audius_steps(self):
         """Audius, the second source on the YouTube Music page: search, play the stream, keep it in favorites."""

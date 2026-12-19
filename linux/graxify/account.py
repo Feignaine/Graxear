@@ -3,6 +3,7 @@ The session is kept in account.json next to the settings, readable only by you."
 
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -208,11 +209,26 @@ def resolve_song(app, song):
     return None
 
 
+def song_key(song):
+    """The same key the server uses to tell songs apart."""
+    if song.get("videoId"):
+        return "v:" + song["videoId"]
+    if song.get("path"):
+        return "p:" + song["path"]
+    return "t:%s|%s" % (str(song.get("artist") or "").lower(), str(song.get("title") or "").lower())
+
+
 class Backup:
-    """Sends the library a little after it changes, and brings it back after signing in. Lives on the
-    application, so it goes on while the window is closed to the tray."""
+    """Keeps the library in sync with the account: playlists and favorites changed here go up a little after they
+    change, and what changed on other devices comes down when Graxify starts and every minute while it runs.
+    Lives on the application, so it goes on while the window is closed to the tray.
+
+    sync.json remembers the library as it was after the last sync, so a sync sends only what changed since then
+    (and a playlist missing here was deleted here). Each server song of a playlist is kept with the path it has
+    here, or none when it is not here (a file on another computer): those stay in the playlist on the account."""
 
     DELAY = 20
+    EVERY = 60
 
     def __init__(self, app):
         self.app = app
@@ -220,11 +236,66 @@ class Backup:
         self.last = None
         self.restoring = False
         self.updated = None
+        self.busy = False
+        self.again = False
+        self.path = os.path.join(app.paths.data, "sync.json")
+        self.snapshot = self._load()
+        from gi.repository import GLib
+        GLib.timeout_add_seconds(self.EVERY, self._tick)
+
+    # ── The snapshot ──
+
+    def _load(self):
+        try:
+            with open(self.path, encoding="utf-8") as handle:
+                data = json.load(handle)
+            return data if isinstance(data, dict) and isinstance(data.get("playlists"), dict) else None
+        except (OSError, ValueError):
+            return None
+
+    def _write(self):
+        try:
+            if self.snapshot is None:
+                if os.path.exists(self.path):
+                    os.remove(self.path)
+                return
+            temporary = self.path + ".tmp"
+            with open(temporary, "w", encoding="utf-8") as handle:
+                json.dump(self.snapshot, handle)
+            os.replace(temporary, self.path)
+        except OSError:
+            pass
+
+    def forget(self):
+        """Signed out: the next account starts from what is here."""
+        self.snapshot = None
+        self.last = None
+        self.updated = None
+        self._write()
+
+    @staticmethod
+    def _state(playlist):
+        return [playlist["name"], bool(playlist.get("public")), list(playlist["paths"])]
+
+    def _mine(self):
+        snapshot = self.snapshot
+        if snapshot is not None and snapshot.get("account") != self.app.account.handle:
+            return None
+        return snapshot
+
+    # ── When ──
 
     def soon(self):
+        """Called whenever the settings are saved: notes when a playlist changed here, and syncs a little later."""
         from gi.repository import GLib
         if not self.app.account.signed_in or self.restoring:
             return
+        snapshot = self._mine() or {"playlists": {}}
+        now = int(time.time() * 1000)
+        for playlist in self.app.settings.playlists:
+            known = snapshot["playlists"].get(playlist["id"])
+            if not playlist.get("changed_at") and (known is None or known.get("state") != self._state(playlist)):
+                playlist["changed_at"] = now
         if self.timer:
             GLib.source_remove(self.timer)
         self.timer = GLib.timeout_add_seconds(self.DELAY, self._fire)
@@ -234,7 +305,49 @@ class Backup:
         self.send(False)
         return False
 
+    def _tick(self):
+        if self.app.account.signed_in and not self.restoring and not self.timer:
+            self.send(False)
+        return True
+
+    # ── Sync ──
+
+    def _request(self):
+        app, settings = self.app, self.app.settings
+        snapshot = self._mine()
+        first = snapshot is None
+        snapshot = snapshot or {"playlists": {}, "favorites": {}}
+        now = int(time.time() * 1000)
+        changed, here = [], set()
+        for playlist in settings.playlists:
+            here.add(playlist["id"])
+            known = snapshot["playlists"].get(playlist["id"])
+            if not first and known is not None and known.get("state") == self._state(playlist):
+                continue
+            items = known.get("items") if known else []
+            by_path = {path: song for path, song in items or [] if path}
+            songs = [by_path.get(path) or song_for(app.track_by_path(path), path) for path in playlist["paths"]]
+            for index, (path, song) in enumerate(items or []):
+                if not path:
+                    songs.insert(min(index, len(songs)), song)
+            changed.append({"id": playlist["id"], "name": playlist["name"], "public": bool(playlist.get("public")),
+                            "at": int(playlist.get("changed_at") or now), "songs": songs})
+        deleted = [{"id": pid, "at": now} for pid in snapshot["playlists"] if pid not in here]
+        favorites = snapshot.get("favorites") or {}
+        added = [song_for(app.track_by_path(path), path) for path in sorted(settings.favorites) if path not in favorites]
+        removed = [key for path, key in favorites.items() if path not in settings.favorites]
+        body = {"app": "linux", "changed": changed, "deleted": deleted, "favorites": {"added": added, "removed": removed}}
+        if first:
+            body["first"] = True
+        extra = {"recent": [song_for(track) for track in app.youtube_recent], "history": taste_songs(app)}
+        return body, extra
+
+    def _fingerprint(self):
+        settings = self.app.settings
+        return json.dumps([[self._state(p) + [p["id"]] for p in settings.playlists], sorted(settings.favorites)])
+
     def send(self, now, done=None, failed=None):
+        """Syncs now (now=True: also when nothing changed here, to get what changed elsewhere)."""
         from gi.repository import GLib
         if self.timer:
             GLib.source_remove(self.timer)
@@ -242,102 +355,121 @@ class Backup:
         session = self.app.account
         if not session.signed_in or self.restoring or getattr(self.app, "scanning", False) and not now:
             return False
-        data = build_backup(self.app)
-        text = json.dumps(data, sort_keys=True)
-        if not now and text == self.last:
+        if self.busy:
+            self.again = True
             return False
-        token = session.token
+        body, extra = self._request()
+        text = json.dumps(extra, sort_keys=True)
+        if text != self.last:
+            body.update(extra)
+        token, handle = session.token, session.handle
+        fingerprint = self._fingerprint()
+        self.busy = True
 
         def sent(reply):
+            self.busy = False
+            if session.token != token:
+                return
             self.last = text
             self.updated = reply.get("updated")
+            if self._fingerprint() == fingerprint:
+                self._apply(reply, handle)
+            else:
+                self.again = True
             if done is not None:
                 done(reply)
-        self.app.in_background(lambda: call("PUT", "/me/backup", {"data": data}, token), sent,
-                               failed or (lambda _e: None))
+            if self.again:
+                self.again = False
+                self.soon()
+
+        def problem(error):
+            self.busy = False
+            if failed is not None:
+                failed(error)
+        self.app.in_background(lambda: call("POST", "/me/sync", body, token), sent, problem)
         return True
 
-    def restore(self, done=None):
-        """What the account keeps comes back, added to what is here; then the merged library is kept."""
-        session = self.app.account
-        token = session.token
-        self.restoring = True
+    def _resolve(self, song, here):
+        path = str(song.get("path") or "")
+        if path and path in here:
+            return path
+        track = resolve_song(self.app, song)
+        return track.path if track is not None else None
 
-        def got(reply):
-            data = reply.get("data")
-            if not isinstance(data, dict) or session.token != token:
-                self.restoring = False
-                self.send(False)
-                if done is not None:
-                    done(None)
-                return
-            self._merge(data, done)
-
-        def failed(_error):
-            self.restoring = False
-            if done is not None:
-                done(None)
-        self.app.in_background(lambda: call("GET", "/me/backup", None, token), got, failed)
-
-    def _merge(self, data, done):
-        from . import imports
+    def _apply(self, reply, handle):
+        """The account's library becomes the library here."""
         app, settings = self.app, self.app.settings
-        favorites_back = 0
-        for song in data.get("favorites") or []:
-            track = resolve_song(app, song)
-            if track is not None and track.path not in settings.favorites:
-                settings.favorites.add(track.path)
-                favorites_back += 1
+        before = self._fingerprint()
+        here = set(settings.favorites)
+        for playlist in settings.playlists:
+            here.update(playlist["paths"])
+        mine = {p["id"]: p for p in settings.playlists}
+        playlists, snapshot = [], {"account": handle, "version": reply.get("version"), "playlists": {}, "favorites": {}}
+        for server in reply.get("playlists") or []:
+            if not isinstance(server, dict) or not server.get("id"):
+                continue
+            items, paths = [], []
+            for song in server.get("songs") or []:
+                path = self._resolve(song, here) if isinstance(song, dict) else None
+                if path in paths:
+                    path = None
+                items.append([path, song])
+                if path:
+                    paths.append(path)
+            local = mine.get(server["id"]) or {"id": str(server["id"])}
+            local.update({"name": str(server.get("name") or "Playlist"), "paths": paths})
+            if server.get("public"):
+                local["public"] = True
+            else:
+                local.pop("public", None)
+            local.pop("changed_at", None)
+            playlists.append(local)
+            snapshot["playlists"][local["id"]] = {"state": self._state(local), "items": items}
+        favorites = set()
+        for song in reply.get("favorites") or []:
+            path = self._resolve(song, here) if isinstance(song, dict) else None
+            if path:
+                favorites.add(path)
+                snapshot["favorites"][path] = song_key(song)
         if not app.youtube_recent:
-            for song in data.get("recent") or []:
+            for song in reply.get("recent") or []:
                 track = resolve_song(app, song)
                 if track is not None and youtube.is_kept(track) and track not in app.youtube_recent:
                     app.youtube_recent.append(track)
-        missing = []
-        for playlist in data.get("playlists") or []:
-            if not isinstance(playlist, dict):
-                continue
-            pid, name = str(playlist.get("id") or ""), str(playlist.get("name") or "")
-            here = settings.playlist(pid) if pid else None
-            if here is None:
-                here = next((p for p in settings.playlists if p["name"].lower() == name.lower()), None)
-            if here is not None:
-                if playlist.get("public"):
-                    here["public"] = True
-                continue
-            missing.append(playlist)
-        settings.save_soon()
-        lists = [[wanted_from(app, song) for song in playlist.get("songs") or []] for playlist in missing]
-        library_tracks = list(app.library.tracks)
+        settings.values["playlists"] = playlists
+        settings.favorites.clear()
+        settings.favorites.update(favorites)
+        self.snapshot = snapshot
+        self._write()
+        if self._fingerprint() != before:
+            self.restoring = True
+            try:
+                settings.save_now()
+            finally:
+                self.restoring = False
+            refresh = getattr(getattr(app, "window", None), "refresh_playlists", None)
+            if refresh is not None:
+                refresh()
 
-        def find():
-            return [imports.match(wanted, library_tracks) if any(w.found is None for w in wanted) else [w.found for w in wanted]
-                    for wanted in lists]
+    def restore(self, done=None):
+        """After signing in: what is here and what the account keeps are joined, then kept in sync."""
+        if self.snapshot is not None and self.snapshot.get("account") != self.app.account.handle:
+            self.snapshot = None
+        playlists_before = {p["name"].lower() for p in self.app.settings.playlists}
+        favorites_before = set(self.app.settings.favorites)
 
-        def found(results):
-            for playlist, tracks in zip(missing, results):
-                paths = []
-                for track in tracks:
-                    if track is None:
-                        continue
-                    if youtube.is_kept(track):
-                        track = app.remember_youtube(track)
-                    if track.path not in paths:
-                        paths.append(track.path)
-                made = settings.create_playlist(self._unique(str(playlist.get("name") or "Playlist")), paths)
-                if playlist.get("id") and settings.playlist(str(playlist["id"])) is None:
-                    made["id"] = str(playlist["id"])
-                if playlist.get("public"):
-                    made["public"] = True
-            settings.save_soon()
-            self.restoring = False
-            self.send(False)
+        def synced(_reply):
+            settings = self.app.settings
             if done is not None:
-                done((len(missing), favorites_back))
+                done((len([p for p in settings.playlists if p["name"].lower() not in playlists_before]),
+                      len(settings.favorites - favorites_before)))
 
         def failed(_error):
-            found([[w.found for w in wanted] for wanted in lists])
-        app.in_background(find, found, failed)
+            if done is not None:
+                done(None)
+        self.last = None
+        if not self.send(True, synced, failed) and done is not None:
+            done(None)
 
     def _unique(self, name):
         names = {p["name"].lower() for p in self.app.settings.playlists}

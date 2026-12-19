@@ -96,8 +96,7 @@ class FriendsPage:
         if tell_server and token:
             self.app.in_background(lambda: account.call("POST", "/auth/logout", None, token), lambda _r: None, lambda _e: None)
         session.forget()
-        self.app.backup.last = None
-        self.app.backup.updated = None
+        self.app.backup.forget()
         self.account_me = None
         self.account_views = []
         self.friends = None

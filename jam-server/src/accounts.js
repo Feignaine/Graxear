@@ -466,14 +466,17 @@ async function syncLibrary(env, me, body) {
     const at = Math.min(Number(item.at) || now, now);
     const songs = syncSongs(item.songs, 5000);
     let index = playlists.findIndex((p) => p.id === id);
-    if (index < 0 && adopt) {
-      const same = playlists.findIndex((p) => String(p.name).toLowerCase() === name.toLowerCase());
+    if (adopt && !((deleted[id] || 0) >= at)) {
+      // The copy on this device may be old (signed out a while ago), so it only adds its songs to the account's one.
+      const same = index >= 0 ? index : playlists.findIndex((p) => String(p.name).toLowerCase() === name.toLowerCase());
       if (same >= 0) {
         const have = Array.isArray(playlists[same].songs) ? playlists[same].songs : [];
         const keys = new Set(have.map(songKey));
-        playlists[same] = { ...playlists[same], songs: have.concat(songs.filter((s) => !keys.has(songKey(s)))),
-          public: playlists[same].public || item.public === true, modified: now };
-        changed = true;
+        const extra = songs.filter((s) => !keys.has(songKey(s)));
+        if (extra.length || (item.public === true && !playlists[same].public)) {
+          playlists[same] = { ...playlists[same], songs: have.concat(extra), public: playlists[same].public || item.public === true, modified: now };
+          changed = true;
+        }
         continue;
       }
     }

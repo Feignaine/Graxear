@@ -29,10 +29,10 @@ internal static class ProfileTexts
         { "prShowFollows", "Show my followers and following" }, { "prOn", "On" }, { "prOff", "Off" },
         { "prShownPlaylists", "PLAYLISTS ON YOUR PROFILE" },
         { "prShownInfo", "Turn on the playlists others may see on your profile." },
-        { "prBackup", "BACKUP" },
-        { "prBackupInfo", "Your playlists, favorites and listening history are kept with your account. Sign in on a new device, or after reinstalling Graxify, and they come back." },
-        { "prBackedUp", "Backed up {0}" }, { "prNotBackedUp", "Not backed up yet" }, { "prBackupNow", "Back up now" },
-        { "prBackupDone", "Library backed up" }, { "prRestoring", "Bringing back your library…" },
+        { "prBackup", "SYNC & BACKUP" },
+        { "prBackupInfo", "Your playlists, favorites and listening history are kept with your account and stay the same on every device you sign in on. Change a playlist here and it changes there too, and after reinstalling Graxify it all comes back." },
+        { "prBackedUp", "Synced {0}" }, { "prNotBackedUp", "Not synced yet" }, { "prBackupNow", "Sync now" },
+        { "prBackupDone", "Library synced" }, { "prRestoring", "Bringing back your library…" },
         { "prRestored", "Your library is back: {0} playlists, {1} favorites" },
         { "err-hidden", "This person hides their followers and following." }, { "err-no-playlist", "That playlist is no longer shown." },
         { "err-bad-photo", "Use a JPEG or PNG picture." }, { "err-too-large", "That is too large." },
@@ -50,10 +50,10 @@ internal static class ProfileTexts
         { "prShowFollows", "Tampilkan pengikut dan yang kuikuti" }, { "prOn", "Aktif" }, { "prOff", "Mati" },
         { "prShownPlaylists", "PLAYLIST DI PROFILMU" },
         { "prShownInfo", "Aktifkan playlist yang boleh dilihat orang lain di profilmu." },
-        { "prBackup", "CADANGAN" },
-        { "prBackupInfo", "Playlist, favorit dan riwayat dengarmu disimpan di akunmu. Masuk di perangkat baru, atau setelah memasang ulang Graxify, dan semuanya kembali." },
-        { "prBackedUp", "Dicadangkan {0}" }, { "prNotBackedUp", "Belum dicadangkan" }, { "prBackupNow", "Cadangkan sekarang" },
-        { "prBackupDone", "Pustaka dicadangkan" }, { "prRestoring", "Mengembalikan pustakamu…" },
+        { "prBackup", "SINKRON & CADANGAN" },
+        { "prBackupInfo", "Playlist, favorit dan riwayat dengarmu disimpan di akunmu dan sama di setiap perangkat tempat kamu masuk. Ubah playlist di sini, di perangkat lain ikut berubah, dan setelah memasang ulang Graxify semuanya kembali." },
+        { "prBackedUp", "Disinkronkan {0}" }, { "prNotBackedUp", "Belum disinkronkan" }, { "prBackupNow", "Sinkronkan sekarang" },
+        { "prBackupDone", "Pustaka disinkronkan" }, { "prRestoring", "Mengembalikan pustakamu…" },
         { "prRestored", "Pustakamu kembali: {0} playlist, {1} favorit" },
         { "err-hidden", "Orang ini menyembunyikan pengikut dan yang diikutinya." }, { "err-no-playlist", "Playlist itu sudah tidak ditampilkan." },
         { "err-bad-photo", "Pakai gambar JPEG atau PNG." }, { "err-too-large", "Terlalu besar." },
@@ -72,7 +72,6 @@ internal sealed partial class PlayerWindow
     private object accountView;                // someone's profile, a follower list or a playlist, shown on the left
     private string accountViewKind;            // "profile", "followers", "following", "playlist"
     private string accountViewHandle;
-    private string lastBackup;                 // what was sent last, so an unchanged library is not sent again
     private bool restoringBackup;
     private readonly System.Windows.Threading.DispatcherTimer backupTimer =
         new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(20) };
@@ -264,6 +263,7 @@ internal sealed partial class PlayerWindow
             accountSide.Children.Add(SwitchRow(playlist.Name, playlist.Public, delegate
             {
                 captured.Public = !captured.Public;
+                captured.ChangedAt = NowMs();
                 SaveState();
                 RenderAccount();
                 BackupLibrary(false);
@@ -493,7 +493,83 @@ internal sealed partial class PlayerWindow
         return new WantedSong { Title = title, Artist = artist, Seconds = Web.Int(song, "duration"), Found = known };
     }
 
-    // ── Backup ──
+    // ── Sync: playlists and favorites stay the same on every device signed in to the account ──
+    // sync.json remembers the library as it was after the last sync, so a sync sends only what changed since then
+    // (a playlist missing here was deleted here). Each song of a synced playlist is kept with its path here, or with
+    // none when it is not here (a file on another computer): those stay in the playlist on the account.
+
+    private bool syncBusy, syncAgain;
+    private string lastSyncExtra;              // recent and history as sent last
+    private Dictionary<string, object> syncSnapshot;
+    private bool syncSnapshotLoaded;
+    private readonly System.Windows.Threading.DispatcherTimer syncEvery =
+        new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+
+    private string SyncFile { get { return System.IO.Path.Combine(dataDirectory, "sync.json"); } }
+
+    private static long NowMs()
+    {
+        return (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+    }
+
+    private Dictionary<string, object> SyncSnapshot()
+    {
+        if (!syncSnapshotLoaded)
+        {
+            syncSnapshotLoaded = true;
+            try
+            {
+                if (File.Exists(SyncFile)) syncSnapshot = Web.ParseJson(File.ReadAllText(SyncFile, Encoding.UTF8)) as Dictionary<string, object>;
+            }
+            catch (Exception) { syncSnapshot = null; }
+        }
+        if (syncSnapshot != null && Web.Text(syncSnapshot, "account") != (accountHandle ?? "")) return null;
+        return syncSnapshot;
+    }
+
+    private void WriteSyncSnapshot()
+    {
+        try
+        {
+            if (syncSnapshot == null)
+            {
+                if (File.Exists(SyncFile)) File.Delete(SyncFile);
+                return;
+            }
+            Directory.CreateDirectory(dataDirectory);
+            string temporary = SyncFile + ".tmp";
+            File.WriteAllText(temporary, new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue }.Serialize(syncSnapshot), new UTF8Encoding(false));
+            if (File.Exists(SyncFile)) File.Replace(temporary, SyncFile, null);
+            else File.Move(temporary, SyncFile);
+        }
+        catch (Exception) { }
+    }
+
+    // Signed out: the next account starts from what is here.
+    private void ForgetSync()
+    {
+        syncSnapshotLoaded = true;
+        syncSnapshot = null;
+        lastSyncExtra = null;
+        WriteSyncSnapshot();
+    }
+
+    private static string PlaylistState(PlaylistData playlist)
+    {
+        return new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue }.Serialize(new object[] { playlist.Name ?? "", playlist.Public, playlist.Paths ?? new List<string>() });
+    }
+
+    private object SnapshotPlaylist(Dictionary<string, object> snapshot, string id)
+    {
+        return snapshot == null ? null : Web.Child(Web.Child(snapshot, "playlists"), id);
+    }
+
+    private static string SongKey(object song)
+    {
+        if (Web.Text(song, "videoId").Length > 0) return "v:" + Web.Text(song, "videoId");
+        if (Web.Text(song, "path").Length > 0) return "p:" + Web.Text(song, "path");
+        return "t:" + Web.Text(song, "artist").ToLowerInvariant() + "|" + Web.Text(song, "title").ToLowerInvariant();
+    }
 
     private Dictionary<string, object> SongFor(Track track)
     {
@@ -508,149 +584,247 @@ internal sealed partial class PlayerWindow
         return song;
     }
 
-    private Dictionary<string, object> BuildBackup()
+    // A song whose file is missing right now keeps its path, and its name lets it be found again elsewhere.
+    private Dictionary<string, object> SongForPath(string path)
     {
-        List<object> lists = new List<object>();
-        foreach (PlaylistData playlist in playlists)
-        {
-            lists.Add(new Dictionary<string, object>
-            {
-                { "id", playlist.Id }, { "name", playlist.Name }, { "public", playlist.Public },
-                { "songs", ResolvePlaylist(playlist).Select(SongFor).ToList() },
-            });
-        }
-        List<object> favoriteSongs = new List<object>();
-        foreach (string path in favorites)
-        {
-            Track track;
-            if (trackByPath.TryGetValue(path, out track)) favoriteSongs.Add(SongFor(track));
-        }
+        Track track;
+        if (trackByPath.TryGetValue(path, out track)) return SongFor(track);
         return new Dictionary<string, object>
         {
-            { "version", 1 }, { "app", "windows" }, { "playlists", lists }, { "favorites", favoriteSongs },
-            { "recent", recentYouTube.Select(SongFor).ToList() }, { "history", TasteSongs() },
+            { "title", System.IO.Path.GetFileNameWithoutExtension(path) }, { "artist", "" }, { "path", path },
         };
     }
 
-    // Called whenever the library is saved: the backup follows a little later, and only when something changed.
+    private string SyncFingerprint()
+    {
+        StringBuilder text = new StringBuilder();
+        foreach (PlaylistData playlist in playlists) text.Append(playlist.Id).Append('\u0001').Append(PlaylistState(playlist)).Append('\u0002');
+        foreach (string path in favorites.OrderBy(p => p, StringComparer.OrdinalIgnoreCase)) text.Append(path).Append('\u0003');
+        return text.ToString();
+    }
+
+    // Called whenever the library is saved: notes which playlists changed here, and syncs a little later.
     private void BackupSoon()
     {
         if (!SignedIn || restoringBackup) return;
+        Dictionary<string, object> snapshot = SyncSnapshot();
+        long now = NowMs();
+        foreach (PlaylistData playlist in playlists)
+        {
+            object known = SnapshotPlaylist(snapshot, playlist.Id);
+            if (playlist.ChangedAt == 0 && (known == null || Web.Text(known, "state") != PlaylistState(playlist))) playlist.ChangedAt = now;
+        }
         backupTimer.Stop();
         backupTimer.Start();
     }
 
-    internal void BackupLibrary(bool now)
+    private void SyncTick()
     {
-        backupTimer.Stop();
-        if (!SignedIn || restoringBackup) return;
-        Dictionary<string, object> data = BuildBackup();
-        string text = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue }.Serialize(data);
-        if (!now && text == lastBackup) return;
-        AccountCall("PUT", "/me/backup", new Dictionary<string, object> { { "data", data } }, delegate(object reply)
-        {
-            lastBackup = text;
-            if (accountMe is IDictionary<string, object>) ((IDictionary<string, object>)accountMe)["backedUp"] = Web.Child(reply, "updated");
-            if (now) ShowMessage(TP("prBackupDone"));
-            if (IsAccountMode) RenderAccount();
-        }, delegate(Exception error) { if (now) ShowMessage(ProfileError(error)); });
+        if (SignedIn && !restoringBackup && !backupTimer.IsEnabled) BackupLibrary(false);
     }
 
-    // After signing in: what the account keeps comes back, added to what is already here; then the merged library is kept.
-    internal void RestoreBackup()
+    // Syncs. now = true: asked for (a message when done), and also when nothing changed here.
+    internal void BackupLibrary(bool now)
     {
-        string token = accountToken;
-        restoringBackup = true;
-        AccountCall("GET", "/me/backup", null, delegate(object reply)
+        BackupLibrary(now, null);
+    }
+
+    private void BackupLibrary(bool now, Action<bool> done)
+    {
+        backupTimer.Stop();
+        if (!syncEvery.IsEnabled)
         {
-            object data = Web.Child(reply, "data");
-            if (data == null || token != accountToken)
+            syncEvery.Tick += delegate { SyncTick(); };
+            syncEvery.Start();
+        }
+        if (!SignedIn || restoringBackup)
+        {
+            if (done != null) done(false);
+            return;
+        }
+        if (syncBusy)
+        {
+            syncAgain = true;
+            if (done != null) done(false);
+            return;
+        }
+        Dictionary<string, object> snapshot = SyncSnapshot();
+        bool first = snapshot == null;
+        long stamp = NowMs();
+        List<object> changed = new List<object>();
+        HashSet<string> here = new HashSet<string>();
+        foreach (PlaylistData playlist in playlists)
+        {
+            here.Add(playlist.Id);
+            object known = SnapshotPlaylist(snapshot, playlist.Id);
+            if (!first && known != null && Web.Text(known, "state") == PlaylistState(playlist)) continue;
+            List<object> items = known == null ? new List<object>() : Web.Items(Web.Child(known, "items")).ToList();
+            Dictionary<string, object> byPath = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+            foreach (object item in items)
+                if (Web.Text(item, "path").Length > 0 && !byPath.ContainsKey(Web.Text(item, "path"))) byPath[Web.Text(item, "path")] = Web.Child(item, "song");
+            List<object> songs = new List<object>();
+            foreach (string path in playlist.Paths ?? new List<string>())
             {
-                restoringBackup = false;
-                BackupLibrary(false);
+                object song;
+                songs.Add(byPath.TryGetValue(path, out song) ? song : SongForPath(path));
+            }
+            for (int i = 0; i < items.Count; i++)
+                if (Web.Text(items[i], "path").Length == 0) songs.Insert(Math.Min(i, songs.Count), Web.Child(items[i], "song"));
+            changed.Add(new Dictionary<string, object>
+            {
+                { "id", playlist.Id }, { "name", playlist.Name ?? "" }, { "public", playlist.Public },
+                { "at", playlist.ChangedAt > 0 ? playlist.ChangedAt : stamp }, { "songs", songs },
+            });
+        }
+        List<object> deleted = new List<object>();
+        if (snapshot != null)
+            foreach (string id in (Web.Child(snapshot, "playlists") as IDictionary<string, object> ?? new Dictionary<string, object>()).Keys)
+                if (!here.Contains(id)) deleted.Add(new Dictionary<string, object> { { "id", id }, { "at", stamp } });
+        IDictionary<string, object> knownFavorites = (snapshot == null ? null : Web.Child(snapshot, "favorites") as IDictionary<string, object>) ?? new Dictionary<string, object>();
+        HashSet<string> knownPaths = new HashSet<string>(knownFavorites.Keys, StringComparer.OrdinalIgnoreCase);
+        List<object> added = favorites.Where(p => !knownPaths.Contains(p)).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).Select(p => (object)SongForPath(p)).ToList();
+        List<object> removed = knownFavorites.Where(f => !favorites.Contains(f.Key)).Select(f => f.Value).ToList();
+        Dictionary<string, object> body = new Dictionary<string, object>
+        {
+            { "app", "windows" }, { "changed", changed }, { "deleted", deleted },
+            { "favorites", new Dictionary<string, object> { { "added", added }, { "removed", removed } } },
+        };
+        if (first) body["first"] = true;
+        List<object> recent = recentYouTube.Select(t => (object)SongFor(t)).ToList();
+        List<object> history = TasteSongs().Cast<object>().ToList();
+        string extra = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue }.Serialize(new object[] { recent, history });
+        if (extra != lastSyncExtra)
+        {
+            body["recent"] = recent;
+            body["history"] = history;
+        }
+        string token = accountToken, handle = accountHandle ?? "";
+        string fingerprint = SyncFingerprint();
+        syncBusy = true;
+        AccountCall("POST", "/me/sync", body, delegate(object reply)
+        {
+            syncBusy = false;
+            if (token != accountToken)
+            {
+                if (done != null) done(false);
                 return;
             }
-            ShowMessage(TP("prRestoring"));
-            int favoritesBack = 0;
-            foreach (object song in Web.Items(Web.Child(data, "favorites")))
+            lastSyncExtra = extra;
+            if (accountMe is IDictionary<string, object>) ((IDictionary<string, object>)accountMe)["backedUp"] = Web.Child(reply, "updated");
+            if (SyncFingerprint() == fingerprint) ApplySync(reply, handle);
+            else syncAgain = true;
+            if (now) ShowMessage(TP("prBackupDone"));
+            if (IsAccountMode) RenderAccount();
+            if (done != null) done(true);
+            if (syncAgain)
+            {
+                syncAgain = false;
+                BackupSoon();
+            }
+        }, delegate(Exception error)
+        {
+            syncBusy = false;
+            if (now) ShowMessage(ProfileError(error));
+            if (done != null) done(false);
+        });
+    }
+
+    private string ResolveSyncPath(object song, HashSet<string> here)
+    {
+        string path = Web.Text(song, "path");
+        if (path.Length > 0 && here.Contains(path)) return here.First(p => String.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        Track track = ResolveBackupSong(song);
+        return track == null ? null : track.Path;
+    }
+
+    // The account's library becomes the library here.
+    private void ApplySync(object reply, string handle)
+    {
+        string before = SyncFingerprint();
+        HashSet<string> here = new HashSet<string>(favorites, StringComparer.OrdinalIgnoreCase);
+        foreach (PlaylistData playlist in playlists) here.UnionWith(playlist.Paths ?? new List<string>());
+        Dictionary<string, PlaylistData> mine = new Dictionary<string, PlaylistData>();
+        foreach (PlaylistData playlist in playlists) if (!mine.ContainsKey(playlist.Id)) mine[playlist.Id] = playlist;
+        List<PlaylistData> next = new List<PlaylistData>();
+        Dictionary<string, object> snapshotPlaylists = new Dictionary<string, object>();
+        foreach (object server in Web.Items(Web.Child(reply, "playlists")))
+        {
+            string id = Web.Text(server, "id");
+            if (id.Length == 0 || snapshotPlaylists.ContainsKey(id)) continue;
+            List<object> items = new List<object>();
+            List<string> paths = new List<string>();
+            foreach (object song in Web.Items(Web.Child(server, "songs")))
+            {
+                string path = ResolveSyncPath(song, here);
+                if (path != null && paths.Contains(path, StringComparer.OrdinalIgnoreCase)) path = null;
+                items.Add(new Dictionary<string, object> { { "path", path ?? "" }, { "song", song } });
+                if (path != null) paths.Add(path);
+            }
+            PlaylistData local;
+            if (!mine.TryGetValue(id, out local)) local = new PlaylistData { Id = id };
+            local.Name = Web.Text(server, "name").Length > 0 ? Web.Text(server, "name") : "Playlist";
+            local.Paths = paths;
+            local.Public = Web.Text(server, "public") == "True";
+            local.ChangedAt = 0;
+            next.Add(local);
+            snapshotPlaylists[id] = new Dictionary<string, object> { { "state", PlaylistState(local) }, { "items", items } };
+        }
+        Dictionary<string, object> snapshotFavorites = new Dictionary<string, object>();
+        HashSet<string> nextFavorites = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (object song in Web.Items(Web.Child(reply, "favorites")))
+        {
+            string path = ResolveSyncPath(song, here);
+            if (path == null || !nextFavorites.Add(path)) continue;
+            snapshotFavorites[path] = SongKey(song);
+        }
+        if (recentYouTube.Count == 0)
+        {
+            foreach (object song in Web.Items(Web.Child(reply, "recent")))
             {
                 Track track = ResolveBackupSong(song);
-                if (track != null && favorites.Add(track.Path)) favoritesBack++;
+                if (track != null && IsKeptPath(track.Path) && !recentYouTube.Contains(track)) recentYouTube.Add(track);
             }
-            if (recentYouTube.Count == 0)
-            {
-                foreach (object song in Web.Items(Web.Child(data, "recent")))
-                {
-                    Track track = ResolveBackupSong(song);
-                    if (track != null && track.IsYouTube && !recentYouTube.Contains(track)) recentYouTube.Add(track);
-                }
-            }
-            Queue<object> missing = new Queue<object>();
-            foreach (object playlist in Web.Items(Web.Child(data, "playlists")))
-            {
-                string id = Web.Text(playlist, "id"), name = Web.Text(playlist, "name");
-                PlaylistData here = playlists.FirstOrDefault(p => p.Id == id) ??
-                    playlists.FirstOrDefault(p => String.Equals(p.Name, name, StringComparison.CurrentCultureIgnoreCase));
-                if (here != null)
-                {
-                    if (Web.Text(playlist, "public") == "True") here.Public = true;
-                    continue;
-                }
-                missing.Enqueue(playlist);
-            }
-            int playlistsBack = missing.Count;
-            SaveState();
-            RefreshTracks();
-            RestoreNextPlaylist(missing, delegate
-            {
-                restoringBackup = false;
-                SaveState();
-                RebuildPlaylistButtons();
-                RefreshTracks();
-                ShowMessage(String.Format(TP("prRestored"), playlistsBack, favoritesBack));
-                BackupLibrary(false);
-            });
-        }, delegate(Exception error) { restoringBackup = false; });
+        }
+        playlists.Clear();
+        playlists.AddRange(next);
+        favorites.Clear();
+        favorites.UnionWith(nextFavorites);
+        syncSnapshotLoaded = true;
+        syncSnapshot = new Dictionary<string, object>
+        {
+            { "account", handle }, { "version", Web.Child(reply, "version") }, { "playlists", snapshotPlaylists }, { "favorites", snapshotFavorites },
+        };
+        WriteSyncSnapshot();
+        if (SyncFingerprint() == before) return;
+        restoringBackup = true;
+        try { SaveState(); }
+        finally { restoringBackup = false; }
+        RebuildPlaylistButtons();
+        RefreshTracks();
+    }
+
+    // After signing in: what is here and what the account keeps are joined, then kept in sync.
+    internal void RestoreBackup()
+    {
+        if (syncSnapshot != null && Web.Text(syncSnapshot, "account") != (accountHandle ?? "")) ForgetSync();
+        HashSet<string> namesBefore = new HashSet<string>(playlists.Select(p => p.Name ?? ""), StringComparer.CurrentCultureIgnoreCase);
+        HashSet<string> favoritesBefore = new HashSet<string>(favorites, StringComparer.OrdinalIgnoreCase);
+        lastSyncExtra = null;
+        ShowMessage(TP("prRestoring"));
+        BackupLibrary(false, delegate(bool ok)
+        {
+            if (!ok) return;
+            ShowMessage(String.Format(TP("prRestored"), playlists.Count(p => !namesBefore.Contains(p.Name ?? "")),
+                favorites.Count(f => !favoritesBefore.Contains(f))));
+        });
     }
 
     private Track ResolveBackupSong(object song)
     {
         WantedSong wanted = WantedFrom(song);
-        if (wanted.Found != null) return wanted.Found.IsYouTube ? RememberYouTube(wanted.Found) : wanted.Found;
+        if (wanted.Found != null) return IsKeptPath(wanted.Found.Path) ? RememberYouTube(wanted.Found) : wanted.Found;
         string title = Simplify(wanted.Title);
+        if (title.Length == 0) return null;
         return allTracks.FirstOrDefault(t => Simplify(t.Title) == title && (wanted.Artist.Length == 0 || Simplify(t.ArtistMissing ? "" : t.Artist) == Simplify(wanted.Artist)));
-    }
-
-    // One playlist at a time: songs known here or on YouTube come straight back; others are looked up like an import.
-    private void RestoreNextPlaylist(Queue<object> missing, Action done)
-    {
-        if (missing.Count == 0)
-        {
-            done();
-            return;
-        }
-        object playlist = missing.Dequeue();
-        WantedList list = new WantedList { Name = Web.Text(playlist, "name") };
-        foreach (object song in Web.Items(Web.Child(playlist, "songs"))) list.Songs.Add(WantedFrom(song));
-        bool shown = Web.Text(playlist, "public") == "True";
-        string id = Web.Text(playlist, "id");
-        Action<Track[]> keep = delegate(Track[] results)
-        {
-            PlaylistData made = new PlaylistData { Id = id.Length > 0 ? id : Guid.NewGuid().ToString("N"), Name = UniquePlaylistName(list.Name, null), Paths = new List<string>(), Public = shown };
-            foreach (Track found in results)
-            {
-                if (found == null) continue;
-                string path = (found.IsYouTube ? RememberYouTube(found) : found).Path;
-                if (!made.Paths.Contains(path)) made.Paths.Add(path);
-            }
-            playlists.Add(made);
-            RestoreNextPlaylist(missing, done);
-        };
-        if (list.Songs.Count == 0 || list.Songs.All(s => s.Found != null))
-        {
-            keep(list.Songs.Select(s => s.Found).ToArray());
-            return;
-        }
-        MatchAndCreate(list, delegate(string name, Track[] results, Exception blocked) { keep(results); });
     }
 }
