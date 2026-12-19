@@ -51,6 +51,7 @@ class PlaybackService : MediaSessionService() {
     private var lastCallSeen = 0L
     private var focusLostAt = 0L
     private var retriedLink: String? = null
+    private var retries = 0
     private val callCheck = object : Runnable {
         override fun run() {
             checkCall()
@@ -111,10 +112,18 @@ class PlaybackService : MediaSessionService() {
                 val uri = player.currentMediaItem?.localConfiguration?.uri ?: return
                 if (uri.scheme != YouTubeScheme) return
                 val id = uri.schemeSpecificPart
-                val refused = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode in listOf(403, 410)
-                if (!refused || retriedLink == id) return
-                retriedLink = id
-                YouTube.forget(id)
+                // A refused link (or "not a bot" while getting one): a new link first, then the other way to YouTube.
+                val code = (error.cause as? HttpDataSource.InvalidResponseCodeException)?.responseCode
+                val refused = code in listOf(403, 410, 429) || error.cause is java.io.IOException ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                if (!refused) return
+                if (retriedLink != id) {
+                    retriedLink = id
+                    retries = 0
+                }
+                if (retries >= 2) return
+                retries++
+                YouTube.forget(id, switchWay = retries == 2)
                 player.prepare()
                 player.play()
             }

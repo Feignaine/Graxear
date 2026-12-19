@@ -176,42 +176,57 @@ object YouTube {
     private val links = ConcurrentHashMap<String, Resolved>()
     private val requestNumber = AtomicLong()
 
-    /** Forget a song's link (it expired or was refused), so the next try fetches a new one. */
-    fun forget(id: String) {
-        val known = links.remove(id)
-        if (known != null && known.url in visionLinks) YouTubeVision.forgetVisitor()
+    /**
+     * Forget a song's link (it expired or was refused), so the next try fetches a new one. [switchWay]: it was refused
+     * again, so the way that made it is left alone for a while and the other one goes first.
+     */
+    fun forget(id: String, switchWay: Boolean = false) {
+        val known = links.remove(id) ?: return
+        val vision = known.url in visionLinks
+        if (vision) YouTubeVision.forgetVisitor()
+        if (switchWay) {
+            val until = System.currentTimeMillis() + 10 * 60_000L
+            if (vision) visionRefusedUntil = until else newPipeBlockedUntil = until
+        }
     }
 
     /** Links made by [YouTubeVision]: fetched with its User-Agent and a plain GET. */
     private val visionLinks: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** After YouTube refused NewPipe, the second way goes first for a while, so songs start without waiting. */
+    /** A way YouTube refused lately goes second for a while, so songs start without waiting. */
     @Volatile
     private var newPipeBlockedUntil = 0L
+    @Volatile
+    private var visionRefusedUntil = 0L
 
-    /** The best audio stream of a video: the highest bit rate, or the highest up to [maxKbps] (0 = no limit). */
+    /**
+     * The audio link of a video, the best up to [maxKbps] (0 = no limit). YouTube's visionOS client goes first (YouTube
+     * lets it through on most networks, as on Windows and Linux); NewPipe is the second way.
+     */
     fun audioUrl(id: String, maxKbps: Int): String {
         links[id]?.let { if (it.maxKbps == maxKbps && System.currentTimeMillis() - it.time < 2 * 3600_000L) return it.url }
-        if (System.currentTimeMillis() < newPipeBlockedUntil) {
+        val now = System.currentTimeMillis()
+        val visionFirst = now >= visionRefusedUntil || now < newPipeBlockedUntil
+        val ways: List<() -> String> = if (visionFirst) listOf({ byVision(id, maxKbps) }, { byNewPipeKept(id, maxKbps) })
+        else listOf({ byNewPipeKept(id, maxKbps) }, { byVision(id, maxKbps) })
+        var problem: Exception? = null
+        for (way in ways) {
             try {
-                return byVision(id, maxKbps)
+                return way()
             } catch (e: Exception) {
-                // Maybe NewPipe is let through again.
+                if (problem == null) problem = e else problem.addSuppressed(e)
             }
         }
+        throw problem ?: IOException("No audio stream for this song")
+    }
+
+    private fun byNewPipeKept(id: String, maxKbps: Int): String {
         val url = try {
             byNewPipe(id, maxKbps)
         } catch (e: Exception) {
-            // YouTube refused NewPipe (often "confirm you're not a bot"): YouTube's visionOS client may still get through.
             if (YouTubeVision.isBlocked(e)) newPipeBlockedUntil = System.currentTimeMillis() + 15 * 60_000L
-            try {
-                return byVision(id, maxKbps)
-            } catch (second: Exception) {
-                e.addSuppressed(second)
-                throw e
-            }
+            throw e
         }
-        newPipeBlockedUntil = 0L
         links[id] = Resolved(url, maxKbps, System.currentTimeMillis())
         return url
     }
