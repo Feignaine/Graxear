@@ -1,8 +1,9 @@
 // Graxify accounts: sign in with a code sent to your email (no passwords), follow people, and a Blend
 // with anyone you follow who follows you back (mutuals). Data lives in D1 (binding DB).
 //
-// What others can see of you: your handle, your name, and (only to mutuals, through a Blend) the songs
-// your player shared as your taste. Your email is never shown to anyone.
+// What others can see of you: your handle, your name, your photo, how many follow you and whom you follow
+// (unless you hide that), the playlists you chose to show, and (only to mutuals, through a Blend) the songs your
+// player shared as your taste. Your email is never shown to anyone. Your library backup is only ever sent to you.
 
 const CODE_LIFETIME = 10 * 60 * 1000;
 const CODE_ATTEMPTS = 5;
@@ -15,6 +16,10 @@ const BLEND_SIZE = 50;
 const HANDLE = /^[a-z0-9_.]{3,20}$/;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const FROM = "Graxify <noreply@graxify.my.id>";
+const MAX_PHOTO = 200 * 1024;       // bytes; the apps send a small square JPEG
+const MAX_BACKUP = 1024 * 1024;     // characters of JSON
+const MAX_SHARED = 50;              // playlists shown on a profile
+const MAX_SHARED_SONGS = 1000;
 
 class Problem extends Error {
   constructor(status, code) {
@@ -59,11 +64,11 @@ function sameText(a, b) {
 }
 
 function publicUser(row) {
-  return { handle: row.handle, name: row.name };
+  return { handle: row.handle, name: row.name, photo: row.photo || null };
 }
 
 export function isAccountPath(path) {
-  return /^\/(auth|me|friends|follow|users|blend)(\/|$)/.test(path);
+  return /^\/(auth|me|friends|follow|users|blend|photo)(\/|$)/.test(path);
 }
 
 export async function handleAccounts(request, env, url, json) {
@@ -71,7 +76,12 @@ export async function handleAccounts(request, env, url, json) {
     if (!env.DB) throw new Problem(503, "accounts-unavailable");
     const path = url.pathname;
     const method = request.method;
-    const body = method === "POST" || method === "PUT" || method === "PATCH" ? await readBody(request) : {};
+    const big = path === "/me/photo" || path === "/me/backup";
+    const body = method === "POST" || method === "PUT" || method === "PATCH" ? await readBody(request, big ? 1536 * 1024 : 256 * 1024) : {};
+
+    // Photos are public, like the profile itself, so they can be shown with a plain link.
+    let match = path.match(/^\/photo\/([^/]+)$/);
+    if (match && method === "GET") return await photo(env, match[1]);
 
     if (path === "/auth/start" && method === "POST") return json(await startSignIn(env, body, request));
     if (path === "/auth/verify" && method === "POST") return json(await verifyCode(env, body));
@@ -81,18 +91,35 @@ export async function handleAccounts(request, env, url, json) {
       await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(me.session).run();
       return json({ ok: true });
     }
-    if (path === "/me" && method === "GET") return json({ handle: me.handle, name: me.name, email: me.email });
+    if (path === "/me" && method === "GET") return json(await myProfile(env, me));
     if (path === "/me" && method === "PATCH") return json(await changeProfile(env, me, body));
     if (path === "/me" && method === "DELETE") {
       await deleteAccount(env, me.id);
       return json({ ok: true });
     }
     if (path === "/me/taste" && method === "PUT") return json(await saveTaste(env, me, body));
+    if (path === "/me/photo" && method === "PUT") return json(await savePhoto(env, me, body));
+    if (path === "/me/photo" && method === "DELETE") {
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM photos WHERE user_id = ?").bind(me.id),
+        env.DB.prepare("UPDATE users SET photo = NULL WHERE id = ?").bind(me.id),
+      ]);
+      return json({ photo: null });
+    }
+    if (path === "/me/backup" && method === "PUT") return json(await saveBackup(env, me, body));
+    if (path === "/me/backup" && method === "GET") {
+      const row = await env.DB.prepare("SELECT data, updated FROM backups WHERE user_id = ?").bind(me.id).first();
+      return json(row ? { data: JSON.parse(row.data), updated: row.updated } : { data: null, updated: null });
+    }
     if (path === "/friends" && method === "GET") return json(await friends(env, me));
     if (path === "/users" && method === "GET") return json(await search(env, me, url.searchParams.get("q")));
 
-    let match = path.match(/^\/users\/([^/]+)$/);
+    match = path.match(/^\/users\/([^/]+)$/);
     if (match && method === "GET") return json(await profile(env, me, await userByHandle(env, match[1])));
+    match = path.match(/^\/users\/([^/]+)\/(followers|following)$/);
+    if (match && method === "GET") return json(await followList(env, me, await userByHandle(env, match[1]), match[2]));
+    match = path.match(/^\/users\/([^/]+)\/playlists\/([^/]+)$/);
+    if (match && method === "GET") return json(await sharedPlaylist(env, await userByHandle(env, match[1]), decodeURIComponent(match[2])));
     match = path.match(/^\/follow\/([^/]+)$/);
     if (match && (method === "POST" || method === "DELETE")) {
       const other = await userByHandle(env, match[1]);
@@ -114,9 +141,9 @@ export async function handleAccounts(request, env, url, json) {
   }
 }
 
-async function readBody(request) {
+async function readBody(request, limit) {
   const text = await request.text();
-  if (text.length > 256 * 1024) throw new Problem(413, "too-large");
+  if (text.length > limit) throw new Problem(413, "too-large");
   if (!text) return {};
   try {
     const value = JSON.parse(text);
@@ -234,7 +261,7 @@ async function signedIn(env, request) {
   const hash = await sha256(token);
   const now = Date.now();
   const row = await env.DB.prepare(
-    "SELECT u.id, u.email, u.handle, u.name, s.used FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?").bind(hash).first();
+    "SELECT u.id, u.email, u.handle, u.name, u.photo, u.show_follows, s.used FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?").bind(hash).first();
   if (!row || row.used < now - SESSION_LIFETIME) throw new Problem(401, "signed-out");
   if (now - row.used > 3600000) await env.DB.prepare("UPDATE sessions SET used = ? WHERE token = ?").bind(now, hash).run();
   return { ...row, session: hash };
@@ -242,7 +269,26 @@ async function signedIn(env, request) {
 
 // ── Profile ──
 
+async function counts(env, id) {
+  const row = await env.DB.prepare(
+    "SELECT (SELECT COUNT(*) FROM follows WHERE followee = ?) AS followers, (SELECT COUNT(*) FROM follows WHERE follower = ?) AS following")
+    .bind(id, id).first();
+  return { followers: row.followers, followingCount: row.following };
+}
+
+async function myProfile(env, me) {
+  const backup = await env.DB.prepare("SELECT updated FROM backups WHERE user_id = ?").bind(me.id).first();
+  return {
+    handle: me.handle, name: me.name, email: me.email, photo: me.photo || null, showFollows: !!me.show_follows,
+    ...(await counts(env, me.id)), backedUp: backup ? backup.updated : null, playlists: await sharedList(env, me.id),
+  };
+}
+
 async function changeProfile(env, me, body) {
+  if (body.showFollows !== undefined) {
+    me.show_follows = body.showFollows ? 1 : 0;
+    await env.DB.prepare("UPDATE users SET show_follows = ? WHERE id = ?").bind(me.show_follows, me.id).run();
+  }
   if (body.name !== undefined) {
     const name = clean(body.name, 40);
     if (!name) throw new Problem(400, "bad-name");
@@ -259,12 +305,15 @@ async function changeProfile(env, me, body) {
       me.handle = handle;
     }
   }
-  return { handle: me.handle, name: me.name, email: me.email };
+  return { handle: me.handle, name: me.name, email: me.email, photo: me.photo || null, showFollows: !!me.show_follows };
 }
 
 async function deleteAccount(env, id) {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM photos WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM backups WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM shared_playlists WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM follows WHERE follower = ? OR followee = ?").bind(id, id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
   ]);
@@ -291,12 +340,101 @@ async function saveTaste(env, me, body) {
   return { ok: true, songs: taste.length };
 }
 
+// A small square picture: JPEG, PNG or WebP, sent as base64.
+async function savePhoto(env, me, body) {
+  let bytes;
+  try {
+    bytes = Uint8Array.from(atob(String(body.data || "")), (c) => c.charCodeAt(0));
+  } catch (e) {
+    throw new Problem(400, "bad-photo");
+  }
+  if (bytes.length === 0) throw new Problem(400, "bad-photo");
+  if (bytes.length > MAX_PHOTO) throw new Problem(413, "too-large");
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  const png = bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const webp = bytes.length > 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
+  if (!jpeg && !png && !webp) throw new Problem(400, "bad-photo");
+  const version = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR REPLACE INTO photos (user_id, type, data) VALUES (?, ?, ?)")
+      .bind(me.id, jpeg ? "image/jpeg" : png ? "image/png" : "image/webp", bytes),
+    env.DB.prepare("UPDATE users SET photo = ? WHERE id = ?").bind(version, me.id),
+  ]);
+  return { photo: version };
+}
+
+async function photo(env, raw) {
+  const handle = decodeURIComponent(raw).toLowerCase().replace(/^@/, "");
+  const row = HANDLE.test(handle) ? await env.DB.prepare(
+    "SELECT p.type, p.data FROM photos p JOIN users u ON u.id = p.user_id WHERE u.handle = ?").bind(handle).first() : null;
+  if (!row) return new Response("", { status: 404, headers: { "Access-Control-Allow-Origin": "*" } });
+  return new Response(new Uint8Array(row.data), {
+    headers: { "Content-Type": row.type, "Cache-Control": "public, max-age=86400", "Access-Control-Allow-Origin": "*" },
+  });
+}
+
+function cleanSong(song) {
+  if (!song || typeof song !== "object") return null;
+  const title = clean(song.title, 200);
+  if (!title) return null;
+  const out = { title, artist: clean(song.artist, 200) };
+  const album = clean(song.album, 200);
+  if (album) out.album = album;
+  const duration = Math.floor(Number(song.duration) || 0);
+  if (duration > 0 && duration < 100000) out.duration = duration;
+  if (/^[\w-]{11}$/.test(String(song.videoId || ""))) out.videoId = song.videoId;
+  return out;
+}
+
+// The whole library of the player, so a new device (or a fresh install) gets it back after signing in.
+// Playlists marked public are also shown on the profile.
+async function saveBackup(env, me, body) {
+  const data = body.data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Problem(400, "bad-backup");
+  const text = JSON.stringify(data);
+  if (text.length > MAX_BACKUP) throw new Problem(413, "too-large");
+  const playlists = Array.isArray(data.playlists) ? data.playlists : [];
+  const shared = [];
+  for (const playlist of playlists) {
+    if (!playlist || typeof playlist !== "object" || playlist.public !== true) continue;
+    const id = clean(playlist.id, 64);
+    const name = clean(playlist.name, 100);
+    if (!id || !name || shared.some((p) => p.id === id)) continue;
+    const songs = (Array.isArray(playlist.songs) ? playlist.songs : []).map(cleanSong).filter(Boolean).slice(0, MAX_SHARED_SONGS);
+    shared.push({ id, name, songs });
+    if (shared.length >= MAX_SHARED) break;
+  }
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR REPLACE INTO backups (user_id, data, updated) VALUES (?, ?, ?)").bind(me.id, text, now),
+    env.DB.prepare("DELETE FROM shared_playlists WHERE user_id = ?").bind(me.id),
+    ...shared.map((p, i) => env.DB.prepare("INSERT INTO shared_playlists (user_id, id, name, songs, position) VALUES (?, ?, ?, ?, ?)")
+      .bind(me.id, p.id, p.name, JSON.stringify(p.songs), i)),
+  ]);
+  return { ok: true, updated: now, shared: shared.length };
+}
+
+async function sharedList(env, userId) {
+  const rows = await env.DB.prepare("SELECT id, name, songs FROM shared_playlists WHERE user_id = ? ORDER BY position").bind(userId).all();
+  return rows.results.map((r) => {
+    const songs = JSON.parse(r.songs);
+    const cover = songs.find((s) => s.videoId);
+    return { id: r.id, name: r.name, count: songs.length, ...(cover ? { cover: cover.videoId } : {}) };
+  });
+}
+
+async function sharedPlaylist(env, owner, id) {
+  const row = await env.DB.prepare("SELECT id, name, songs FROM shared_playlists WHERE user_id = ? AND id = ?").bind(owner.id, id).first();
+  if (!row) throw new Problem(404, "no-playlist");
+  return { id: row.id, name: row.name, owner: publicUser(owner), songs: JSON.parse(row.songs) };
+}
+
 // ── People ──
 
 async function userByHandle(env, raw) {
   const handle = decodeURIComponent(raw).toLowerCase().replace(/^@/, "");
   if (!HANDLE.test(handle)) throw new Problem(404, "no-user");
-  const user = await env.DB.prepare("SELECT id, handle, name, taste FROM users WHERE handle = ?").bind(handle).first();
+  const user = await env.DB.prepare("SELECT id, handle, name, taste, photo, show_follows FROM users WHERE handle = ?").bind(handle).first();
   if (!user) throw new Problem(404, "no-user");
   return user;
 }
@@ -310,17 +448,34 @@ async function relation(env, me, other) {
 }
 
 async function profile(env, me, other) {
-  return { ...publicUser(other), self: other.id === me.id, ...(await relation(env, me, other)) };
+  const self = other.id === me.id;
+  const visible = self || !!other.show_follows;
+  return {
+    ...publicUser(other), self, ...(await relation(env, me, other)), showFollows: !!other.show_follows,
+    ...(visible ? await counts(env, other.id) : { followers: null, followingCount: null }),
+    playlists: await sharedList(env, other.id),
+  };
+}
+
+// Who follows someone, or whom they follow; hidden when they chose so. "following" tells whether you follow each one.
+async function followList(env, me, other, which) {
+  if (other.id !== me.id && !other.show_follows) throw new Problem(403, "hidden");
+  const sql = which === "followers"
+    ? "SELECT u.handle, u.name, u.photo, u.id FROM follows f JOIN users u ON u.id = f.follower WHERE f.followee = ? ORDER BY f.created DESC LIMIT 500"
+    : "SELECT u.handle, u.name, u.photo, u.id FROM follows f JOIN users u ON u.id = f.followee WHERE f.follower = ? ORDER BY f.created DESC LIMIT 500";
+  const rows = (await env.DB.prepare(sql).bind(other.id).all()).results;
+  const mine = new Set((await env.DB.prepare("SELECT followee FROM follows WHERE follower = ?").bind(me.id).all()).results.map((r) => r.followee));
+  return { users: rows.map((r) => ({ ...publicUser(r), self: r.id === me.id, following: mine.has(r.id) })) };
 }
 
 async function friends(env, me) {
   const following = await env.DB.prepare(
-    "SELECT u.handle, u.name, EXISTS (SELECT 1 FROM follows b WHERE b.follower = u.id AND b.followee = ?) AS back " +
+    "SELECT u.handle, u.name, u.photo, EXISTS (SELECT 1 FROM follows b WHERE b.follower = u.id AND b.followee = ?) AS back " +
     "FROM follows f JOIN users u ON u.id = f.followee WHERE f.follower = ? ORDER BY f.created DESC").bind(me.id, me.id).all();
   const followers = await env.DB.prepare(
-    "SELECT u.handle, u.name, EXISTS (SELECT 1 FROM follows b WHERE b.follower = ? AND b.followee = u.id) AS back " +
+    "SELECT u.handle, u.name, u.photo, EXISTS (SELECT 1 FROM follows b WHERE b.follower = ? AND b.followee = u.id) AS back " +
     "FROM follows f JOIN users u ON u.id = f.follower WHERE f.followee = ? ORDER BY f.created DESC").bind(me.id, me.id).all();
-  const shape = (rows) => rows.results.map((r) => ({ handle: r.handle, name: r.name, mutual: !!r.back }));
+  const shape = (rows) => rows.results.map((r) => ({ handle: r.handle, name: r.name, photo: r.photo || null, mutual: !!r.back }));
   return { following: shape(following), followers: shape(followers) };
 }
 
@@ -329,7 +484,7 @@ async function search(env, me, query) {
   if (text.length < 2) return { users: [] };
   const like = text.replace(/[%_\\]/g, (c) => "\\" + c) + "%";
   const rows = await env.DB.prepare(
-    "SELECT handle, name FROM users WHERE (handle LIKE ? ESCAPE '\\' OR lower(name) LIKE ? ESCAPE '\\') AND id != ? ORDER BY handle = ? DESC, handle LIMIT 10")
+    "SELECT handle, name, photo FROM users WHERE (handle LIKE ? ESCAPE '\\' OR lower(name) LIKE ? ESCAPE '\\') AND id != ? ORDER BY handle = ? DESC, handle LIMIT 10")
     .bind(like, like, me.id, text).all();
   return { users: rows.results.map(publicUser) };
 }

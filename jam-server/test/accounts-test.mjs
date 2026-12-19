@@ -78,6 +78,53 @@ check(blend.data.score > 0 && blend.data.score <= 100, "taste match " + blend.da
 const unfollow = await call("DELETE", "/follow/" + bobHandle, null, A);
 check(!unfollow.data.following && (await call("GET", "/blend/" + aliceHandle, null, B)).status === 403, "unfollow ends the Blend");
 
+// ── Profiles: photo, follower lists and hiding them, playlists on the profile, backup ──
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...new Array(200).fill(7), 0xff, 0xd9]).toString("base64");
+check((await call("PUT", "/me/photo", { data: Buffer.from("not a picture").toString("base64") }, A)).status === 400, "a photo that is not a picture is refused");
+const pic = await call("PUT", "/me/photo", { data: jpeg }, A);
+check(pic.status === 200 && pic.data.photo > 0, "photo saved", pic.data);
+const served = await fetch(base + "/photo/" + aliceHandle);
+check(served.status === 200 && served.headers.get("content-type") === "image/jpeg" && (await served.arrayBuffer()).byteLength === 206, "photo served to anyone");
+await call("POST", "/follow/" + bobHandle, null, A);
+const seen = await call("GET", "/users/" + aliceHandle, null, B);
+check(seen.data.photo === pic.data.photo && seen.data.followers === 1 && seen.data.followingCount === 1 && seen.data.showFollows, "profile shows photo and counts", seen.data);
+const theirFollowers = await call("GET", "/users/" + aliceHandle + "/followers", null, B);
+check(theirFollowers.data.users.length === 1 && theirFollowers.data.users[0].handle === bobHandle && theirFollowers.data.users[0].self, "someone's followers list", theirFollowers.data);
+const theirFollowing = await call("GET", "/users/" + aliceHandle + "/following", null, B);
+check(theirFollowing.data.users[0].handle === bobHandle, "someone's following list", theirFollowing.data);
+check((await call("PATCH", "/me", { showFollows: false }, A)).data.showFollows === false, "followers hidden");
+const hidden = await call("GET", "/users/" + aliceHandle, null, B);
+check(hidden.data.followers === null && hidden.data.followingCount === null && !hidden.data.showFollows, "hidden counts are not sent", hidden.data);
+check((await call("GET", "/users/" + aliceHandle + "/followers", null, B)).status === 403, "hidden lists are refused");
+const own = await call("GET", "/me", null, A);
+check(own.data.followers === 1 && own.data.photo === pic.data.photo && !own.data.showFollows, "you still see your own counts", own.data);
+check((await call("GET", "/users/" + aliceHandle + "/followers", null, A)).status === 200, "and your own lists");
+await call("PATCH", "/me", { showFollows: true }, A);
+
+const library = {
+  version: 1,
+  playlists: [
+    { id: "p1", name: "Road trip", public: true, songs: [{ title: "Kali Kedua", artist: "Raisa", videoId: "UnHPk4yyPVQ", duration: 258 }, { title: "Yellow", artist: "Coldplay", path: "/home/x.flac" }] },
+    { id: "p2", name: "Secret", public: false, songs: [{ title: "Fix You", artist: "Coldplay" }] },
+  ],
+  favorites: [{ title: "Monokrom", artist: "Tulus", videoId: "abcdefghijk" }],
+  recent: [{ title: "Kali Kedua", artist: "Raisa", videoId: "UnHPk4yyPVQ" }],
+  history: [{ title: "Kali Kedua", artist: "Raisa", plays: 12 }],
+};
+const saved = await call("PUT", "/me/backup", { data: library }, A);
+check(saved.status === 200 && saved.data.shared === 1, "backup saved, one public playlist", saved.data);
+const restored = await call("GET", "/me/backup", null, A);
+check(JSON.stringify(restored.data.data) === JSON.stringify(library) && restored.data.updated === saved.data.updated, "backup comes back the same");
+check((await call("GET", "/me/backup", null, B)).data.data === null, "nobody else gets your backup");
+const shown = await call("GET", "/users/" + aliceHandle, null, B);
+check(shown.data.playlists.length === 1 && shown.data.playlists[0].name === "Road trip" && shown.data.playlists[0].count === 2 && shown.data.playlists[0].cover === "UnHPk4yyPVQ",
+  "only the public playlist is on the profile", shown.data.playlists);
+const opened = await call("GET", "/users/" + aliceHandle + "/playlists/p1", null, B);
+check(opened.data.songs.length === 2 && !JSON.stringify(opened.data).includes("/home/x.flac"), "a public playlist opens, without file paths", opened.data);
+check((await call("GET", "/users/" + aliceHandle + "/playlists/p2", null, B)).status === 404, "a private playlist does not");
+check((await call("PUT", "/me/backup", { data: { blob: "x".repeat(1100 * 1024) } }, A)).status === 413, "a too large backup is refused");
+check((await call("DELETE", "/me/photo", null, A)).data.photo === null && (await fetch(base + "/photo/" + aliceHandle)).status === 404, "photo removed");
+
 check((await call("POST", "/auth/logout", null, B)).status === 200 && (await call("GET", "/me", null, B)).status === 401, "sign out ends the session");
 check((await call("DELETE", "/me", null, A)).status === 200 && (await call("GET", "/me", null, A)).status === 401, "delete account");
 console.log(failures === 0 ? "ALL OK" : failures + " failures");
