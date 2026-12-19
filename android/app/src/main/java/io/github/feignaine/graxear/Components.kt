@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
@@ -33,6 +35,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -185,6 +188,22 @@ fun SongRow(
                 modifier = Modifier.padding(start = 8.dp).size(14.dp),
             )
         }
+        val saving = state.saving[song.path]
+        if (saving != null) {
+            CircularProgressIndicator(
+                progress = { saving },
+                color = GxLime,
+                strokeWidth = 2.dp,
+                modifier = Modifier.padding(start = 8.dp).size(14.dp),
+            )
+        } else if (song.path in state.savedPaths) {
+            Icon(
+                Icons.Filled.DownloadDone,
+                contentDescription = tr("downloaded"),
+                tint = GxLime,
+                modifier = Modifier.padding(start = 8.dp).size(14.dp),
+            )
+        }
         if (song.remote) {
             Icon(
                 Icons.Filled.Cloud,
@@ -229,6 +248,12 @@ fun SongMenu(state: AppState, song: Song, extra: List<Pair<String, () -> Unit>> 
                 val album = state.library.albumOf(song)
                 if (album != null) state.open(Screen.ArtistPage(album.artist))
             },
+        )) + (if (!state.canSave(song)) emptyList() else listOf(
+            when {
+                song.path in state.saving -> tr("cancelDownload") to { state.unsave(listOf(song)) }
+                song.path in state.savedPaths -> tr("removeDownload") to { state.unsave(listOf(song)) }
+                else -> tr("download") to { state.save(listOf(song)) }
+            },
         )) + extra
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             entries.forEach { (label, action) ->
@@ -251,6 +276,7 @@ fun CollectionHeader(
     onSubtitle: (() -> Unit)?,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
+    more: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         if (cover != null) {
@@ -279,6 +305,7 @@ fun CollectionHeader(
                 Spacer(Modifier.width(6.dp))
                 Text(tr("shuffle"), color = GxText)
             }
+            more?.invoke()
         }
     }
 }
@@ -373,6 +400,32 @@ fun TextInputDialog(
             focus.requestFocus()
         } catch (e: IllegalStateException) {
             // The dialog was closed before it could take focus.
+        }
+    }
+}
+
+/** Saves the songs of an album or playlist that can be saved (YouTube Music, music server); shows how far it got. */
+@Composable
+fun DownloadAllButton(state: AppState, songs: List<Song>) {
+    val savable = songs.filter { state.canSave(it) }
+    if (savable.isEmpty()) return
+    val busy = savable.count { it.path in state.saving }
+    val done = savable.count { it.path in state.savedPaths }
+    when {
+        busy > 0 -> IconButton(onClick = { state.unsave(savable.filter { it.path in state.saving }) }) {
+            val parts = savable.sumOf { (if (it.path in state.savedPaths) 1f else state.saving[it.path] ?: 0f).toDouble() }
+            CircularProgressIndicator(
+                progress = { (parts / savable.size).toFloat() },
+                color = GxLime,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        done == savable.size -> IconButton(onClick = { state.unsave(savable) }) {
+            Icon(Icons.Filled.DownloadDone, contentDescription = tr("removeDownload"), tint = GxLime)
+        }
+        else -> IconButton(onClick = { state.save(savable) }) {
+            Icon(Icons.Filled.Download, contentDescription = tr("downloadAll"), tint = GxText)
         }
     }
 }

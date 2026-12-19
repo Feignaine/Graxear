@@ -453,6 +453,29 @@ adb shell input keyevent 66
 see "~doesn't look right" "the server refuses a wrong email" 20
 ui shot 45-friends-bad-email
 
+echo "== Offline =="
+# Download a server album, switch the server off, and the album still plays from the phone.
+home
+tab Albums
+ui tap "Server Album" 30
+ui tap "Download all"
+see "Remove download" "the album is downloaded" 90
+ui shot 46-offline-downloaded
+docker stop navidrome > /dev/null
+ui tap Play
+expect_playing "a downloaded song with the server off"
+sleep 4
+expect_state 3 "the downloaded song keeps playing"
+ui shot 47-offline-playing
+docker start navidrome > /dev/null
+for _ in $(seq 1 60); do curl -sf http://localhost:4533/ping > /dev/null && break; sleep 1; done
+home
+tab Playlists
+ui scrollto "Downloads"
+ui tap "Downloads"
+see "Cloud Song 1" "the Downloads page lists the downloaded songs" 10
+ui shot 48-downloads-page
+
 echo "== Indonesian =="
 home
 ui tap Settings

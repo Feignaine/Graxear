@@ -79,7 +79,8 @@ class PlaybackService : MediaSessionService() {
             if (spec.uri.scheme == YouTubeScheme) YouTube.resolve(spec, youTubeKbps()) else spec
         }
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(sources))
+            // Songs saved for offline listening play from the phone.
+            .setMediaSourceFactory(DefaultMediaSourceFactory(Offline.playerSources(this, sources)))
             .setAudioAttributes(musicAttributes(C.USAGE_MEDIA), /* handleAudioFocus = */ true)
             .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
             .setWakeMode(C.WAKE_MODE_NETWORK) // keeps Wi-Fi awake while streaming with the screen off

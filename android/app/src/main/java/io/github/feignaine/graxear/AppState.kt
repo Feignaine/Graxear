@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package io.github.feignaine.graxear
 
 import android.Manifest
@@ -38,6 +40,7 @@ sealed interface Screen {
     data object Settings : Screen
     data object Equalizer : Screen
     data object Favorites : Screen
+    data object Downloads : Screen
     data class AlbumPage(val albumId: Long) : Screen
     data class ArtistPage(val name: String) : Screen
     data class PlaylistPage(val id: String) : Screen
@@ -139,6 +142,10 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         }
         if (keptFile.exists()) YouTube.fromJson(keptFile.readText()).forEach { keptYouTube[it.path] = it }
         if (recentFile.exists()) recentYouTube = YouTube.fromJson(recentFile.readText())
+        scope.launch(Dispatchers.IO) {
+            Offline.init(context)
+            savedPaths = Offline.saved()
+        }
         // Blends follow what you listen to: taste is shared at most once a day, quietly.
         scope.launch {
             kotlinx.coroutines.delay(5000)
@@ -460,6 +467,95 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         val all = keptYouTube.values.toList()
         scope.launch(Dispatchers.IO) { keptFile.writeText(YouTube.toJson(all)) }
     }
+
+    // ── Offline: songs saved to play without internet ──
+    /** Paths of the songs that are saved. */
+    var savedPaths by mutableStateOf<Set<String>>(emptySet())
+        private set
+    /** Songs waiting to be saved or being saved, with how far along they are (0..1). */
+    val saving = androidx.compose.runtime.mutableStateMapOf<String, Float>()
+    private val saveQueue = ArrayDeque<Song>()
+    private var saveJob: Job? = null
+    @Volatile
+    private var saveWriter: Pair<String, androidx.media3.datasource.cache.CacheWriter>? = null
+
+    fun canSave(song: Song): Boolean = song.youtube || song.remote
+
+    fun savedSongs(): List<Song> = savedPaths.mapNotNull { songByPath(it) }
+        .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, Song::title))
+
+    fun save(songs: List<Song>) {
+        val todo = songs.filter { canSave(it) && it.path !in savedPaths && it.path !in saving }.distinctBy { it.path }
+        if (todo.isEmpty()) return
+        keep(todo)
+        todo.forEach { saving[it.path] = 0f; saveQueue.addLast(it) }
+        if (todo.size > 1) toast(String.format(t("downloadStarted"), todo.size))
+        if (saveJob?.isActive == true) return
+        saveJob = scope.launch {
+            var ready = 0
+            var failed = 0
+            var problem: String? = null
+            while (true) {
+                val song = saveQueue.removeFirstOrNull() ?: break
+                if (song.path !in saving) continue // cancelled while waiting
+                try {
+                    withContext(Dispatchers.IO) {
+                        var shown = 0
+                        val writer = Offline.save(context, song) { part ->
+                            val percent = (part * 100).toInt()
+                            if (percent != shown) {
+                                shown = percent
+                                if (song.path in saving) saving[song.path] = part
+                            }
+                        }
+                        if (writer != null) {
+                            saveWriter = song.path to writer
+                            writer.cache()
+                        }
+                        Offline.finished(context, song)
+                    }
+                    if (Offline.has(song.path)) ready++ else if (song.path in saving) failed++
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (song.path in saving) {
+                        failed++
+                        problem = if (song.youtube) describeYouTube(e) else (e.message ?: e.javaClass.simpleName)
+                    }
+                } finally {
+                    saveWriter = null
+                    saving.remove(song.path)
+                    savedPaths = Offline.saved()
+                }
+            }
+            if (failed > 0) toast(String.format(t("downloadFailed"), failed, problem ?: ""))
+            else if (ready > 0) toast(String.format(t("downloadsDone"), ready))
+        }
+    }
+
+    fun unsave(songs: List<Song>) {
+        val paths = songs.map { it.path }.toSet()
+        paths.forEach { saving.remove(it) }
+        saveWriter?.let { (path, writer) -> if (path in paths) writer.cancel() }
+        savedPaths = savedPaths - paths
+        scope.launch(Dispatchers.IO) {
+            Offline.remove(context, paths)
+            savedPaths = Offline.saved()
+        }
+    }
+
+    fun unsaveAll() {
+        saving.clear()
+        saveQueue.clear()
+        saveWriter?.second?.cancel()
+        savedPaths = emptySet()
+        scope.launch(Dispatchers.IO) {
+            Offline.removeAll(context)
+            savedPaths = Offline.saved()
+        }
+    }
+
+    suspend fun savedBytes(): Long = withContext(Dispatchers.IO) { Offline.size(context) }
 
     fun toggleFavorite(song: Song) {
         keep(listOf(song))

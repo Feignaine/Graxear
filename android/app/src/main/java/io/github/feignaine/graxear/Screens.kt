@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Favorite
@@ -213,6 +214,7 @@ fun GraxifyApp(state: AppState) {
                             Screen.Appearance -> AppearanceScreen(state)
                             Screen.Equalizer -> EqualizerScreen(state)
                             Screen.Favorites -> FavoritesScreen(state)
+                            Screen.Downloads -> DownloadsScreen(state)
                             is Screen.AlbumPage -> AlbumScreen(state, page.albumId)
                             is Screen.ArtistPage -> ArtistScreen(state, page.name)
                             is Screen.PlaylistPage -> PlaylistScreen(state, page.id)
@@ -408,6 +410,13 @@ fun PlaylistList(state: AppState) {
             val count = state.store.favorites.count { state.songByPath(it) != null }
             PlaylistRow(Icons.Filled.Favorite, tr("favorites"), trf("songCount", count)) { state.open(Screen.Favorites) }
         }
+        item {
+            val count = state.savedPaths.count { state.songByPath(it) != null }
+            val busy = state.saving.size
+            PlaylistRow(Icons.Filled.DownloadDone, tr("downloads"), trf("songCount", count) + if (busy > 0) " · " + tr("downloading") else "") {
+                state.open(Screen.Downloads)
+            }
+        }
         items(state.store.playlists, key = { it.id }) { playlist ->
             val count = playlist.paths.count { state.songByPath(it) != null }
             PlaylistRow(Icons.AutoMirrored.Filled.QueueMusic, playlist.name, trf("songCount", count)) {
@@ -459,6 +468,7 @@ fun AlbumScreen(state: AppState, albumId: Long) {
                         onSubtitle = { state.open(Screen.ArtistPage(album.artist)) },
                         onPlay = { state.player.play(album.songs) },
                         onShuffle = { state.player.play(album.songs, shuffled = true) },
+                        more = { DownloadAllButton(state, album.songs) },
                     )
                 }
                 itemsIndexed(album.songs, key = { _, song -> song.id }) { index, song ->
@@ -543,6 +553,47 @@ fun PlaylistScreen(state: AppState, id: String) {
 }
 
 @Composable
+fun DownloadsScreen(state: AppState) {
+    var removing by remember { mutableStateOf(false) }
+    var bytes by remember { mutableLongStateOf(0L) }
+    val songs = state.savedSongs()
+    LaunchedEffect(state.savedPaths) { bytes = state.savedBytes() }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(tr("downloads"), state, back = true) {
+            if (state.savedPaths.isNotEmpty() || state.saving.isNotEmpty()) {
+                IconButton(onClick = { removing = true }) { Icon(Icons.Filled.Delete, contentDescription = tr("removeAllDownloads")) }
+            }
+        }
+        SongCollection(state, songs, title = tr("downloads"), empty = tr("noDownloads"), extra = { emptyList() }, top = {
+            val size = android.text.format.Formatter.formatShortFileSize(LocalContext.current, bytes)
+            Text(
+                tr("downloadsHint") + if (songs.isNotEmpty()) " ($size)" else "",
+                color = GxMuted,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
+            )
+        })
+    }
+    if (removing) {
+        val size = android.text.format.Formatter.formatShortFileSize(LocalContext.current, bytes)
+        AlertDialog(
+            onDismissRequest = { removing = false },
+            title = { Text(tr("removeAllDownloads")) },
+            text = { Text(trf("removeAllDownloadsMessage", state.savedPaths.size, size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    removing = false
+                    state.unsaveAll()
+                    state.toast(state.t("downloadsRemoved"))
+                }) { Text(tr("delete"), color = GxDanger) }
+            },
+            dismissButton = { TextButton(onClick = { removing = false }) { Text(tr("cancel")) } },
+        )
+    }
+}
+
+@Composable
 fun FavoritesScreen(state: AppState) {
     Column(Modifier.fillMaxSize()) {
         TopBar(tr("favorites"), state, back = true)
@@ -558,6 +609,7 @@ private fun SongCollection(
     title: String,
     empty: String,
     extra: @Composable (Song) -> List<Pair<String, () -> Unit>>,
+    top: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(Modifier.fillMaxSize()) {
         item {
@@ -569,8 +621,10 @@ private fun SongCollection(
                 onSubtitle = null,
                 onPlay = { state.player.play(songs) },
                 onShuffle = { state.player.play(songs, shuffled = true) },
+                more = { DownloadAllButton(state, songs) },
             )
         }
+        if (top != null) item { top() }
         if (songs.isEmpty()) item { Hint(empty) }
         itemsIndexed(songs, key = { index, song -> "$index:${song.id}" }) { index, song ->
             SongRow(state, song, onClick = { state.player.play(songs, index) }, extra = extra(song))
