@@ -158,6 +158,42 @@ check((await call("POST", "/me/sync", {})).status === 401, "sync needs sign-in")
 check((await call("PUT", "/me/backup", { data: { blob: "x".repeat(1100 * 1024) } }, A)).status === 413, "a too large backup is refused");
 check((await call("DELETE", "/me/photo", null, A)).data.photo === null && (await fetch(base + "/photo/" + aliceHandle)).status === 404, "photo removed");
 
+// Listening now, profile stats and playlists made together (Alice and Bob are mutuals again).
+await call("POST", "/follow/" + bobHandle, null, A);
+let act = await call("GET", "/friends/activity", null, B);
+check(act.status === 200 && act.data.friends.length === 0, "no activity before a song is sent", act.data);
+const nowSent = await call("PUT", "/me/now", { song: { title: "Halo", artist: "Beyonce", videoId: "bnVUHWCynig", path: "C:/Users/x/Music/halo.flac" } }, A);
+check(nowSent.data.shown === true, "song playing sent", nowSent.data);
+act = await call("GET", "/friends/activity", null, B);
+check(act.data.friends.length === 1 && act.data.friends[0].handle === aliceHandle && act.data.friends[0].live && act.data.friends[0].song.title === "Halo"
+  && !JSON.stringify(act.data).includes("Music/halo"), "a mutual sees it, without file paths", act.data);
+await call("PATCH", "/me", { showActivity: false }, A);
+check((await call("GET", "/friends/activity", null, B)).data.friends.length === 0, "hidden when sharing is off");
+check((await call("PUT", "/me/now", { song: { title: "Yellow", artist: "Coldplay" } }, A)).data.shown === false, "nothing kept while off");
+await call("PATCH", "/me", { showActivity: true }, A);
+await call("PUT", "/me/stats", { month: new Date().toISOString().slice(0, 7), minutes: 1234, topArtists: [{ name: "Queen", plays: 40 }, { name: "queen", plays: 3 }, { name: "Raisa", plays: 9 }] }, A);
+const withStats = await call("GET", "/users/" + aliceHandle, null, B);
+check(withStats.data.stats && withStats.data.stats.minutes === 1234 && withStats.data.stats.topArtists.length === 2, "top artists on the profile", withStats.data.stats);
+
+const made = await call("POST", "/collabs", { name: "Road trip together", songs: [{ title: "Yellow", artist: "Coldplay", path: "D:/Music/yellow.flac" }, { title: "Halo", artist: "Beyonce", videoId: "bnVUHWCynig" }] }, A);
+check(made.status === 200 && made.data.songs.length === 2 && made.data.owner === aliceHandle && !JSON.stringify(made.data).includes("D:/Music"), "collab made, no file paths", made.data);
+const cid = made.data.id;
+check((await call("GET", "/collabs/" + cid, null, B)).status === 404, "others cannot see it before being invited");
+const stranger = await signIn("carol." + stamp + "@example.com", "Carol");
+const carolHandle = stranger.done.data.handle;
+check((await call("POST", "/collabs/" + cid + "/members", { handle: carolHandle }, A)).status === 403, "only mutuals can be invited");
+const invited = await call("POST", "/collabs/" + cid + "/members", { handle: bobHandle }, A);
+check(invited.status === 200 && invited.data.members.length === 2 && invited.data.members[0].owner, "mutual invited", invited.data);
+const bobList = await call("GET", "/collabs", null, B);
+check(bobList.data.collabs.length === 1 && bobList.data.collabs[0].id === cid, "the member has it in their list", bobList.data);
+const bobAdds = await call("POST", "/collabs/" + cid + "/songs", { add: [{ title: "Kali Kedua", artist: "Raisa" }, { title: "Halo", artist: "Beyonce", videoId: "bnVUHWCynig" }], remove: ["t:coldplay|yellow"] }, B);
+check(bobAdds.data.songs.length === 2 && bobAdds.data.songs[1].by === bobHandle && bobAdds.data.songs[0].title === "Halo", "a member adds and removes songs", bobAdds.data.songs);
+check((await call("PATCH", "/collabs/" + cid, { name: "Mine now" }, B)).status === 403, "only the maker renames");
+check((await call("PATCH", "/collabs/" + cid, { name: "Weekend" }, A)).data.name === "Weekend", "the maker renames");
+check((await call("DELETE", "/collabs/" + cid, null, B)).data.left && (await call("GET", "/collabs", null, B)).data.collabs.length === 0, "a member leaves");
+check((await call("DELETE", "/collabs/" + cid, null, A)).data.deleted && (await call("GET", "/collabs/" + cid, null, A)).status === 404, "the maker deletes it");
+await call("DELETE", "/me", null, stranger.token);
+
 check((await call("POST", "/auth/logout", null, B)).status === 200 && (await call("GET", "/me", null, B)).status === 401, "sign out ends the session");
 check((await call("DELETE", "/me", null, A)).status === 200 && (await call("GET", "/me", null, A)).status === 401, "delete account");
 console.log(failures === 0 ? "ALL OK" : failures + " failures");

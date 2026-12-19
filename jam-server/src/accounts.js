@@ -20,6 +20,11 @@ const MAX_PHOTO = 200 * 1024;       // bytes; the apps send a small square JPEG
 const MAX_BACKUP = 1024 * 1024;     // characters of JSON
 const MAX_SHARED = 50;              // playlists shown on a profile
 const MAX_SHARED_SONGS = 1000;
+const NOW_FRESH = 15 * 60 * 1000;    // a song sent longer ago than this is no longer "listening now"
+const ACTIVITY_KEPT = 24 * 3600 * 1000;
+const MAX_COLLABS = 50;              // made or joined, per person
+const MAX_COLLAB_SONGS = 500;
+const MAX_COLLAB_MEMBERS = 20;
 
 class Problem extends Error {
   constructor(status, code) {
@@ -68,7 +73,7 @@ function publicUser(row) {
 }
 
 export function isAccountPath(path) {
-  return /^\/(auth|me|friends|follow|users|blend|photo)(\/|$)/.test(path);
+  return /^\/(auth|me|friends|follow|users|blend|photo|collabs)(\/|$)/.test(path);
 }
 
 export async function handleAccounts(request, env, url, json) {
@@ -113,6 +118,19 @@ export async function handleAccounts(request, env, url, json) {
       return json(row ? { data: JSON.parse(row.data), updated: row.updated } : { data: null, updated: null });
     }
     if (path === "/friends" && method === "GET") return json(await friends(env, me));
+    if (path === "/friends/activity" && method === "GET") return json(await activity(env, me));
+    if (path === "/me/now" && method === "PUT") return json(await saveNow(env, me, body));
+    if (path === "/me/stats" && method === "PUT") return json(await saveStats(env, me, body));
+    if (path === "/collabs" && method === "GET") return json(await collabList(env, me));
+    if (path === "/collabs" && method === "POST") return json(await collabCreate(env, me, body));
+    match = path.match(/^\/collabs\/([\w-]{1,40})$/);
+    if (match && method === "GET") return json(await collabView(env, await collabFor(env, me, match[1])));
+    if (match && method === "PATCH") return json(await collabRename(env, me, await collabFor(env, me, match[1]), body));
+    if (match && method === "DELETE") return json(await collabLeave(env, me, await collabFor(env, me, match[1])));
+    match = path.match(/^\/collabs\/([\w-]{1,40})\/songs$/);
+    if (match && method === "POST") return json(await collabSongs(env, me, await collabFor(env, me, match[1]), body));
+    match = path.match(/^\/collabs\/([\w-]{1,40})\/members$/);
+    if (match && method === "POST") return json(await collabInvite(env, me, await collabFor(env, me, match[1]), body));
     if (path === "/users" && method === "GET") return json(await search(env, me, url.searchParams.get("q")));
 
     match = path.match(/^\/users\/([^/]+)$/);
@@ -262,7 +280,7 @@ async function signedIn(env, request) {
   const hash = await sha256(token);
   const now = Date.now();
   const row = await env.DB.prepare(
-    "SELECT u.id, u.email, u.handle, u.name, u.photo, u.show_follows, s.used FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?").bind(hash).first();
+    "SELECT u.id, u.email, u.handle, u.name, u.photo, u.show_follows, u.show_activity, s.used FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?").bind(hash).first();
   if (!row || row.used < now - SESSION_LIFETIME) throw new Problem(401, "signed-out");
   if (now - row.used > 3600000) await env.DB.prepare("UPDATE sessions SET used = ? WHERE token = ?").bind(now, hash).run();
   return { ...row, session: hash };
@@ -281,6 +299,7 @@ async function myProfile(env, me) {
   const backup = await env.DB.prepare("SELECT updated FROM backups WHERE user_id = ?").bind(me.id).first();
   return {
     handle: me.handle, name: me.name, email: me.email, photo: me.photo || null, showFollows: !!me.show_follows,
+    showActivity: !!me.show_activity, stats: await statsOf(env, me.id, true),
     ...(await counts(env, me.id)), backedUp: backup ? backup.updated : null, playlists: await sharedList(env, me.id),
   };
 }
@@ -289,6 +308,11 @@ async function changeProfile(env, me, body) {
   if (body.showFollows !== undefined) {
     me.show_follows = body.showFollows ? 1 : 0;
     await env.DB.prepare("UPDATE users SET show_follows = ? WHERE id = ?").bind(me.show_follows, me.id).run();
+  }
+  if (body.showActivity !== undefined) {
+    me.show_activity = body.showActivity ? 1 : 0;
+    await env.DB.prepare("UPDATE users SET show_activity = ?" + (me.show_activity ? "" : ", now_song = NULL, now_at = NULL") + " WHERE id = ?")
+      .bind(me.show_activity, me.id).run();
   }
   if (body.name !== undefined) {
     const name = clean(body.name, 40);
@@ -306,7 +330,7 @@ async function changeProfile(env, me, body) {
       me.handle = handle;
     }
   }
-  return { handle: me.handle, name: me.name, email: me.email, photo: me.photo || null, showFollows: !!me.show_follows };
+  return { handle: me.handle, name: me.name, email: me.email, photo: me.photo || null, showFollows: !!me.show_follows, showActivity: !!me.show_activity };
 }
 
 async function deleteAccount(env, id) {
@@ -316,6 +340,9 @@ async function deleteAccount(env, id) {
     env.DB.prepare("DELETE FROM backups WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM shared_playlists WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM follows WHERE follower = ? OR followee = ?").bind(id, id),
+    env.DB.prepare("DELETE FROM collab_members WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM collab_members WHERE collab_id IN (SELECT id FROM collabs WHERE owner = ?)").bind(id),
+    env.DB.prepare("DELETE FROM collabs WHERE owner = ?").bind(id),
     env.DB.prepare("DELETE FROM users WHERE id = ?").bind(id),
   ]);
 }
@@ -578,6 +605,7 @@ async function profile(env, me, other) {
     ...publicUser(other), self, ...(await relation(env, me, other)), showFollows: !!other.show_follows,
     ...(visible ? await counts(env, other.id) : { followers: null, followingCount: null }),
     playlists: await sharedList(env, other.id),
+    stats: await statsOf(env, other.id, self),
   };
 }
 
@@ -655,4 +683,179 @@ export function mixTastes(mine, theirs, meHandle, otherHandle) {
   const score = shared.length + sharedArtists === 0 ? 0 : Math.round(100 * Math.min(1,
     0.6 * (shared.length / smaller) + 0.4 * (sharedArtists / smallerArtists)));
   return { score, songs };
+}
+
+// ── Listening now ──
+// The player sends the song it plays (on each new song and every few minutes); mutuals see it while it is fresh,
+// and the last one for a day. Nothing is kept when "show what I listen to" is off.
+
+function nowSong(song) {
+  const out = cleanSong(song);
+  if (!out) return null;
+  delete out.duration;
+  return out;
+}
+
+async function saveNow(env, me, body) {
+  if (!me.show_activity) return { ok: true, shown: false };
+  const song = body && body.song ? nowSong(body.song) : null;
+  await env.DB.prepare("UPDATE users SET now_song = ?, now_at = ? WHERE id = ?")
+    .bind(song ? JSON.stringify(song) : null, song ? Date.now() : null, me.id).run();
+  return { ok: true, shown: true };
+}
+
+async function activity(env, me) {
+  const now = Date.now();
+  const rows = await env.DB.prepare(
+    "SELECT u.handle, u.name, u.photo, u.now_song, u.now_at FROM follows f JOIN users u ON u.id = f.followee " +
+    "WHERE f.follower = ? AND u.show_activity = 1 AND u.now_song IS NOT NULL AND u.now_at > ? " +
+    "AND EXISTS (SELECT 1 FROM follows b WHERE b.follower = u.id AND b.followee = ?) ORDER BY u.now_at DESC LIMIT 50")
+    .bind(me.id, now - ACTIVITY_KEPT, me.id).all();
+  return {
+    friends: rows.results.map((r) => ({ ...publicUser(r), song: JSON.parse(r.now_song), at: r.now_at, live: now - r.now_at < NOW_FRESH })),
+  };
+}
+
+// ── Stats on the profile: top artists this month ──
+
+async function saveStats(env, me, body) {
+  const artists = [];
+  for (const item of Array.isArray(body.topArtists) ? body.topArtists : []) {
+    const name = clean(item && item.name, 100);
+    if (!name || artists.some((a) => a.name.toLowerCase() === name.toLowerCase())) continue;
+    artists.push({ name, plays: Math.max(0, Math.min(1000000, Math.floor(Number(item.plays) || 0))) });
+    if (artists.length >= 10) break;
+  }
+  const minutes = Math.max(0, Math.min(1000000, Math.floor(Number(body.minutes) || 0)));
+  const month = /^\d{4}-\d{2}$/.test(String(body.month || "")) ? body.month : new Date().toISOString().slice(0, 7);
+  await env.DB.prepare("UPDATE users SET stats = ? WHERE id = ?").bind(JSON.stringify({ month, topArtists: artists, minutes }), me.id).run();
+  return { ok: true };
+}
+
+async function statsOf(env, id, self) {
+  const row = await env.DB.prepare("SELECT stats, show_activity FROM users WHERE id = ?").bind(id).first();
+  if (!row || !row.stats || (!self && !row.show_activity)) return null;
+  const stats = JSON.parse(row.stats);
+  // Only this month's (or last month's, early in a month) are shown.
+  const month = new Date().toISOString().slice(0, 7);
+  const last = new Date(Date.now() - 20 * 24 * 3600 * 1000).toISOString().slice(0, 7);
+  return stats.month === month || stats.month === last ? stats : null;
+}
+
+// ── Playlists made together ──
+// Whoever makes one can invite mutuals; every member can add and remove songs, rename only by the maker.
+// Songs carry who added them. Members change songs by sending what they added and removed since they last looked.
+
+function collabId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(9));
+  return Array.from(bytes, (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+}
+
+async function collabFor(env, me, id) {
+  const row = await env.DB.prepare(
+    "SELECT c.* FROM collabs c WHERE c.id = ? AND (c.owner = ? OR EXISTS (SELECT 1 FROM collab_members m WHERE m.collab_id = c.id AND m.user_id = ?))")
+    .bind(id, me.id, me.id).first();
+  if (!row) throw new Problem(404, "no-collab");
+  return row;
+}
+
+async function collabView(env, row) {
+  const members = await env.DB.prepare(
+    "SELECT u.id, u.handle, u.name, u.photo FROM users u WHERE u.id = ? OR u.id IN (SELECT user_id FROM collab_members WHERE collab_id = ?)")
+    .bind(row.owner, row.id).all();
+  const list = members.results.sort((a, b) => (a.id === row.owner ? -1 : b.id === row.owner ? 1 : 0));
+  const owner = list.find((m) => m.id === row.owner);
+  return {
+    id: row.id, name: row.name, updated: row.updated, owner: owner ? owner.handle : null,
+    members: list.map((m) => ({ ...publicUser(m), owner: m.id === row.owner })), songs: JSON.parse(row.songs),
+  };
+}
+
+async function collabList(env, me) {
+  const rows = await env.DB.prepare(
+    "SELECT c.* FROM collabs c WHERE c.owner = ? OR c.id IN (SELECT collab_id FROM collab_members WHERE user_id = ?) ORDER BY c.created")
+    .bind(me.id, me.id).all();
+  const out = [];
+  for (const row of rows.results) out.push(await collabView(env, row));
+  return { collabs: out };
+}
+
+// No file paths: they would show the folders on someone else's computer. Others find these songs by title and artist.
+function collabSong(song, handle) {
+  const out = cleanSong(song);
+  if (!out) return null;
+  out.by = handle;
+  return out;
+}
+
+async function collabCreate(env, me, body) {
+  const name = clean(body.name, 100);
+  if (!name) throw new Problem(400, "bad-name");
+  const have = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM collabs c WHERE c.owner = ? OR c.id IN (SELECT collab_id FROM collab_members WHERE user_id = ?)").bind(me.id, me.id).first();
+  if (have.n >= MAX_COLLABS) throw new Problem(429, "too-many");
+  const songs = [];
+  const seen = new Set();
+  for (const song of Array.isArray(body.songs) ? body.songs : []) {
+    const out = collabSong(song, me.handle);
+    if (!out || seen.has(songKey(out))) continue;
+    seen.add(songKey(out));
+    songs.push(out);
+    if (songs.length >= MAX_COLLAB_SONGS) break;
+  }
+  const id = collabId();
+  const now = Date.now();
+  await env.DB.prepare("INSERT INTO collabs (id, owner, name, songs, created, updated) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(id, me.id, name, JSON.stringify(songs), now, now).run();
+  return await collabView(env, await collabFor(env, me, id));
+}
+
+async function collabRename(env, me, row, body) {
+  if (row.owner !== me.id) throw new Problem(403, "not-owner");
+  const name = clean(body.name, 100);
+  if (!name) throw new Problem(400, "bad-name");
+  await env.DB.prepare("UPDATE collabs SET name = ?, updated = ? WHERE id = ?").bind(name, Date.now(), row.id).run();
+  return await collabView(env, await collabFor(env, me, row.id));
+}
+
+// The maker deletes it for everyone; a member just leaves.
+async function collabLeave(env, me, row) {
+  if (row.owner === me.id) {
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM collab_members WHERE collab_id = ?").bind(row.id),
+      env.DB.prepare("DELETE FROM collabs WHERE id = ?").bind(row.id),
+    ]);
+    return { ok: true, deleted: true };
+  }
+  await env.DB.prepare("DELETE FROM collab_members WHERE collab_id = ? AND user_id = ?").bind(row.id, me.id).run();
+  return { ok: true, left: true };
+}
+
+async function collabSongs(env, me, row, body) {
+  const songs = JSON.parse(row.songs);
+  const remove = new Set((Array.isArray(body.remove) ? body.remove : []).map(String));
+  let kept = songs.filter((s) => !remove.has(songKey(s)));
+  const keys = new Set(kept.map(songKey));
+  for (const song of Array.isArray(body.add) ? body.add : []) {
+    const out = collabSong(song, me.handle);
+    if (!out || keys.has(songKey(out))) continue;
+    keys.add(songKey(out));
+    kept.push(out);
+  }
+  kept = kept.slice(0, MAX_COLLAB_SONGS);
+  await env.DB.prepare("UPDATE collabs SET songs = ?, updated = ? WHERE id = ?").bind(JSON.stringify(kept), Date.now(), row.id).run();
+  return await collabView(env, await collabFor(env, me, row.id));
+}
+
+async function collabInvite(env, me, row, body) {
+  const other = await userByHandle(env, String(body.handle || ""));
+  if (other.id === me.id || other.id === row.owner) throw new Problem(400, "self");
+  if (!(await relation(env, me, other)).mutual) throw new Problem(403, "not-mutual");
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM collab_members WHERE collab_id = ?").bind(row.id).first();
+  if (count.n >= MAX_COLLAB_MEMBERS) throw new Problem(429, "too-many");
+  await env.DB.batch([
+    env.DB.prepare("INSERT OR IGNORE INTO collab_members (collab_id, user_id, added) VALUES (?, ?, ?)").bind(row.id, other.id, Date.now()),
+    env.DB.prepare("UPDATE collabs SET updated = ? WHERE id = ?").bind(Date.now(), row.id),
+  ]);
+  return await collabView(env, await collabFor(env, me, row.id));
 }
