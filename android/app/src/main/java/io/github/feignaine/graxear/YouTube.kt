@@ -178,20 +178,59 @@ object YouTube {
 
     /** Forget a song's link (it expired or was refused), so the next try fetches a new one. */
     fun forget(id: String) {
-        links.remove(id)
+        val known = links.remove(id)
+        if (known != null && known.url in visionLinks) YouTubeVision.forgetVisitor()
     }
+
+    /** Links made by [YouTubeVision]: fetched with its User-Agent and a plain GET. */
+    private val visionLinks: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** After YouTube refused NewPipe, the second way goes first for a while, so songs start without waiting. */
+    @Volatile
+    private var newPipeBlockedUntil = 0L
 
     /** The best audio stream of a video: the highest bit rate, or the highest up to [maxKbps] (0 = no limit). */
     fun audioUrl(id: String, maxKbps: Int): String {
         links[id]?.let { if (it.maxKbps == maxKbps && System.currentTimeMillis() - it.time < 2 * 3600_000L) return it.url }
+        if (System.currentTimeMillis() < newPipeBlockedUntil) {
+            try {
+                return byVision(id, maxKbps)
+            } catch (e: Exception) {
+                // Maybe NewPipe is let through again.
+            }
+        }
+        val url = try {
+            byNewPipe(id, maxKbps)
+        } catch (e: Exception) {
+            // YouTube refused NewPipe (often "confirm you're not a bot"): YouTube's visionOS client may still get through.
+            if (YouTubeVision.isBlocked(e)) newPipeBlockedUntil = System.currentTimeMillis() + 15 * 60_000L
+            try {
+                return byVision(id, maxKbps)
+            } catch (second: Exception) {
+                e.addSuppressed(second)
+                throw e
+            }
+        }
+        newPipeBlockedUntil = 0L
+        links[id] = Resolved(url, maxKbps, System.currentTimeMillis())
+        return url
+    }
+
+    private fun byNewPipe(id: String, maxKbps: Int): String {
         init()
         val info = StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$id")
         val streams = info.audioStreams.filter { it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP && it.isUrl }
         // Dubbed videos have several languages; keep the original one.
         val original = streams.filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }.ifEmpty { streams }
         val best = pick(original, maxKbps) ?: throw IOException("No audio stream for this song")
-        links[id] = Resolved(best.content, maxKbps, System.currentTimeMillis())
         return best.content
+    }
+
+    private fun byVision(id: String, maxKbps: Int): String {
+        val url = YouTubeVision.audioUrl(id, maxKbps)
+        visionLinks.add(url)
+        links[id] = Resolved(url, maxKbps, System.currentTimeMillis())
+        return url
     }
 
     private fun pick(streams: List<AudioStream>, maxKbps: Int): AudioStream? {
@@ -208,21 +247,25 @@ object YouTube {
         // The part of the file goes in the link ("&range=from-to") instead of a Range header, as YouTube's own apps
         // do: after a while YouTube refuses the header (HTTP 403) but still accepts the link.
         val size = Regex("[?&]clen=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()
+        // Links of the second way are plain GET requests, as in the Windows and Linux versions.
+        val vision = url in visionLinks
+        val method = if (vision) DataSpec.HTTP_METHOD_GET else DataSpec.HTTP_METHOD_POST
+        val body = if (vision) null else StreamBody
         if (size != null && size > 0 && spec.position < size) {
             val end = if (spec.length != androidx.media3.common.C.LENGTH_UNSET.toLong()) minOf(size, spec.position + spec.length) - 1 else size - 1
             return spec.buildUpon()
                 .setUri(Uri.parse(url + "&range=" + spec.position + "-" + end + "&rn=" + requestNumber.incrementAndGet()))
                 .setPosition(0)
                 .setLength(androidx.media3.common.C.LENGTH_UNSET.toLong())
-                .setHttpMethod(DataSpec.HTTP_METHOD_POST)
-                .setHttpBody(StreamBody)
+                .setHttpMethod(method)
+                .setHttpBody(body)
                 .setHttpRequestHeaders(HashMap(spec.httpRequestHeaders) + streamHeaders(url))
                 .build()
         }
         return spec.buildUpon()
             .setUri(Uri.parse(url + "&rn=" + requestNumber.incrementAndGet()))
-            .setHttpMethod(DataSpec.HTTP_METHOD_POST)
-            .setHttpBody(StreamBody)
+            .setHttpMethod(method)
+            .setHttpBody(body)
             .setHttpRequestHeaders(HashMap(spec.httpRequestHeaders) + streamHeaders(url))
             .build()
     }
@@ -233,6 +276,10 @@ object YouTube {
     /** The headers YouTube expects with a stream link from the client that made it. */
     fun streamHeaders(url: String): Map<String, String> {
         val headers = HashMap<String, String>()
+        if (url.substringBefore("&range=").substringBefore("&rn=") in visionLinks) {
+            headers["User-Agent"] = YouTubeVision.agent
+            return headers
+        }
         headers["User-Agent"] = if (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) YoutubeParsingHelper.getVisionOsUserAgent(null) else BrowserAgent
         if (YoutubeParsingHelper.isWebStreamingUrl(url)) {
             headers["Origin"] = "https://www.youtube.com"
