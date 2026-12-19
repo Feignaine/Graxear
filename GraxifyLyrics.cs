@@ -437,7 +437,7 @@ internal sealed partial class PlayerWindow
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         layout.Children.Add(header);
         StackPanel names = new StackPanel();
-        TextBlock heading = MakeText(TL("lyricsHeading"), 10, "#A5D96A", FontWeights.Bold);
+        TextBlock heading = MakeText(TL("lyricsHeading"), 10, "#999FDC", FontWeights.Bold);
         heading.Tag = "lyricsHeading";
         names.Children.Add(heading);
         lyricsTitle = MakeText("", 20, "#F1F3F3", FontWeights.SemiBold);
@@ -645,7 +645,7 @@ internal sealed partial class PlayerWindow
             {
                 TextBlock text = (TextBlock)lyricsLines.Children[i];
                 int line = i - 1;
-                text.Foreground = MakeBrush(line == index ? "#F4F7F2" : line < index ? "#7C868B" : "#5E676C");
+                text.Foreground = MakeBrush(line == index ? "#F3F4FC" : line < index ? "#7C868B" : "#5E676C");
             }
             lyricsCurrent = index;
         }

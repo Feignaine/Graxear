@@ -387,7 +387,7 @@ internal sealed partial class PlayerWindow
         jamNameBox = JamTextBox(jamName, 40, 14);
         jamNameBox.Margin = new Thickness(0, 6, 0, 12);
         jamStartView.Children.Add(jamNameBox);
-        Button start = MakeButton(TJ("jamStart"), "#B7F36B", "#17200F", new Thickness(18, 10, 18, 10));
+        Button start = MakeButton(TJ("jamStart"), "#ACB2ED", "#17182D", new Thickness(18, 10, 18, 10));
         start.FontWeight = FontWeights.Bold;
         start.HorizontalAlignment = HorizontalAlignment.Left;
         start.Click += delegate { StartJam(); };
@@ -402,7 +402,7 @@ internal sealed partial class PlayerWindow
         jamCodeBox.ToolTip = TJ("jamCodeHint");
         jamCodeBox.KeyDown += delegate(object sender, KeyEventArgs args) { if (args.Key == Key.Enter) { JoinJam(jamCodeBox.Text); args.Handled = true; } };
         joinRow.Children.Add(jamCodeBox);
-        Button join = MakeButton(TJ("jamJoin"), "#2A3025", "#C8F393", new Thickness(16, 8, 16, 8));
+        Button join = MakeButton(TJ("jamJoin"), "#28293D", "#CCD1F9", new Thickness(16, 8, 16, 8));
         join.Margin = new Thickness(8, 0, 0, 0);
         join.Click += delegate { JoinJam(jamCodeBox.Text); };
         joinRow.Children.Add(join);
@@ -426,8 +426,8 @@ internal sealed partial class PlayerWindow
     {
         bool active = IsJamMode;
         jamButton.Content = TJ("jamNav");
-        jamButton.Background = MakeBrush(active ? "#2A3025" : "Transparent");
-        jamButton.Foreground = MakeBrush(active ? "#C8F393" : InJam ? "#B7F36B" : "#DDE1E3");
+        jamButton.Background = MakeBrush(active ? "#28293D" : "Transparent");
+        jamButton.Foreground = MakeBrush(active ? "#CCD1F9" : InJam ? "#ACB2ED" : "#DDE1E3");
         jamPanel.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         if (!active) return;
         libraryContent.Visibility = Visibility.Collapsed;
@@ -935,7 +935,7 @@ internal sealed partial class PlayerWindow
             Button next = MakeButton(TJ("jamAddNext"), "Transparent", "#AEB4B8", new Thickness(8, 4, 8, 4));
             next.FontSize = 11;
             next.Click += delegate { AddToJam(new List<Track> { RememberYouTube(result) }, true); };
-            Button add = MakeButton(TJ("jamAdd"), "#2A3025", "#C8F393", new Thickness(10, 4, 10, 4));
+            Button add = MakeButton(TJ("jamAdd"), "#28293D", "#CCD1F9", new Thickness(10, 4, 10, 4));
             add.FontSize = 11;
             add.Click += delegate { AddToJam(new List<Track> { RememberYouTube(result) }, false); };
             buttons.Children.Add(next);
@@ -949,11 +949,11 @@ internal sealed partial class PlayerWindow
 
     private Grid JamRow(string title, string detail, bool current)
     {
-        Grid row = new Grid { Margin = new Thickness(0, 2, 0, 2), Background = MakeBrush(current ? "#232A1E" : "Transparent") };
+        Grid row = new Grid { Margin = new Thickness(0, 2, 0, 2), Background = MakeBrush(current ? "#22243A" : "Transparent") };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         StackPanel text = new StackPanel { Margin = new Thickness(8, 6, 8, 6) };
-        TextBlock name = MakeText(title, 13, current ? "#C8F393" : "#E6E9EA", current ? FontWeights.SemiBold : FontWeights.Normal);
+        TextBlock name = MakeText(title, 13, current ? "#CCD1F9" : "#E6E9EA", current ? FontWeights.SemiBold : FontWeights.Normal);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         TextBlock more = MakeText(detail, 11, "#858E94", null);
         more.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -1014,10 +1014,10 @@ internal sealed partial class PlayerWindow
 
         jamSide.Children.Clear();
         jamSide.Children.Add(MakeText(TJ("jamCode"), 10, "#818A90", FontWeights.Bold));
-        TextBlock code = MakeText(jamCode, 30, "#B7F36B", FontWeights.Bold);
+        TextBlock code = MakeText(jamCode, 30, "#ACB2ED", FontWeights.Bold);
         code.Margin = new Thickness(0, 4, 0, 6);
         jamSide.Children.Add(code);
-        Button copy = MakeButton(TJ("jamCopyLink"), "#2A3025", "#C8F393", new Thickness(12, 6, 12, 6));
+        Button copy = MakeButton(TJ("jamCopyLink"), "#28293D", "#CCD1F9", new Thickness(12, 6, 12, 6));
         copy.HorizontalAlignment = HorizontalAlignment.Left;
         copy.Click += delegate
         {
@@ -1045,7 +1045,7 @@ internal sealed partial class PlayerWindow
             Grid row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            TextBlock name = MakeText("● " + Web.Text(member, "name") + (tags.Count > 0 ? "  (" + String.Join(", ", tags) + ")" : ""), 12.5, isHost ? "#C8F393" : "#DDE1E3", null);
+            TextBlock name = MakeText("● " + Web.Text(member, "name") + (tags.Count > 0 ? "  (" + String.Join(", ", tags) + ")" : ""), 12.5, isHost ? "#CCD1F9" : "#DDE1E3", null);
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(name);

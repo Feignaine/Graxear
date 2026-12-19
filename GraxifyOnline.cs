@@ -1245,8 +1245,8 @@ internal sealed class StationItem : INotifyPropertyChanged
     }
 
     public string Star { get { return saved ? "★" : "☆"; } }
-    public string StarColor { get { return saved ? "#B7F36B" : "#7D878D"; } }
-    public string NameColor { get { return playing ? "#B7F36B" : "#E8EAEC"; } }
+    public string StarColor { get { return saved ? "#ACB2ED" : "#7D878D"; } }
+    public string NameColor { get { return playing ? "#ACB2ED" : "#E8EAEC"; } }
 
     // Fetched the first time the row is actually on screen.
     public ImageSource Logo
@@ -1545,8 +1545,8 @@ internal sealed partial class PlayerWindow
         if (server == null)
         {
             Button connect = MakeSettingsAction(T("connect"), false);
-            connect.Background = MakeBrush("#B7F36B");
-            connect.Foreground = MakeBrush("#17200F");
+            connect.Background = MakeBrush("#ACB2ED");
+            connect.Foreground = MakeBrush("#17182D");
             connect.FontWeight = FontWeights.SemiBold;
             connect.Click += delegate { ShowServerDialog(); };
             AddSettingsRow(T("musicServer"), T("musicServerHint"), connect);
@@ -1619,7 +1619,7 @@ internal sealed partial class PlayerWindow
         serverCancelButton = MakeButton("", "#2A2F33", "#DDE1E3", new Thickness(16, 8, 16, 8));
         serverCancelButton.Margin = new Thickness(0);
         serverCancelButton.Click += delegate { CloseServerDialog(); };
-        serverConnectButton = MakeButton("", "#B7F36B", "#17200F", new Thickness(16, 8, 16, 8));
+        serverConnectButton = MakeButton("", "#ACB2ED", "#17182D", new Thickness(16, 8, 16, 8));
         serverConnectButton.FontWeight = FontWeights.SemiBold;
         serverConnectButton.Margin = new Thickness(8, 0, 0, 0);
         serverConnectButton.Click += delegate { ConnectServer(); };
@@ -1754,8 +1754,8 @@ internal sealed partial class PlayerWindow
     {
         bool radio = IsRadioMode;
         radioButton.Content = T("radioNav");
-        radioButton.Background = MakeBrush(radio ? "#2A3025" : "Transparent");
-        radioButton.Foreground = MakeBrush(radio ? "#C8F393" : "#DDE1E3");
+        radioButton.Background = MakeBrush(radio ? "#28293D" : "Transparent");
+        radioButton.Foreground = MakeBrush(radio ? "#CCD1F9" : "#DDE1E3");
         radioPanel.Visibility = radio ? Visibility.Visible : Visibility.Collapsed;
         libraryContent.Visibility = radio ? Visibility.Collapsed : Visibility.Visible;
         searchHint.Text = T(radio ? "radioSearch" : "searchHint");

@@ -528,8 +528,8 @@ internal sealed class YouTubeItem : INotifyPropertyChanged
     }
 
     public string Star { get { return favorite ? "♥" : "♡"; } }
-    public string StarColor { get { return favorite ? "#B7F36B" : "#7D878D"; } }
-    public string TitleColor { get { return playing ? "#B7F36B" : "#E8EAEC"; } }
+    public string StarColor { get { return favorite ? "#ACB2ED" : "#7D878D"; } }
+    public string TitleColor { get { return playing ? "#ACB2ED" : "#E8EAEC"; } }
 
     // A small cover, fetched the first time the row is on screen.
     public ImageSource Cover
@@ -828,8 +828,8 @@ internal sealed partial class PlayerWindow
     {
         bool active = IsYouTubeMode;
         youTubeButton.Content = T("ytNav");
-        youTubeButton.Background = MakeBrush(active ? "#2A3025" : "Transparent");
-        youTubeButton.Foreground = MakeBrush(active ? "#C8F393" : "#DDE1E3");
+        youTubeButton.Background = MakeBrush(active ? "#28293D" : "Transparent");
+        youTubeButton.Foreground = MakeBrush(active ? "#CCD1F9" : "#DDE1E3");
         youTubePanel.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         if (!active) return;
         libraryContent.Visibility = Visibility.Collapsed;

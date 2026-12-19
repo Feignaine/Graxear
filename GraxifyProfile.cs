@@ -94,10 +94,10 @@ internal sealed partial class PlayerWindow
     private FrameworkElement Avatar(string handle, string name, object photo, double size)
     {
         Grid box = new Grid { Width = size, Height = size };
-        Ellipse circle = new Ellipse { Fill = MakeBrush("#2A3025") };
+        Ellipse circle = new Ellipse { Fill = MakeBrush("#28293D") };
         box.Children.Add(circle);
         string letter = String.IsNullOrWhiteSpace(name) ? "?" : name.Trim().Substring(0, 1).ToUpper(CultureInfo.CurrentCulture);
-        TextBlock initial = MakeText(letter, size * 0.42, "#C8F393", FontWeights.Bold);
+        TextBlock initial = MakeText(letter, size * 0.42, "#CCD1F9", FontWeights.Bold);
         initial.HorizontalAlignment = HorizontalAlignment.Center;
         initial.VerticalAlignment = VerticalAlignment.Center;
         box.Children.Add(initial);
@@ -188,7 +188,7 @@ internal sealed partial class PlayerWindow
 
     private Button SwitchButton(bool on, Action toggle)
     {
-        Button button = MakeButton(TP(on ? "prOn" : "prOff"), on ? "#B7F36B" : "#2A3025", on ? "#17200F" : "#AEB4B8", new Thickness(12, 4, 12, 4));
+        Button button = MakeButton(TP(on ? "prOn" : "prOff"), on ? "#ACB2ED" : "#28293D", on ? "#17182D" : "#AEB4B8", new Thickness(12, 4, 12, 4));
         button.FontWeight = FontWeights.SemiBold;
         button.MinWidth = 58;
         button.Click += delegate { toggle(); };
@@ -218,7 +218,7 @@ internal sealed partial class PlayerWindow
         StackPanel top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 10) };
         top.Children.Add(Avatar(accountHandle, accountName, photo, 72));
         StackPanel actions = new StackPanel { Margin = new Thickness(12, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        Button change = MakeButton(TP("prPhoto"), "#2A3025", "#C8F393", new Thickness(12, 5, 12, 5));
+        Button change = MakeButton(TP("prPhoto"), "#28293D", "#CCD1F9", new Thickness(12, 5, 12, 5));
         change.HorizontalAlignment = HorizontalAlignment.Left;
         change.Click += delegate { ChooseProfilePhoto(); };
         actions.Children.Add(change);
@@ -275,7 +275,7 @@ internal sealed partial class PlayerWindow
         accountSide.Children.Add(Faint(when > 0
             ? String.Format(TP("prBackedUp"), new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(when).ToLocalTime().ToString("g", CultureInfo.CurrentCulture))
             : TP("prNotBackedUp")));
-        Button now = MakeButton(TP("prBackupNow"), "#2A3025", "#C8F393", new Thickness(14, 6, 14, 6));
+        Button now = MakeButton(TP("prBackupNow"), "#28293D", "#CCD1F9", new Thickness(14, 6, 14, 6));
         now.HorizontalAlignment = HorizontalAlignment.Left;
         now.Click += delegate { BackupLibrary(true); };
         accountSide.Children.Add(now);
@@ -327,7 +327,7 @@ internal sealed partial class PlayerWindow
     private bool RenderAccountView()
     {
         if (accountView == null) return false;
-        Button back = MakeButton(TP("prBack"), "Transparent", "#C8F393", new Thickness(0, 2, 12, 2));
+        Button back = MakeButton(TP("prBack"), "Transparent", "#CCD1F9", new Thickness(0, 2, 12, 2));
         back.HorizontalAlignment = HorizontalAlignment.Left;
         back.Click += delegate { CloseAccountView(); };
         accountLeft.Children.Add(back);
@@ -373,8 +373,8 @@ internal sealed partial class PlayerWindow
         if (!self)
         {
             Button follow = following
-                ? MakeButton(TA("accUnfollow"), "#2A3025", "#DDE1E3", new Thickness(16, 7, 16, 7))
-                : MakeButton(TA(followsYou ? "accFollowBack" : "accFollow"), "#B7F36B", "#17200F", new Thickness(16, 7, 16, 7));
+                ? MakeButton(TA("accUnfollow"), "#28293D", "#DDE1E3", new Thickness(16, 7, 16, 7))
+                : MakeButton(TA(followsYou ? "accFollowBack" : "accFollow"), "#ACB2ED", "#17182D", new Thickness(16, 7, 16, 7));
             follow.FontWeight = FontWeights.SemiBold;
             follow.Click += delegate
             {
@@ -387,7 +387,7 @@ internal sealed partial class PlayerWindow
             buttons.Children.Add(follow);
             if (mutual)
             {
-                Button blend = MakeButton(TA("accBlend"), "#2A3025", "#C8F393", new Thickness(16, 7, 16, 7));
+                Button blend = MakeButton(TA("accBlend"), "#28293D", "#CCD1F9", new Thickness(16, 7, 16, 7));
                 blend.Margin = new Thickness(8, 0, 0, 0);
                 blend.Click += delegate { MakeBlend(handle); };
                 buttons.Children.Add(blend);
@@ -417,7 +417,7 @@ internal sealed partial class PlayerWindow
                 image.EndInit();
                 art = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(6), Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill } };
             }
-            else art = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(6), Background = MakeBrush("#2A3025"), Child = MakeText("≡", 18, "#C8F393", null) };
+            else art = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(6), Background = MakeBrush("#28293D"), Child = MakeText("≡", 18, "#CCD1F9", null) };
             line.Children.Add(art);
             StackPanel words = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             words.Children.Add(MakeText(Web.Text(playlist, "name"), 13.5, "#E8EAEC", FontWeights.SemiBold));
@@ -438,7 +438,7 @@ internal sealed partial class PlayerWindow
         accountLeft.Children.Add(title);
         List<object> songs = Web.Items(Web.Child(playlist, "songs")).ToList();
         accountLeft.Children.Add(MakeText(String.Format(TP("prBy"), owner) + " · " + String.Format(TP("prSongs"), songs.Count), 12.5, "#818A90", null));
-        Button save = MakeButton(TP("prSave"), "#B7F36B", "#17200F", new Thickness(16, 7, 16, 7));
+        Button save = MakeButton(TP("prSave"), "#ACB2ED", "#17182D", new Thickness(16, 7, 16, 7));
         save.FontWeight = FontWeights.SemiBold;
         save.HorizontalAlignment = HorizontalAlignment.Left;
         save.Margin = new Thickness(0, 10, 0, 8);

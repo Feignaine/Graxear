@@ -341,8 +341,8 @@ internal sealed partial class PlayerWindow
     {
         if (offlineButton == null) return;
         offlineButton.Content = TO("offNav");
-        offlineButton.Background = MakeBrush(IsOfflineMode ? "#2A3025" : "Transparent");
-        offlineButton.Foreground = MakeBrush(IsOfflineMode ? "#C8F393" : "#DDE1E3");
+        offlineButton.Background = MakeBrush(IsOfflineMode ? "#28293D" : "Transparent");
+        offlineButton.Foreground = MakeBrush(IsOfflineMode ? "#CCD1F9" : "#DDE1E3");
         if (menuOffline != null) menuOffline.Header = TO("offMenuSave");
     }
 

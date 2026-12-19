@@ -475,7 +475,7 @@ internal static class Installer
 
 internal sealed class SetupWindow : Window
 {
-    private static readonly Brush Accent = Make("#B7F36B");
+    private static readonly Brush Accent = Make("#ACB2ED");
     private readonly bool uninstall;
     private TextBox folderBox;
     private CheckBox desktopBox;
@@ -543,7 +543,7 @@ internal sealed class SetupWindow : Window
         DockPanel.SetDock(buttons, Dock.Right);
         cancelButton = MakeButton("Cancel", "#2A2F33", "#DDE1E3");
         cancelButton.Click += delegate { Close(); };
-        primaryButton = MakeButton(uninstall ? "Uninstall" : installed == null ? "Install" : "Update", uninstall ? "#E06C6C" : "#B7F36B", uninstall ? "#1A0D0D" : "#17200F");
+        primaryButton = MakeButton(uninstall ? "Uninstall" : installed == null ? "Install" : "Update", uninstall ? "#E06C6C" : "#ACB2ED", uninstall ? "#1A0D0D" : "#17182D");
         primaryButton.FontWeight = FontWeights.SemiBold;
         primaryButton.Margin = new Thickness(8, 0, 0, 0);
         primaryButton.IsDefault = true;
@@ -689,10 +689,10 @@ internal sealed class SetupWindow : Window
         primaryButton.IsEnabled = true;
         primaryButton.Content = "Close";
         primaryButton.Background = Accent;
-        primaryButton.Foreground = Make("#17200F");
+        primaryButton.Foreground = Make("#17182D");
         cancelButton.Visibility = Visibility.Collapsed;
         ShowStatus(uninstall ? "Graxify was removed." : "Graxify is installed. Find it in the Start menu.", false);
-        statusText.Foreground = Make("#C8F393");
+        statusText.Foreground = Make("#CCD1F9");
         if (!uninstall && launch)
         {
             try

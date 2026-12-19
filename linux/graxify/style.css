@@ -6,9 +6,9 @@
 @define-color gx_border #2b3136;
 @define-color gx_text #e8eaec;
 @define-color gx_muted #9aa3a8;
-@define-color gx_lime #b7f36b;
-@define-color gx_lime_dark #2c3825;
-@define-color gx_on_lime #17200f;
+@define-color gx_lime #acb2ed;
+@define-color gx_lime_dark #31334c;
+@define-color gx_on_lime #17182d;
 
 @define-color accent_color @gx_lime;
 @define-color accent_bg_color @gx_lime;
@@ -84,7 +84,7 @@ button.suggested-action {
 }
 
 button.suggested-action:hover {
-    background-color: #c8f78d;
+    background-color: #ccd1f9;
 }
 
 button.suggested-action image {
@@ -337,7 +337,7 @@ window.gx-window, .gx-settings, .gx-content, .gx-content scrolledwindow, .gx-con
 
 .gx-header {
     padding: 26px 28px 18px 28px;
-    background-image: linear-gradient(to bottom, #1b2017, @gx_bg);
+    background-image: linear-gradient(to bottom, #1f202e, @gx_bg);
 }
 
 .gx-kicker {
@@ -361,7 +361,7 @@ window.gx-window, .gx-settings, .gx-content, .gx-content scrolledwindow, .gx-con
 }
 
 .gx-link:hover {
-    color: #d4fa9e;
+    color: #d8dcf9;
     background: none;
 }
 
@@ -395,7 +395,7 @@ button.gx-accent-button {
 }
 
 button.gx-accent-button:hover {
-    background-color: #c8f78d;
+    background-color: #ccd1f9;
 }
 
 button.gx-accent-button image {
@@ -501,7 +501,7 @@ button.gx-play {
 }
 
 button.gx-play:hover {
-    background-color: #c8f78d;
+    background-color: #ccd1f9;
 }
 
 button.gx-play image {
@@ -597,8 +597,8 @@ switch:checked slider {
 
 /* Friends page */
 .gx-tag {
-  background-color: #2a3025;
-  color: #c8f393;
+  background-color: #28293d;
+  color: #ccd1f9;
   border-radius: 4px;
   padding: 0 6px;
   font-size: 0.8em;
