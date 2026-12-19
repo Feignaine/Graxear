@@ -378,8 +378,8 @@ adb shell input keyevent 4
 adb shell input keyevent 4
 home
 tab Online
-# The tab keeps where it was scrolled; the search box is at the top.
-ui scrollto "Clear search"
+# The tab keeps where it was scrolled; the search box is at the top (the list below loads more without end).
+for i in 1 2 3 4 5 6 7 8 9 10; do ui swipe down 0.3; done
 ui tap "Clear search"
 see "Recently played" "Online shows recently played songs"
 ui shot 36-online-recent

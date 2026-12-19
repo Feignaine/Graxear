@@ -74,6 +74,7 @@ YouTube Music is on **Windows**, **Linux** and **Android**; the music server and
 - Songs are streamed. *Download* (below) keeps a copy for offline listening inside Graxify only; it never saves YouTube songs as music files.
 - Android uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe; when YouTube refuses it, Android falls back to the same client the Windows and Linux versions use with their own code. On Linux the audio is Opus, which GStreamer plays without extra plugins. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxify update is needed.
 - YouTube sees the songs you search and play, as with any YouTube app. Graxify itself sends nothing anywhere else.
+- **Audius** (1.6.0): the *YouTube Music* page (the *Online* tab on Android) can also search [Audius](https://audius.co), a free platform where artists upload their own music. Songs play in full, with no account, and can go to favorites and playlists like YouTube songs.
 
 ## Jam, friends and offline listening
 
@@ -87,6 +88,8 @@ These are in the Windows, Linux and Android versions.
 - **Profile:** a photo, your followers and the people you follow (you can hide both), and the playlists you choose to show. Others can open those playlists and save them.
 - **Backup:** your playlists, favorites and listening history are kept with your account. After reinstalling Graxify, or on a new device, sign in and they come back. Your followers and the people you follow are always kept on the server.
 - Your email is only used to sign in and is never shown to anyone. *Delete account* removes everything from the server.
+
+**Sleep timer.** The moon button (☾ next to *Lyrics* on Windows and Linux, at the top of the player on Android) pauses the music after 5 minutes to 2 hours, fading it out over the last 15 seconds, or at the end of the current song. On Android it keeps working with the app closed.
 
 **Offline listening.** *Download* on a song, album or playlist (YouTube Music, and on Windows and Android also your music server) keeps it for playing without internet. The songs are listed on the *Downloads* page and can be removed there. Downloads are stored privately inside Graxify (scrambled on Windows and Linux), so they only play in Graxify and are not music files you can copy elsewhere.
 
