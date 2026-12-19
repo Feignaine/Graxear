@@ -495,6 +495,8 @@ ID = {
 # Profiles, follower lists and the library backup.
 EN.update({
     "audiusCredit": "Songs from Audius, where artists share their music for free.",
+    "jamendoCredit": "Songs from Jamendo, free to listen under Creative Commons licences.",
+    "jamendoTip": "Jamendo: free songs under Creative Commons licences",
     "sleepTimer": "Sleep timer", "sleepMinutes": "%d minutes", "sleepEndOfSong": "End of this song",
     "sleepEndOfSongOn": "Music stops at the end of this song", "sleepSet": "Music stops in %d minutes",
     "sleepOff": "Sleep timer off", "sleepTurnOff": "Turn off", "sleepDone": "Sleep timer: music paused",
@@ -519,6 +521,8 @@ EN.update({
 })
 ID.update({
     "audiusCredit": "Lagu dari Audius, tempat artis membagikan musiknya gratis.",
+    "jamendoCredit": "Lagu dari Jamendo, gratis didengar dengan lisensi Creative Commons.",
+    "jamendoTip": "Jamendo: lagu gratis dengan lisensi Creative Commons",
     "sleepTimer": "Timer tidur", "sleepMinutes": "%d menit", "sleepEndOfSong": "Akhir lagu ini",
     "sleepEndOfSongOn": "Musik berhenti di akhir lagu ini", "sleepSet": "Musik berhenti dalam %d menit",
     "sleepOff": "Timer tidur mati", "sleepTurnOff": "Matikan", "sleepDone": "Timer tidur: musik dijeda",

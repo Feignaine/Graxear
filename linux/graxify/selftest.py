@@ -260,6 +260,7 @@ class SelfTest:
         self.shot("15-empty")
         yield from self.youtube_steps()
         yield from self.audius_steps()
+        yield from self.jamendo_steps()
         yield from self.import_steps()
         yield from self.history_steps()
         yield from self.friends_steps()
@@ -683,6 +684,37 @@ class SelfTest:
             self.check("Audius favorite kept", again is not None and again.path == tracks[0].path and again.uri.startswith("https://"), kept)
             app.settings.toggle_favorite([tracks[0].path])
             yield from self.sleep_steps(tracks[:2])
+        win.set_online_source("youtube")
+        win.search.set_text("")
+        yield 0.5
+
+    def jamendo_steps(self):
+        """Jamendo, the third source: search and play the stream."""
+        win, player = self.app.window, self.app.player
+        win.show_root("youtube")
+        win.set_online_source("jamendo")
+        win.search.set_text("lofi")
+        result = None
+        for _ in range(150):
+            result = win.yt_results.get(("jamendo", "lofi"))
+            if result is not None:
+                break
+            yield 0.2
+        tracks = (result or {}).get("tracks") or []
+        if result is not None and "error" in result:
+            print("SKIP  Jamendo: " + result["error"], flush=True)
+        else:
+            self.check("Jamendo search", len(tracks) >= 5 and all(t_.path.startswith("jamendo:") for t_ in tracks),
+                       [(t_.title, t_.artist) for t_ in tracks[:3]])
+            if tracks:
+                win.play_tracks([tracks[0]], 0, False)
+                for _ in range(150):
+                    if player.playing and player.position() > 1.0:
+                        break
+                    yield 0.2
+                self.check("Jamendo song plays", player.current is tracks[0] and player.position() > 1.0,
+                           "%s at %.2f s" % (player.current.title if player.current else None, player.position()))
+                player.stop()
         win.set_online_source("youtube")
         win.search.set_text("")
         yield 0.5

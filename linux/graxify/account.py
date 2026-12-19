@@ -183,9 +183,10 @@ def wanted_from(app, song):
     title, artist = str(song.get("title") or ""), str(song.get("artist") or "")
     seconds = float(song.get("duration") or 0)
     found = app.track_by_path(song["path"]) if song.get("path") else None
-    if found is None and str(song.get("path") or "").startswith("audius:"):
-        from . import audius
-        found = audius.from_path(song["path"], title, artist, seconds)
+    if found is None and str(song.get("path") or "").startswith(("audius:", "jamendo:")):
+        from . import audius, jamendo
+        found = audius.from_path(song["path"], title, artist, seconds) or \
+            jamendo.from_path(song["path"], title, artist, str(song.get("album") or ""), seconds)
     video_id = str(song.get("videoId") or "")
     if found is None and len(video_id) == 11:
         found = youtube.make(video_id, title, artist, str(song.get("album") or ""), 0, seconds,

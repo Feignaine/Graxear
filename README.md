@@ -74,7 +74,7 @@ YouTube Music is on **Windows**, **Linux** and **Android**; the music server and
 - Songs are streamed. *Download* (below) keeps a copy for offline listening inside Graxify only; it never saves YouTube songs as music files.
 - Android uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe; when YouTube refuses it, Android falls back to the same client the Windows and Linux versions use with their own code. On Linux the audio is Opus, which GStreamer plays without extra plugins. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxify update is needed.
 - YouTube sees the songs you search and play, as with any YouTube app. Graxify itself sends nothing anywhere else.
-- **Audius** (1.6.0): the *YouTube Music* page (the *Online* tab on Android) can also search [Audius](https://audius.co), a free platform where artists upload their own music. Songs play in full, with no account, and can go to favorites and playlists like YouTube songs.
+- **Audius** (1.6.0): the *YouTube Music* page (the *Online* tab on Android) can also search [Audius](https://audius.co), a free platform where artists upload their own music. Songs play in full, with no account, and can go to favorites and playlists like YouTube songs. **Jamendo** (1.6.1) is there too: songs under Creative Commons licences, free to listen.
 
 ## Jam, friends and offline listening
 

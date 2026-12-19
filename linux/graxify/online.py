@@ -5,7 +5,7 @@ import threading
 
 from gi.repository import GLib, Gtk
 
-from . import audius, offline, youtube
+from . import audius, jamendo, offline, youtube
 from .texts import t, tf
 from .views import SongTable, empty_state, label, text_button
 
@@ -36,7 +36,7 @@ class YouTubeApp:
                 pass
         for video_id in self.settings["youtube_recent"] or []:
             video_id = str(video_id)
-            track = self.youtube_tracks.get(video_id if video_id.startswith(audius.PREFIX) else youtube.PREFIX + video_id)
+            track = self.youtube_tracks.get(video_id if video_id.startswith((audius.PREFIX, jamendo.PREFIX)) else youtube.PREFIX + video_id)
             if track is not None and track not in self.youtube_recent:
                 self.youtube_recent.append(track)
         self.settings.before_save = self._save_youtube
@@ -59,14 +59,14 @@ class YouTubeApp:
 
     def _save_youtube(self):
         """Keeps only the YouTube songs that are still used: favorites, playlists and recently played."""
-        kept = (youtube.PREFIX, audius.PREFIX)
+        kept = (youtube.PREFIX, audius.PREFIX, jamendo.PREFIX)
         used = {p for p in self.settings.favorites if p.startswith(kept)}
         for playlist in self.settings.playlists:
             used.update(p for p in playlist["paths"] if p.startswith(kept))
         used.update(track.path for track in self.youtube_recent)
         used.update(path for path in offline.saved() if path.startswith(youtube.PREFIX))
         self.settings.values["youtube_songs"] = [track.to_dict() for path, track in self.youtube_tracks.items() if path in used]
-        self.settings.values["youtube_recent"] = [track.path if audius.is_audius(track) else track.video_id
+        self.settings.values["youtube_recent"] = [track.video_id if youtube.is_youtube(track) else track.path
                                                   for track in self.youtube_recent]
 
     def youtube_started(self, track):
@@ -195,7 +195,7 @@ class YouTubePage:
         query = self.search.get_text().strip()
         self.yt_table = None
         source = self.settings["online_source"]
-        footer = label(t("audiusCredit" if source == "audius" else "ytCredit"), "gx-muted gx-small", xalign=0.0)
+        footer = label(t({"audius": "audiusCredit", "jamendo": "jamendoCredit"}.get(source, "ytCredit")), "gx-muted gx-small", xalign=0.0)
         footer.set_margin_start(24)
         footer.set_margin_bottom(8)
         if not query:
@@ -245,11 +245,11 @@ class YouTubePage:
     def _source_buttons(self):
         """Where to search: YouTube Music, or Audius (free, full songs uploaded by the artists themselves)."""
         buttons = []
-        for key, name in (("youtube", "YouTube Music"), ("audius", "Audius")):
+        for key, name in (("youtube", "YouTube Music"), ("audius", "Audius"), ("jamendo", "Jamendo")):
             active = self.settings["online_source"] == key
             button = text_button(name, lambda key=key: self.set_online_source(key), "gx-accent-button" if active else None)
-            if key == "audius":
-                button.set_tooltip_text(t("audiusTip"))
+            if key != "youtube":
+                button.set_tooltip_text(t(key + "Tip"))
             buttons.append(button)
         return buttons
 
@@ -277,7 +277,8 @@ class YouTubePage:
             self.yt_results[(source, query)] = {"error": describe_error(error)}
             self._youtube_refresh(query)
 
-        self.app.in_background(lambda: (audius.search if source == "audius" else youtube.search)(query), done, failed)
+        search = {"audius": audius.search, "jamendo": jamendo.search}.get(source, youtube.search)
+        self.app.in_background(lambda: search(query), done, failed)
 
     def _youtube_refresh(self, query):
         if self.history and self.history[-1][0] == "youtube" and self.search.get_text().strip() == query:
