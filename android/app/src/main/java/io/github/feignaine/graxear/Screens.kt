@@ -890,9 +890,9 @@ fun PlayerScreen(state: AppState) {
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                if (song?.youtube == true) {
+                if (song?.online == true) {
                     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("▶ YouTube Music", color = GxMuted, fontSize = 12.sp)
+                        Text(if (song.audius) "▶ Audius" else "▶ YouTube Music", color = GxMuted, fontSize = 12.sp)
                         Text(
                             "  ·  " + tr("songRadio"),
                             color = GxLimeText,
@@ -901,7 +901,7 @@ fun PlayerScreen(state: AppState) {
                         )
                     }
                 }
-                if (song != null && !song.youtube) {
+                if (song != null && !song.online) {
                     Text(
                         albumLabel(song.album),
                         color = GxMuted,
@@ -1467,6 +1467,19 @@ fun YouTubeTab(state: AppState) {
                 modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
             )
         }
+        item {
+            // Where to search: YouTube Music, or Audius (free, full songs uploaded by the artists themselves).
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("youtube" to "YouTube Music", "audius" to "Audius").forEach { (key, name) ->
+                    FilterChip(
+                        selected = state.onlineSource == key,
+                        onClick = { state.changeOnlineSource(key) },
+                        label = { Text(name) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = GxLimeDark, selectedLabelColor = GxLimeText, labelColor = GxText),
+                    )
+                }
+            }
+        }
         when {
             state.ytQuery.isBlank() -> {
                 val recent = state.recentYouTube
@@ -1501,6 +1514,6 @@ fun YouTubeTab(state: AppState) {
                 }
             }
         }
-        item { Hint(tr("ytCredit")) }
+        item { Hint(tr(if (state.onlineSource == "audius") "audiusCredit" else "ytCredit")) }
     }
 }

@@ -76,7 +76,7 @@ fun parseLevels(text: String?): List<Int> =
 
 /** Settings, favorites and playlists, saved on the phone and observable by the UI. */
 class Store(context: Context) {
-    private val prefs: SharedPreferences = context.getSharedPreferences(Keys.PREFS, Context.MODE_PRIVATE)
+    internal val prefs: SharedPreferences = context.getSharedPreferences(Keys.PREFS, Context.MODE_PRIVATE)
 
     var language by mutableStateOf(prefs.getString(Keys.LANGUAGE, null) ?: defaultLanguage())
         private set

@@ -173,17 +173,17 @@ fun SongRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (trackNumber || song.youtube) artistLabel(song.artist) else artistLabel(song.artist) + " · " + albumLabel(song.album),
+                if (trackNumber || song.online) artistLabel(song.artist) else artistLabel(song.artist) + " · " + albumLabel(song.album),
                 color = GxMuted,
                 fontSize = 12.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (song.youtube) {
+        if (song.online) {
             Icon(
                 Icons.Filled.Public,
-                contentDescription = "YouTube Music",
+                contentDescription = if (song.audius) "Audius" else "YouTube Music",
                 tint = GxMuted,
                 modifier = Modifier.padding(start = 8.dp).size(14.dp),
             )
@@ -239,7 +239,7 @@ fun SongMenu(state: AppState, song: Song, extra: List<Pair<String, () -> Unit>> 
                 state.toggleFavorite(song)
                 state.toast(state.t(if (favorite) "removedFromFavorites" else "addedToFavorites"))
             },
-        ) + (if (song.youtube) listOf(
+        ) + (if (song.online) listOf(
             tr("songRadio") to { state.startYouTubeRadio(song) },
         ) else listOf(
             tr("songRadio") to { state.startYouTubeRadio(song) },

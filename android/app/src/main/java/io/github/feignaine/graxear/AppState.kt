@@ -110,6 +110,16 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     var recentYouTube by mutableStateOf<List<Song>>(emptyList())
         private set
     var ytQuery by mutableStateOf("")
+    /** Where the Online tab searches: YouTube Music, or Audius (free songs uploaded by the artists themselves). */
+    var onlineSource by mutableStateOf(if (store.prefs.getString("onlineSource", "youtube") == "audius") "audius" else "youtube")
+        private set
+
+    fun changeOnlineSource(source: String) {
+        if (source == onlineSource) return
+        onlineSource = source
+        store.prefs.edit().putString("onlineSource", source).apply()
+        searchYouTube(force = true)
+    }
     var ytSongs by mutableStateOf<List<Song>>(emptyList())
         private set
     var ytLoading by mutableStateOf(false)
@@ -164,7 +174,7 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         scope.launch {
             snapshotFlow { player.current }.collect { item ->
                 val song = songOf(item)
-                if (song != null && song.youtube) addRecent(song)
+                if (song != null && song.online) addRecent(song)
             }
         }
         // Smart autoplay: when the last song of the queue starts, songs like it are added after it.
@@ -450,8 +460,12 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         seenYouTube[id]?.let { return it }
         // A YouTube song still in the player's queue from before the app was closed.
         val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
-        if (uri?.scheme != YouTubeScheme) return null
         val meta = item.mediaMetadata
+        Audius.idOfStream(uri)?.let { audiusId ->
+            return Audius.song(audiusId, (meta.title ?: "").toString(), (meta.artist ?: "").toString(),
+                meta.durationMs ?: 0L, meta.artworkUri?.toString()).also { seenYouTube[id] = it }
+        }
+        if (uri?.scheme != YouTubeScheme) return null
         return YouTube.song(
             uri.schemeSpecificPart, (meta.title ?: "").toString(), (meta.artist ?: "").toString(),
             meta.durationMs ?: 0L, meta.artworkUri?.toString(),
@@ -464,14 +478,14 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     /** Favorite songs: from the library and from YouTube. */
     fun favoriteSongs(): List<Song> {
         val favorites = store.favorites
-        val youtube = favorites.filter { it.startsWith(YouTubePrefix) }.mapNotNull { keptYouTube[it] }
+        val youtube = favorites.filter { it.startsWith(YouTubePrefix) || it.startsWith(AudiusPrefix) }.mapNotNull { keptYouTube[it] }
         return (library.songsByTitle.filter { it.path in favorites } + youtube)
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, Song::title))
     }
 
     /** Remembers YouTube songs that go into favorites or playlists. */
     fun keep(songs: List<Song>) {
-        val added = songs.filter { it.youtube && keptYouTube.put(it.path, it) == null }
+        val added = songs.filter { it.online && keptYouTube.put(it.path, it) == null }
         if (added.isEmpty()) return
         val all = keptYouTube.values.toList()
         scope.launch(Dispatchers.IO) { keptFile.writeText(YouTube.toJson(all)) }
@@ -613,7 +627,9 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         ytLoading = true
         ytJob = scope.launch {
             try {
-                val results = withContext(Dispatchers.IO) { YouTube.search(query) }
+                val results = withContext(Dispatchers.IO) {
+                    if (onlineSource == "audius") YouTubeResults(Audius.search(query), null, null) else YouTube.search(query)
+                }
                 seen(results.songs)
                 ytResults = results
                 ytSongs = results.songs

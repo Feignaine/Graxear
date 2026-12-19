@@ -40,15 +40,23 @@ data class Song(
     /** True for a song streamed from YouTube Music. */
     val youtube: Boolean get() = path.startsWith(YouTubePrefix)
 
+    /** True for a song streamed from Audius. */
+    val audius: Boolean get() = path.startsWith(AudiusPrefix)
+
+    /** True for a song from an online catalog (YouTube Music or Audius), kept by the app rather than scanned. */
+    val online: Boolean get() = youtube || audius
+
     /** True for a file on this phone. */
-    val local: Boolean get() = !remote && !youtube
+    val local: Boolean get() = !remote && !online
 
     /** "01 - Song.flac" */
-    val fileName: String? get() = if (youtube) null else if (remote) serverFile else path.substringAfterLast('/').ifEmpty { null }
+    val fileName: String? get() = if (online) null else if (remote) serverFile else path.substringAfterLast('/').ifEmpty { null }
 
     val uri: Uri
         get() = if (youtube) {
             Uri.fromParts(YouTubeScheme, path.removePrefix(YouTubePrefix), null)
+        } else if (audius) {
+            Uri.parse(Audius.streamUrl(path.removePrefix(AudiusPrefix)))
         } else if (remote) {
             Uri.parse(ServerLinks.config?.streamUrl(path.removePrefix(RemotePrefix), ServerLinks.maxBitRate) ?: "about:blank")
         } else {
@@ -56,7 +64,7 @@ data class Song(
         }
 
     val artworkUri: Uri?
-        get() = if (youtube) {
+        get() = if (online) {
             coverId?.let { Uri.parse(it) }
         } else if (remote) {
             val cover = coverId
