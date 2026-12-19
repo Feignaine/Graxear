@@ -116,6 +116,7 @@ DEFAULTS = {
     "discord_enabled": True,
     "discord_covers": True,
     "discord_buttons": True,
+    "discord_jam_invite": "join",  # "off", "link" (a Join Jam link button) or "join" (Discord's own Join button)
     "discord_app_id": "",
     "window": [1280, 800, False],
     "autoplay": True,

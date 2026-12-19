@@ -6,6 +6,7 @@ Discord starts later, and only sends the latest activity (Discord allows about f
 
 import collections
 import hashlib
+import select
 import json
 import os
 import re
@@ -44,8 +45,10 @@ def _socket_paths():
 
 
 class DiscordPresence:
-    def __init__(self, on_status=None):
+    def __init__(self, on_status=None, on_join=None):
         self.on_status = on_status
+        # Called on the presence thread with the join secret (a Jam code) when someone pressed Join on our status.
+        self.on_join = on_join
         self.gate = threading.Condition()
         self.enabled = False
         self.client_id = ""
@@ -56,6 +59,7 @@ class DiscordPresence:
         self.status = OFF
         self.sock = None
         self.send_times = collections.deque()
+        self.pinged = time.monotonic()
         self.thread = threading.Thread(target=self._run, name="Discord presence", daemon=True)
         self.thread.start()
 
@@ -151,10 +155,16 @@ class DiscordPresence:
                     self.dirty = True
                 continue
             if not dirty:
-                self._wait(15)
-                if self.sock is not None and not self._alive():
+                # Short waits, so a Join from Discord is answered at once; a ping every 15 seconds notices a closed Discord.
+                self._wait(1)
+                if self.sock is not None and not self._poll():
                     self._disconnect()
                     next_attempt = time.monotonic() + 2
+                elif self.sock is not None and time.monotonic() - self.pinged > 15:
+                    self.pinged = time.monotonic()
+                    if not self._alive():
+                        self._disconnect()
+                        next_attempt = time.monotonic() + 2
                 continue
             now = time.monotonic()
             while self.send_times and now - self.send_times[0] > 20:
@@ -202,11 +212,36 @@ class DiscordPresence:
                 continue
             opcode, data = reply
             if opcode == 1 and data.get("evt") == "READY":
+                # Join buttons on someone's Discord status lead here.
+                self._send(1, {"cmd": "SUBSCRIBE", "evt": "ACTIVITY_JOIN", "args": {}, "nonce": uuid.uuid4().hex})
                 return True
             self._disconnect()
             if opcode == 2:  # CLOSE: unknown application ID
                 return False
         return None
+
+    def _dispatch(self, data):
+        if data.get("evt") == "ACTIVITY_JOIN" and self.on_join is not None:
+            secret = str((data.get("data") or {}).get("secret") or "")
+            if secret:
+                self.on_join(secret)
+
+    def _poll(self):
+        """Reads what Discord sent meanwhile; False when the connection is gone."""
+        sock = self.sock
+        while sock is not None:
+            try:
+                ready, _w, _x = select.select([sock], [], [], 0)
+            except (OSError, ValueError):
+                return False
+            if not ready:
+                return True
+            reply = self._receive()
+            if reply is None or reply[0] == 2:
+                return False
+            if reply[0] == 1:
+                self._dispatch(reply[1])
+        return False
 
     def _alive(self):
         """Pings Discord and reads replies, so a closed Discord is noticed."""
@@ -219,6 +254,7 @@ class DiscordPresence:
             if reply[0] in (4, 1):  # PONG, or an answer to an earlier command
                 if reply[0] == 4:
                     return True
+                self._dispatch(reply[1])
                 continue
             return reply[0] != 2
 

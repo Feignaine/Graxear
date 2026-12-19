@@ -265,6 +265,7 @@ class SelfTest:
         yield from self.history_steps()
         yield from self.friends_steps()
         yield from self.jam_steps()
+        yield from self.discord_join_steps()
         yield from self.tray_steps()
 
     def youtube_steps(self):
@@ -914,6 +915,82 @@ class SelfTest:
         with youtube._lock:
             for video_id in ids:
                 youtube._links.pop(video_id, None)
+
+    def discord_join_steps(self):
+        """Join on a friend's Discord status: a stand-in for Discord sends the join, and Graxify goes into that Jam."""
+        import json as jsonlib
+        import socket
+        import struct
+        import tempfile
+        import threading as threads
+        from . import discord, jam
+        app = self.app
+        path = os.path.join(tempfile.mkdtemp(), "discord-ipc-0")
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        listener.bind(path)
+        listener.listen(1)
+        seen, conn = [], {}
+
+        def frame(sock, opcode, payload):
+            body = jsonlib.dumps(payload).encode("utf-8")
+            sock.sendall(struct.pack("<ii", opcode, len(body)) + body)
+
+        def fake_discord():
+            sock, _ = listener.accept()
+            conn["sock"] = sock
+            while True:
+                header = b""
+                while len(header) < 8:
+                    chunk = sock.recv(8 - len(header))
+                    if not chunk:
+                        return
+                    header += chunk
+                opcode, length = struct.unpack("<ii", header)
+                body = b""
+                while len(body) < length:
+                    chunk = sock.recv(length - len(body))
+                    if not chunk:
+                        return
+                    body += chunk
+                message = jsonlib.loads(body.decode("utf-8"))
+                seen.append(message)
+                if opcode == 0:
+                    frame(sock, 1, {"cmd": "DISPATCH", "evt": "READY", "data": {"v": 1}})
+                elif opcode == 3:
+                    frame(sock, 4, message)
+                elif opcode == 1:
+                    frame(sock, 1, {"cmd": message.get("cmd"), "data": {}, "evt": None, "nonce": message.get("nonce")})
+        threads.Thread(target=fake_discord, daemon=True).start()
+
+        real_paths = discord._socket_paths
+        discord._socket_paths = lambda: [path]
+        if app.jam.active:
+            app.jam.leave()
+        app.discord.close()
+        app.discord = discord.DiscordPresence(on_status=lambda _s: GLib.idle_add(app._discord_status),
+                                              on_join=lambda secret: GLib.idle_add(app.join_jam_from_discord, secret))
+        app.settings["discord_enabled"] = True
+        app.apply_discord()
+        for _ in range(100):
+            if any(m.get("cmd") == "SUBSCRIBE" and m.get("evt") == "ACTIVITY_JOIN" for m in seen):
+                break
+            yield 0.1
+        self.check("discord: Graxify listens for joins", any(m.get("cmd") == "SUBSCRIBE" and m.get("evt") == "ACTIVITY_JOIN" for m in seen),
+                   [m.get("cmd") for m in seen])
+        self.check("discord: the Join button is the default", app.settings["discord_jam_invite"] == "join", app.settings["discord_jam_invite"])
+        code = jam.create("friend-discord", "Friend")
+        frame(conn["sock"], 1, {"cmd": "DISPATCH", "evt": "ACTIVITY_JOIN", "data": {"secret": code}})
+        for _ in range(150):
+            if app.jam.active and app.jam.code == code and app.jam.state is not None:
+                break
+            yield 0.1
+        self.check("discord: pressing Join on Discord joins that Jam", app.jam.active and app.jam.code == code and app.jam.state is not None,
+                   (code, app.jam.code))
+        app.jam.leave()
+        app.settings["discord_enabled"] = False
+        app.apply_discord()
+        discord._socket_paths = real_paths
+        yield 0.5
 
     def tray_steps(self):
         """Closing the window with the tray icon on: Graxify keeps running without a window, and comes back."""

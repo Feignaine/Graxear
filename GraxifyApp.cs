@@ -142,6 +142,7 @@ internal sealed class PlayerState
     [DataMember] public string DiscordAppId { get; set; }
     [DataMember] public bool? DiscordCovers { get; set; }
     [DataMember] public bool? DiscordButtons { get; set; }
+    [DataMember] public int? DiscordJamInvite { get; set; }   // 0 off, 1 link button, 2 Discord's Join button
     [DataMember] public string ServerUrl { get; set; }
     [DataMember] public string ServerUser { get; set; }
     [DataMember] public string ServerSalt { get; set; }
@@ -2219,6 +2220,9 @@ internal sealed class DiscordPresence : IDisposable
     // Raised on the presence thread whenever Status or LastError changes.
     public event Action StatusChanged;
 
+    // Raised on the reader thread when someone pressed Join on a Discord status of ours: the join secret (a Jam code).
+    public event Action<string> JoinRequested;
+
     public string Status { get { lock (gate) return status; } }
 
     public string LastError { get { lock (gate) return lastError; } }
@@ -2437,6 +2441,8 @@ internal sealed class DiscordPresence : IDisposable
                 {
                     if (text.Contains("\"evt\":\"READY\""))
                     {
+                        // Join buttons on someone's Discord status lead here (and Discord starts Graxify for them first).
+                        Send(1, "{\"cmd\":\"SUBSCRIBE\",\"evt\":\"ACTIVITY_JOIN\",\"args\":{},\"nonce\":\"" + Guid.NewGuid().ToString("N") + "\"}");
                         ready = true;
                         SetError("");
                         SetStatus(StatusConnected);
@@ -2445,6 +2451,12 @@ internal sealed class DiscordPresence : IDisposable
                     else if (text.Contains("\"evt\":\"ERROR\""))
                     {
                         SetError(ReadJsonString(text, "message"));
+                    }
+                    else if (text.Contains("\"evt\":\"ACTIVITY_JOIN\""))
+                    {
+                        string secret = ReadJsonString(text, "secret");
+                        Action<string> handler = JoinRequested;
+                        if (secret.Length > 0 && handler != null) handler(secret);
                     }
                 }
             }
@@ -3276,6 +3288,8 @@ internal sealed partial class PlayerWindow : Window
     private string discordAppId = "";
     private bool discordCovers = true;
     private bool discordButtons = true;
+    private int discordJamInvite = 2;
+    private string discordJamKey = "";
     private readonly Dictionary<string, string> onlineCovers = new Dictionary<string, string>(StringComparer.CurrentCultureIgnoreCase);
     private readonly HashSet<string> onlineCoverPending = new HashSet<string>(StringComparer.CurrentCultureIgnoreCase);
     private readonly Dictionary<string, DateTime> onlineCoverChecked = new Dictionary<string, DateTime>(StringComparer.CurrentCultureIgnoreCase);
@@ -3514,6 +3528,7 @@ internal sealed partial class PlayerWindow : Window
         if (!DiscordPresence.IsValidClientId(discordAppId)) discordAppId = DefaultDiscordAppId;
         discordCovers = savedState.DiscordCovers ?? true;
         discordButtons = savedState.DiscordButtons ?? true;
+        discordJamInvite = Math.Max(0, Math.Min(2, savedState.DiscordJamInvite ?? 2));
 
         engine = new AudioEngine(Dispatcher);
         engine.Exclusive = exclusiveOutput;
@@ -3566,7 +3581,12 @@ internal sealed partial class PlayerWindow : Window
                     RefreshSettings();
                 }));
             };
+            discord.JoinRequested += delegate(string code)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate { JoinJamFromDiscord(code); }));
+            };
             discord.Configure(discordEnabled, discordAppId);
+            RegisterDiscordLaunch();
             UpdateDiscordButton();
         };
         SetUpTray();
@@ -5250,6 +5270,12 @@ internal sealed partial class PlayerWindow : Window
             discordButtons = !discordButtons;
             ApplyDiscordSettings();
         }));
+        AddSettingsRow(TJ("jamDiscordInvite"), TJ("jamDiscordInviteHint"),
+            MakeChoice(new[] { T("settingsOff"), TJ("jamDiscordLink"), TJ("jamDiscordButton") }, discordJamInvite, delegate(int chosen)
+            {
+                discordJamInvite = chosen;
+                ApplyDiscordSettings();
+            }));
         bool customId = discordAppId != DefaultDiscordAppId;
         Button change = MakeSettingsAction(T("settingsChange"), false);
         change.Click += delegate { PromptDiscordAppId(); };
@@ -6679,7 +6705,8 @@ internal sealed partial class PlayerWindow : Window
                 RequestOnlineCover(track);
             }
         }
-        bool changed = discordForce || track != discordTrack || playing != discordPlaying || cover != discordCover
+        string jamKey = DiscordJamKey();
+        bool changed = discordForce || track != discordTrack || playing != discordPlaying || cover != discordCover || jamKey != discordJamKey
             || language != discordLanguage || (playing && Math.Abs(start - discordStart) > 2500);
         if (!changed) return;
         // Give the cover search a moment so a new song goes out once, with its picture.
@@ -6698,6 +6725,7 @@ internal sealed partial class PlayerWindow : Window
         discordStart = start;
         discordCover = cover;
         discordLanguage = language;
+        discordJamKey = jamKey;
         discordForce = false;
         long end = duration > 0 ? start + (long)(duration * 1000) : 0;
         discord.SetActivity(BuildDiscordActivity(track, playing, start, end, cover));
@@ -6707,8 +6735,18 @@ internal sealed partial class PlayerWindow : Window
     {
         string artist = track.Artist ?? "";
         StringBuilder json = new StringBuilder("{\"type\":2");
+        bool invite = InJam && discordJamInvite > 0 && !String.IsNullOrEmpty(jamCode);
         json.Append(",\"details\":").Append(DiscordPresence.Json(DiscordPresence.Fit(track.Title, 128)));
-        json.Append(",\"state\":").Append(DiscordPresence.Json(DiscordPresence.Fit(playing ? artist : "⏸  " + artist, 128)));
+        // In a Jam the code is in the status too, so anyone can join from Graxify on any device.
+        string state = (playing ? "" : "⏸  ") + (invite ? DiscordPresence.Fit(artist, 100) + "  ·  Jam " + jamCode : artist);
+        json.Append(",\"state\":").Append(DiscordPresence.Json(DiscordPresence.Fit(state, 128)));
+        if (invite && discordJamInvite == 2)
+        {
+            // Discord's own Join button; it can't be sent together with link buttons.
+            json.Append(",\"party\":{\"id\":").Append(DiscordPresence.Json("jam-" + jamCode))
+                .Append(",\"size\":[").Append(Math.Max(1, JamMemberCount()).ToString(CultureInfo.InvariantCulture)).Append(",21]}");
+            json.Append(",\"secrets\":{\"join\":").Append(DiscordPresence.Json(jamCode)).Append('}');
+        }
         if (playing)
         {
             json.Append(",\"timestamps\":{\"start\":").Append(start.ToString(CultureInfo.InvariantCulture));
@@ -6723,7 +6761,16 @@ internal sealed partial class PlayerWindow : Window
             json.Append('}');
         }
         string query = SearchQuery(((track.ArtistMissing || track.IsRadio ? "" : artist) + " " + track.Title).Trim(), 400);
-        if (discordButtons && query.Length > 0)
+        if (invite && discordJamInvite == 1)
+        {
+            json.Append(",\"buttons\":[{\"label\":").Append(DiscordPresence.Json(TJ("jamDiscordJoin")))
+                .Append(",\"url\":").Append(DiscordPresence.Json("https://graxify.my.id/jam/?c=" + jamCode)).Append('}');
+            if (discordButtons && query.Length > 0)
+                json.Append(",{\"label\":").Append(DiscordPresence.Json(T("discordSpotify")))
+                    .Append(",\"url\":").Append(DiscordPresence.Json("https://open.spotify.com/search/" + query)).Append('}');
+            json.Append(']');
+        }
+        else if (discordButtons && query.Length > 0 && !(invite && discordJamInvite == 2))
         {
             json.Append(",\"buttons\":[{\"label\":").Append(DiscordPresence.Json(T("discordSpotify")))
                 .Append(",\"url\":").Append(DiscordPresence.Json("https://open.spotify.com/search/" + query))
@@ -6900,6 +6947,7 @@ internal sealed partial class PlayerWindow : Window
     private void ApplyDiscordSettings()
     {
         if (discord != null) discord.Configure(discordEnabled, discordAppId);
+        RegisterDiscordLaunch();
         discordForce = true;
         UpdateDiscordButton();
         RefreshSettings();
@@ -7652,7 +7700,8 @@ internal sealed partial class PlayerWindow : Window
                 // Only a custom ID is saved, so the built-in one can change with a new version.
                 DiscordAppId = discordAppId == DefaultDiscordAppId ? "" : discordAppId,
                 DiscordCovers = discordCovers,
-                DiscordButtons = discordButtons
+                DiscordButtons = discordButtons,
+                DiscordJamInvite = discordJamInvite
             };
             SaveOnlineState(state);
             string temporary = dataFile + ".tmp";

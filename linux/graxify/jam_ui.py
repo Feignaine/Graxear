@@ -63,6 +63,7 @@ class JamSession:
     def _changed(self):
         if self.app.window is not None:
             self.app.window.jam_changed()
+        self.app.update_discord()
 
     # ── Starting, joining, leaving ──
 

@@ -345,6 +345,9 @@ class SettingsWindow(Gtk.Window):
                   self._switch(self.settings["discord_covers"], lambda v: self._discord_setting("discord_covers", v)))
         self._row(page, t("settingsDiscordButtons"), t("settingsDiscordButtonsHint"),
                   self._switch(self.settings["discord_buttons"], lambda v: self._discord_setting("discord_buttons", v)))
+        self._row(page, t("jamDiscordInvite"), t("jamDiscordInviteHint"),
+                  self._combo([("join", t("jamDiscordButton")), ("link", t("jamDiscordLink")), ("off", t("rgOff"))],
+                              self.settings["discord_jam_invite"], lambda v: self._discord_setting("discord_jam_invite", v)))
         custom = self.settings["discord_app_id"]
         buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         buttons.pack_start(text_button(t("change"), self._change_app_id), False, False, 0)

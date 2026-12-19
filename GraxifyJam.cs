@@ -220,6 +220,11 @@ internal static class JamTexts
         { "jamCredit", "Songs play from YouTube Music on each person's device." }, { "jamSummary", "Share the code with friends so they can join." },
         { "jamIntro", "Listen with friends anywhere, at the same moment. Everyone can add songs to one shared queue; each person's Graxify plays them in sync." },
         { "jamYourName", "Your name in the Jam" }, { "jamStart", "Start a Jam" }, { "jamOr", "or join a friend's Jam" },
+        { "jamDiscordInvite", "Jam invite on Discord" },
+        { "jamDiscordInviteHint", "While you're in a Jam, your Discord status shows its code and a way in. Join button: friends with Graxify on a computer join in one click. Link: a \u201cJoin Jam\u201d button that opens the invite page, for everyone." },
+        { "jamDiscordLink", "Link" }, { "jamDiscordButton", "Join button" }, { "jamDiscordJoin", "Join Jam" },
+        { "jamAlreadyIn", "You're in another Jam. Leave it first to join this one." },
+        { "jamFromDiscord", "Joining {0}'s Jam from Discord…" },
         { "jamCodeHint", "Code, e.g. K7Q2XM" }, { "jamJoin", "Join" }, { "jamStarting", "Starting a Jam…" }, { "jamJoining", "Joining…" },
         { "jamNeedName", "Type your name first, so friends know who you are." },
         { "jamCode", "JAM CODE" }, { "jamCopyLink", "Copy invite link" }, { "jamLinkCopied", "Invite link copied" },
@@ -246,6 +251,11 @@ internal static class JamTexts
         { "jamCredit", "Lagu diputar dari YouTube Music di perangkat masing-masing." }, { "jamSummary", "Bagikan kodenya ke teman supaya mereka bisa gabung." },
         { "jamIntro", "Dengerin musik bareng teman di mana saja, di detik yang sama. Semua bisa menambah lagu ke satu antrean bersama; Graxify tiap orang memutarnya serempak." },
         { "jamYourName", "Namamu di Jam" }, { "jamStart", "Mulai Jam" }, { "jamOr", "atau gabung ke Jam teman" },
+        { "jamDiscordInvite", "Undangan Jam di Discord" },
+        { "jamDiscordInviteHint", "Saat kamu di Jam, status Discord-mu menampilkan kodenya dan cara masuk. Tombol Join: teman yang punya Graxify di komputer langsung masuk sekali klik. Link: tombol \u201cJoin Jam\u201d yang membuka halaman undangan, untuk semua orang." },
+        { "jamDiscordLink", "Link" }, { "jamDiscordButton", "Tombol Join" }, { "jamDiscordJoin", "Join Jam" },
+        { "jamAlreadyIn", "Kamu sedang di Jam lain. Keluar dulu untuk gabung ke Jam ini." },
+        { "jamFromDiscord", "Bergabung ke Jam {0} dari Discord…" },
         { "jamCodeHint", "Kode, mis. K7Q2XM" }, { "jamJoin", "Gabung" }, { "jamStarting", "Memulai Jam…" }, { "jamJoining", "Bergabung…" },
         { "jamNeedName", "Isi namamu dulu, supaya teman tahu siapa kamu." },
         { "jamCode", "KODE JAM" }, { "jamCopyLink", "Salin link undangan" }, { "jamLinkCopied", "Link undangan disalin" },
@@ -440,6 +450,58 @@ internal sealed partial class PlayerWindow
         // A pasted invite link ends with the code.
         if (code.Length > 6) code = code.Substring(code.Length - 6);
         return code;
+    }
+
+    // ── Jam invites on Discord ──
+
+    private int JamMemberCount()
+    {
+        return jamState == null ? 1 : Web.Items(Web.Child(jamState, "members")).Count();
+    }
+
+    // What of the Jam shows on Discord; the status is sent again when it changes.
+    private string DiscordJamKey()
+    {
+        return InJam && discordJamInvite > 0 ? jamCode + "/" + JamMemberCount() + "/" + discordJamInvite : "";
+    }
+
+    // Someone pressed Join on a friend's Discord status (Discord started Graxify first when it was closed).
+    private void JoinJamFromDiscord(string secret)
+    {
+        string code = CleanJamCode(secret);
+        if (code.Length != 6) return;
+        ShowFromTray();
+        if (InJam)
+        {
+            SetLibraryMode("Jam");
+            if (jamCode != code) ShowMessage(TJ("jamAlreadyIn"));
+            return;
+        }
+        SetLibraryMode("Jam");
+        if (jamNameBox != null && jamNameBox.Text.Trim().Length == 0)
+            jamNameBox.Text = !String.IsNullOrEmpty(accountName) ? accountName : Environment.UserName;
+        ShowMessage(String.Format(TJ("jamFromDiscord"), code));
+        JoinJam(code);
+    }
+
+    // So Discord can start Graxify when a friend presses Join and it is not running (as games register themselves).
+    private void RegisterDiscordLaunch()
+    {
+        try
+        {
+            if (!discordEnabled || !DiscordPresence.IsValidClientId(discordAppId)) return;
+            System.Reflection.Assembly entry = System.Reflection.Assembly.GetEntryAssembly();
+            if (entry == null || entry != typeof(PlayerWindow).Assembly) return;
+            string command = "\"" + entry.Location + "\"";
+            using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\discord-" + discordAppId))
+            {
+                key.SetValue("", "URL:Run game " + discordAppId + " protocol");
+                key.SetValue("URL Protocol", "");
+                using (Microsoft.Win32.RegistryKey icon = key.CreateSubKey("DefaultIcon")) icon.SetValue("", entry.Location);
+                using (Microsoft.Win32.RegistryKey open = key.CreateSubKey(@"shell\open\command")) open.SetValue("", command);
+            }
+        }
+        catch (Exception) { }
     }
 
     private bool TakeJamName()

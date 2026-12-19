@@ -138,7 +138,8 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         except Exception:
             self.mpris = None
         self.uploader = CoverUploader(self.paths.cover_links)
-        self.discord = DiscordPresence(on_status=lambda _status: GLib.idle_add(self._discord_status))
+        self.discord = DiscordPresence(on_status=lambda _status: GLib.idle_add(self._discord_status),
+                                       on_join=lambda secret: GLib.idle_add(self.join_jam_from_discord, secret))
         self.apply_discord()
 
     def do_activate(self):
@@ -371,6 +372,8 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
     def apply_discord(self):
         app_id = self.settings["discord_app_id"] or DISCORD_APP_ID
         self.discord.configure(bool(self.settings["discord_enabled"]), app_id)
+        if self.settings["discord_enabled"]:
+            register_discord_launch(app_id)
         self.discord_last = None
         self.update_discord(force=True)
         self.refresh_settings()
@@ -439,8 +442,9 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         start = now - int(position * 1000)
         cover = self._discord_cover(track)
         last = self.discord_last
+        jam_key = self.discord_jam_key()
         if not force and last is not None and last[0] is track and last[1] == playing and last[2] == cover \
-                and last[4] == texts.language() and (not playing or abs(last[3] - start) < 2500):
+                and last[4] == texts.language() and last[5] == jam_key and (not playing or abs(last[3] - start) < 2500):
             return False
         # Give the cover search a moment, so a new song goes out once, with its picture.
         if cover is None and (last is None or last[0] is not track):
@@ -450,13 +454,20 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         if self.discord_wait is not None:
             GLib.source_remove(self.discord_wait)
             self.discord_wait = None
-        self.discord_last = (track, playing, cover, start, texts.language())
+        self.discord_last = (track, playing, cover, start, texts.language(), jam_key)
         artist = track.artist or ""
+        invite = self.settings["discord_jam_invite"] if self.jam.active and self.jam.code else "off"
+        # In a Jam the code is in the status too, so anyone can join from Graxify on any device.
+        state = (artist[:100] + "  ·  Jam " + self.jam.code) if invite != "off" else artist
         activity = {
             "type": 2,
             "details": fit(track.name),
-            "state": fit(artist if playing else "⏸  " + artist),
+            "state": fit(state if playing else "⏸  " + state),
         }
+        if invite == "join":
+            # Discord's own Join button; it can't be sent together with link buttons.
+            activity["party"] = {"id": "jam-" + self.jam.code, "size": [max(1, len((self.jam.state or {}).get("members") or [])), 21]}
+            activity["secrets"] = {"join": self.jam.code}
         if playing:
             timestamps = {"start": start}
             duration = player.duration()
@@ -469,7 +480,15 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
                 assets["large_text"] = fit(track.album)
             activity["assets"] = assets
         query = " ".join(p for p in (artist, track.name) if p).strip()
-        if self.settings["discord_buttons"] and query:
+        if invite == "link":
+            buttons = [{"label": t("jamDiscordJoin"), "url": "https://graxify.my.id/jam/?c=" + self.jam.code}]
+            if self.settings["discord_buttons"] and query:
+                from urllib.parse import quote
+                while len(quote(query)) > 400:
+                    query = query[:-8].rstrip()
+                buttons.append({"label": t("discordSpotify"), "url": "https://open.spotify.com/search/" + quote(query)})
+            activity["buttons"] = buttons
+        elif self.settings["discord_buttons"] and query and invite != "join":
             from urllib.parse import quote
             while len(quote(query)) > 400:
                 query = query[:-8].rstrip()
@@ -479,6 +498,33 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
                 {"label": t("discordYouTube"), "url": "https://www.youtube.com/results?search_query=" + encoded},
             ]
         self.discord.set_activity(activity)
+        return False
+
+    def discord_jam_key(self):
+        """What of the Jam shows on Discord; the status is sent again when it changes."""
+        if not self.jam.active or self.settings["discord_jam_invite"] == "off":
+            return ""
+        return "%s/%d/%s" % (self.jam.code, len((self.jam.state or {}).get("members") or []), self.settings["discord_jam_invite"])
+
+    def join_jam_from_discord(self, secret):
+        """Someone pressed Join on a friend's Discord status."""
+        from . import jam as jam_api
+        code = jam_api.code_from(secret)
+        if code is None:
+            return False
+        self.activate()
+        window = self.window
+        if window is not None:
+            window.show_root("jam")
+        if self.jam.active:
+            if self.jam.code != code and window is not None:
+                window.toast(t("jamAlreadyIn"))
+            return False
+        if not self.jam.name():
+            self.settings["jam_name"] = self.account.name or os.environ.get("USER", "") or "Graxify"
+        if window is not None:
+            window.toast(t("jamFromDiscord") % code)
+        self.jam.join(code)
         return False
 
     def _discord_waited(self):
@@ -491,6 +537,34 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
                 self.discord_pending.discard(key)
         self.update_discord()
         return False
+
+
+def register_discord_launch(app_id):
+    """So Discord can start Graxify when a friend presses Join and it is not running (as games register themselves)."""
+    import shutil
+    import subprocess
+    command = shutil.which("graxify")
+    if not command or not app_id.isdigit():
+        return
+    folder = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "applications")
+    name = "discord-%s.desktop" % app_id
+    entry = ("[Desktop Entry]\nName=Graxify\nExec=%s %%u\nType=Application\nNoDisplay=true\n"
+             "MimeType=x-scheme-handler/discord-%s;\n" % (command, app_id))
+    path = os.path.join(folder, name)
+    try:
+        with open(path, encoding="utf-8") as handle:
+            if handle.read() == entry:
+                return
+    except OSError:
+        pass
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(entry)
+        subprocess.Popen(["xdg-mime", "default", name, "x-scheme-handler/discord-" + app_id],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
 
 
 # ───────────────────────────── Main window ─────────────────────────────
