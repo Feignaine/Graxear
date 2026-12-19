@@ -118,7 +118,7 @@ class CoverCache:
                 return square(GdkPixbuf.Pixbuf.new_from_file_at_scale(disk, size, size, True), size)
             except GLib.Error:
                 pass
-        if youtube.is_youtube(track):
+        if youtube.is_kept(track):
             data = youtube.cover_bytes(track, small=size <= 120)
             if data and size <= 120:
                 small = pixbuf_from_bytes(data, size)

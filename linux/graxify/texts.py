@@ -494,6 +494,8 @@ ID = {
 
 # Profiles, follower lists and the library backup.
 EN.update({
+    "audiusCredit": "Songs from Audius, where artists share their music for free.",
+    "audiusTip": "Audius: free, full songs uploaded by the artists themselves",
     "prBack": "Back", "prFollowers": "%s followers", "prFollowing": "%s following",
     "prFollowersHidden": "Followers and following are hidden", "prPlaylists": "PLAYLISTS",
     "prNoPlaylists": "No playlists on this profile.", "prSongs": "%s songs", "prBy": "Playlist by @%s",
@@ -513,6 +515,8 @@ EN.update({
     "err-bad-photo": "Use a JPEG or PNG picture.", "err-too-large": "That is too large.",
 })
 ID.update({
+    "audiusCredit": "Lagu dari Audius, tempat artis membagikan musiknya gratis.",
+    "audiusTip": "Audius: lagu penuh gratis yang diunggah sendiri oleh artisnya",
     "prBack": "Kembali", "prFollowers": "%s pengikut", "prFollowing": "%s mengikuti",
     "prFollowersHidden": "Pengikut dan yang diikuti disembunyikan", "prPlaylists": "PLAYLIST",
     "prNoPlaylists": "Tidak ada playlist di profil ini.", "prSongs": "%s lagu", "prBy": "Playlist dari @%s",

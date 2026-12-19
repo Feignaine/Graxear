@@ -5,7 +5,7 @@ import threading
 
 from gi.repository import GLib, Gtk
 
-from . import offline, youtube
+from . import audius, offline, youtube
 from .texts import t, tf
 from .views import SongTable, empty_state, label, text_button
 
@@ -35,7 +35,8 @@ class YouTubeApp:
             except (TypeError, ValueError, AttributeError):
                 pass
         for video_id in self.settings["youtube_recent"] or []:
-            track = self.youtube_tracks.get(youtube.PREFIX + str(video_id))
+            video_id = str(video_id)
+            track = self.youtube_tracks.get(video_id if video_id.startswith(audius.PREFIX) else youtube.PREFIX + video_id)
             if track is not None and track not in self.youtube_recent:
                 self.youtube_recent.append(track)
         self.settings.before_save = self._save_youtube
@@ -58,16 +59,18 @@ class YouTubeApp:
 
     def _save_youtube(self):
         """Keeps only the YouTube songs that are still used: favorites, playlists and recently played."""
-        used = {p for p in self.settings.favorites if p.startswith(youtube.PREFIX)}
+        kept = (youtube.PREFIX, audius.PREFIX)
+        used = {p for p in self.settings.favorites if p.startswith(kept)}
         for playlist in self.settings.playlists:
-            used.update(p for p in playlist["paths"] if p.startswith(youtube.PREFIX))
+            used.update(p for p in playlist["paths"] if p.startswith(kept))
         used.update(track.path for track in self.youtube_recent)
         used.update(path for path in offline.saved() if path.startswith(youtube.PREFIX))
         self.settings.values["youtube_songs"] = [track.to_dict() for path, track in self.youtube_tracks.items() if path in used]
-        self.settings.values["youtube_recent"] = [track.video_id for track in self.youtube_recent]
+        self.settings.values["youtube_recent"] = [track.path if audius.is_audius(track) else track.video_id
+                                                  for track in self.youtube_recent]
 
     def youtube_started(self, track):
-        if not youtube.is_youtube(track) or (self.youtube_recent and self.youtube_recent[0] is track):
+        if not youtube.is_kept(track) or (self.youtube_recent and self.youtube_recent[0] is track):
             return
         if track in self.youtube_recent:
             self.youtube_recent.remove(track)
@@ -191,16 +194,18 @@ class YouTubePage:
         app = self.app
         query = self.search.get_text().strip()
         self.yt_table = None
-        footer = label(t("ytCredit"), "gx-muted gx-small", xalign=0.0)
+        source = self.settings["online_source"]
+        footer = label(t("audiusCredit" if source == "audius" else "ytCredit"), "gx-muted gx-small", xalign=0.0)
         footer.set_margin_start(24)
         footer.set_margin_bottom(8)
         if not query:
             tracks = list(app.youtube_recent)
-            heading = self._root_heading("YouTube Music", t("ytRecent") if tracks else "", [self._autoplay_button()])
+            heading = self._root_heading("YouTube Music", t("ytRecent") if tracks else "",
+                                         self._source_buttons() + [self._autoplay_button()])
             body = self._youtube_table(tracks) if tracks else empty_state("web-browser-symbolic", t("ytEmptyTitle"), t("ytEmpty"))
             return self._youtube_box(heading, body, footer)
-        heading = self._root_heading(tf("resultsFor", query), "", [self._autoplay_button()])
-        result = self.yt_results.get(query)
+        heading = self._root_heading(tf("resultsFor", query), "", self._source_buttons() + [self._autoplay_button()])
+        result = self.yt_results.get((source, query))
         if result is None:
             self._youtube_search(query)
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -237,34 +242,53 @@ class YouTubePage:
         self.yt_table = table
         return table
 
-    def _youtube_search(self, query):
-        if query in self.yt_searching:
+    def _source_buttons(self):
+        """Where to search: YouTube Music, or Audius (free, full songs uploaded by the artists themselves)."""
+        buttons = []
+        for key, name in (("youtube", "YouTube Music"), ("audius", "Audius")):
+            active = self.settings["online_source"] == key
+            button = text_button(name, lambda key=key: self.set_online_source(key), "gx-accent-button" if active else None)
+            if key == "audius":
+                button.set_tooltip_text(t("audiusTip"))
+            buttons.append(button)
+        return buttons
+
+    def set_online_source(self, source):
+        if self.settings["online_source"] == source:
             return
-        self.yt_searching.add(query)
+        self.settings["online_source"] = source
+        if self.history and self.history[-1][0] == "youtube":
+            self._rebuild_top()
+
+    def _youtube_search(self, query):
+        source = self.settings["online_source"]
+        if (source, query) in self.yt_searching:
+            return
+        self.yt_searching.add((source, query))
 
         def done(result):
             tracks, continuation = result
-            self.yt_searching.discard(query)
-            self.yt_results[query] = {"tracks": [self.app.remember_youtube(s) for s in tracks], "continuation": continuation}
+            self.yt_searching.discard((source, query))
+            self.yt_results[(source, query)] = {"tracks": [self.app.remember_youtube(s) for s in tracks], "continuation": continuation}
             self._youtube_refresh(query)
 
         def failed(error):
-            self.yt_searching.discard(query)
-            self.yt_results[query] = {"error": describe_error(error)}
+            self.yt_searching.discard((source, query))
+            self.yt_results[(source, query)] = {"error": describe_error(error)}
             self._youtube_refresh(query)
 
-        self.app.in_background(lambda: youtube.search(query), done, failed)
+        self.app.in_background(lambda: (audius.search if source == "audius" else youtube.search)(query), done, failed)
 
     def _youtube_refresh(self, query):
         if self.history and self.history[-1][0] == "youtube" and self.search.get_text().strip() == query:
             self._rebuild_top()
 
     def _youtube_retry(self, query):
-        self.yt_results.pop(query, None)
+        self.yt_results.pop((self.settings["online_source"], query), None)
         self._rebuild_top()
 
     def _youtube_more(self, query, button):
-        result = self.yt_results.get(query)
+        result = self.yt_results.get((self.settings["online_source"], query))
         if not result or not result.get("continuation"):
             return
         button.set_sensitive(False)

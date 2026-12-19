@@ -227,7 +227,7 @@ class ProfilePage:
             for track in results:
                 if track is None:
                     continue
-                if youtube.is_youtube(track):
+                if youtube.is_kept(track):
                     track = self.app.remember_youtube(track)
                 if track.path not in paths:
                     paths.append(track.path)

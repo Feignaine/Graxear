@@ -183,6 +183,9 @@ def wanted_from(app, song):
     title, artist = str(song.get("title") or ""), str(song.get("artist") or "")
     seconds = float(song.get("duration") or 0)
     found = app.track_by_path(song["path"]) if song.get("path") else None
+    if found is None and str(song.get("path") or "").startswith("audius:"):
+        from . import audius
+        found = audius.from_path(song["path"], title, artist, seconds)
     video_id = str(song.get("videoId") or "")
     if found is None and len(video_id) == 11:
         found = youtube.make(video_id, title, artist, str(song.get("album") or ""), 0, seconds,
@@ -194,7 +197,7 @@ def resolve_song(app, song):
     """Without going online: the same file, the YouTube song, or a song here with the same title and artist."""
     wanted = wanted_from(app, song)
     if wanted.found is not None:
-        return app.remember_youtube(wanted.found) if youtube.is_youtube(wanted.found) else wanted.found
+        return app.remember_youtube(wanted.found) if youtube.is_kept(wanted.found) else wanted.found
     title, artist = youtube.simplify(wanted.title), youtube.simplify(wanted.artist)
     if not title:
         return None
@@ -287,7 +290,7 @@ class Backup:
         if not app.youtube_recent:
             for song in data.get("recent") or []:
                 track = resolve_song(app, song)
-                if track is not None and youtube.is_youtube(track) and track not in app.youtube_recent:
+                if track is not None and youtube.is_kept(track) and track not in app.youtube_recent:
                     app.youtube_recent.append(track)
         missing = []
         for playlist in data.get("playlists") or []:
@@ -316,7 +319,7 @@ class Backup:
                 for track in tracks:
                     if track is None:
                         continue
-                    if youtube.is_youtube(track):
+                    if youtube.is_kept(track):
                         track = app.remember_youtube(track)
                     if track.path not in paths:
                         paths.append(track.path)

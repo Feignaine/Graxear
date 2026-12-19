@@ -79,12 +79,23 @@ class YouTubeTrack(Track):
 
     @staticmethod
     def from_dict(data):
+        from . import audius
+        kept = audius.from_path(str(data.get("id", "")), data.get("title", ""), data.get("artist", ""),
+                                float(data.get("duration") or 0), data.get("cover") or "")
+        if kept is not None:
+            return kept
         return make(str(data.get("id", "")), data.get("title", ""), data.get("artist", ""), data.get("album", ""),
                     int(data.get("year") or 0), float(data.get("duration") or 0), data.get("cover") or "")
 
 
 def is_youtube(track):
     return isinstance(track, YouTubeTrack)
+
+
+def is_kept(track):
+    """A song from an online catalog (YouTube Music or Audius), kept by Graxify rather than found in a folder."""
+    from .audius import AudiusTrack
+    return isinstance(track, (YouTubeTrack, AudiusTrack))
 
 
 def make(video_id, title, artist, album, year, seconds, cover):

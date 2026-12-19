@@ -392,7 +392,7 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         """The cover link, "" when there is none, or None while it is being looked up."""
         if not self.settings["discord_covers"]:
             return ""
-        if youtube.is_youtube(track):
+        if youtube.is_kept(track):
             return track.cover_url
         key = self._cover_key(track)
         if key in self.discord_covers:
@@ -1090,7 +1090,7 @@ class MainWindow(OfflinePage, ProfilePage, FriendsPage, JamPage, YouTubePage, Gt
         menu.append(Gtk.SeparatorMenuItem())
         if len(tracks) == 1:
             menu.append(menu_item(t("songRadio"), lambda: self.app.song_radio(tracks[0])))
-        if len(tracks) == 1 and not youtube.is_youtube(tracks[0]):
+        if len(tracks) == 1 and not youtube.is_kept(tracks[0]):
             track = tracks[0]
             album = self.app.library.album_of(track)
             menu.append(menu_item(t("goToAlbum"), lambda: self.open_album_of(track), sensitive=album is not None))
@@ -1113,7 +1113,7 @@ class MainWindow(OfflinePage, ProfilePage, FriendsPage, JamPage, YouTubePage, Gt
         menu.append(menu_item(t("playNext"), lambda: self.play_next(tracks)))
         menu.append(menu_item(t("addToQueue"), lambda: self.add_to_queue(tracks)))
         menu.append(menu_item(t("addToPlaylist"), submenu=self.playlist_submenu(tracks)))
-        if tracks and not youtube.is_youtube(tracks[0]):
+        if tracks and not youtube.is_kept(tracks[0]):
             menu.append(menu_item(t("openFolder"), lambda: open_location(tracks[0].folder)))
         if any(offline.can_save(track) for track in tracks):
             menu.append(menu_item(t("offSaveAll"), lambda: self.save_offline(tracks)))

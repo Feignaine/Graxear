@@ -259,6 +259,7 @@ class SelfTest:
         self.check("remove folder", len(app.library.tracks) == 0 and os.path.exists(mp3.path), "%d -> %d" % (before, len(app.library.tracks)))
         self.shot("15-empty")
         yield from self.youtube_steps()
+        yield from self.audius_steps()
         yield from self.import_steps()
         yield from self.history_steps()
         yield from self.friends_steps()
@@ -277,7 +278,7 @@ class SelfTest:
         win.search.set_text("raisa kali kedua")
         result = None
         for _ in range(150):
-            result = win.yt_results.get("raisa kali kedua")
+            result = win.yt_results.get(("youtube", "raisa kali kedua"))
             if result is not None and win.history[-1][0] == "youtube":
                 break
             yield 0.2
@@ -642,6 +643,48 @@ class SelfTest:
         self.check("backup: favorites come back", "youtube:dQw4w9WgXcQ" in app.settings.favorites, sorted(app.settings.favorites))
         shown = next((p for p in app.settings.playlists if p["name"] == blend["name"]), {})
         self.check("backup: shown playlists stay shown", shown.get("public") is True, shown)
+
+    def audius_steps(self):
+        """Audius, the second source on the YouTube Music page: search, play the stream, keep it in favorites."""
+        app, win, player = self.app, self.app.window, self.app.player
+        win.show_root("youtube")
+        win.set_online_source("audius")
+        win.search.set_text("lofi")
+        result = None
+        for _ in range(150):
+            result = win.yt_results.get(("audius", "lofi"))
+            if result is not None:
+                break
+            yield 0.2
+        tracks = (result or {}).get("tracks") or []
+        if result is not None and "error" in result:
+            print("SKIP  Audius: " + result["error"], flush=True)
+            win.set_online_source("youtube")
+            win.search.set_text("")
+            return
+        self.check("Audius search", len(tracks) >= 5 and all(t_.path.startswith("audius:") for t_ in tracks),
+                   [(t_.title, t_.artist) for t_ in tracks[:3]])
+        yield 1.5
+        self.shot("18b-audius-results")
+        if tracks:
+            win.play_tracks([tracks[0]], 0, False)
+            for _ in range(150):
+                if player.playing and player.position() > 1.0:
+                    break
+                yield 0.2
+            self.check("Audius song plays", player.current is tracks[0] and player.position() > 1.0,
+                       "%s at %.2f s" % (player.current.title if player.current else None, player.position()))
+            player.stop()
+            app.settings.toggle_favorite([tracks[0].path])
+            app.settings.save_now()
+            from .youtube import YouTubeTrack
+            kept = [d for d in app.settings["youtube_songs"] if d.get("id") == tracks[0].path]
+            again = YouTubeTrack.from_dict(kept[0]) if kept else None
+            self.check("Audius favorite kept", again is not None and again.path == tracks[0].path and again.uri.startswith("https://"), kept)
+            app.settings.toggle_favorite([tracks[0].path])
+        win.set_online_source("youtube")
+        win.search.set_text("")
+        yield 0.5
 
     def jam_steps(self):
         """Jam: start one on the real server, let a second player (a client in this process) join, add songs,

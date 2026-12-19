@@ -119,6 +119,7 @@ DEFAULTS = {
     "discord_app_id": "",
     "window": [1280, 800, False],
     "autoplay": True,
+    "online_source": "youtube",
     "youtube_songs": [],
     "youtube_recent": [],
     "jam_member": "",
