@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gabung ke Jam · Graxify</title>
 <meta name="description" content="Kamu diundang dengerin musik bareng di Graxify. Buka Graxify, pilih Jam, lalu masukkan kodenya.">
-<meta name="theme-color" content="#0d0a1a">
+<meta name="theme-color" content="#0e0c16">
 <meta property="og:title" content="Graxify Jam · dengerin bareng">
 <meta property="og:description" content="Satu lagu, detik yang sama. Buka Graxify, pilih Jam, lalu masukkan kodenya.">
 <meta property="og:image" content="https://graxify.my.id/og.png">
@@ -14,15 +14,15 @@
 <link rel="icon" href="../icon.png">
 <style>
   :root {
-    --night:#0d0a1a; --glass:#15111f; --glass-line:#221C33;
-    --text:#efebf8; --muted:#a39cc0; --dim:#766d91;
-    --lime:#b69af8; --lav:#9d7cf5; --pink:#f0a3b4;
+    --night:#0e0c16; --glass:#16141b; --glass-line:#25222D;
+    --text:#efebf8; --muted:#a29eb6; --dim:#77728a;
+    --lime:#afa2ec; --lav:#9a8cd8; --pink:#f0a3b4;
   }
   * { box-sizing:border-box; }
   body {
     margin:0; min-height:100vh; color:var(--text); line-height:1.6; -webkit-font-smoothing:antialiased;
     font-family:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,Roboto,sans-serif;
-    background:radial-gradient(600px 380px at 50% 0%, rgba(157,124,245,.18), transparent 70%), var(--night);
+    background:radial-gradient(600px 380px at 50% 0%, rgba(154,140,216,.18), transparent 70%), var(--night);
     display:flex; flex-direction:column; align-items:center;
   }
   a { color:var(--lime); }
@@ -35,13 +35,13 @@
   h1 { font-size:clamp(30px,6vw,44px); line-height:1.1; margin:14px 0 6px; }
   .lead { color:var(--muted); margin:0 0 22px; }
   .code-box { display:flex; flex-wrap:wrap; align-items:center; gap:14px; justify-content:space-between;
-    background:rgba(0,0,0,.25); border:1px dashed rgba(182,154,248,.45); border-radius:20px; padding:18px 22px; }
+    background:rgba(0,0,0,.25); border:1px dashed rgba(175,162,236,.45); border-radius:20px; padding:18px 22px; }
   .code-label { color:var(--dim); font-size:12px; font-weight:700; letter-spacing:.12em; }
   .code { font-size:clamp(38px,10vw,56px); font-weight:700; letter-spacing:.18em; color:var(--lime); line-height:1; }
-  button { font:inherit; cursor:pointer; border:0; border-radius:14px; padding:12px 18px; font-weight:700; background:var(--lime); color:#1a1330; transition:transform .15s; }
+  button { font:inherit; cursor:pointer; border:0; border-radius:14px; padding:12px 18px; font-weight:700; background:var(--lime); color:#1b1730; transition:transform .15s; }
   button:hover { transform:translateY(-2px); }
   .now { display:none; align-items:center; gap:14px; margin-top:18px; padding:14px; border-radius:18px; background:rgba(255,255,255,.04); }
-  .now img { width:58px; height:58px; border-radius:12px; object-fit:cover; background:#221C33; }
+  .now img { width:58px; height:58px; border-radius:12px; object-fit:cover; background:#25222D; }
   .now .t { font-weight:700; }
   .now .a { color:var(--muted); font-size:14px; }
   .eq { display:inline-flex; gap:3px; height:14px; align-items:flex-end; margin-right:6px; }
