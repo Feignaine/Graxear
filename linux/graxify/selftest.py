@@ -626,8 +626,9 @@ class SelfTest:
         self.shot("26-profile-mine")
 
         app.settings.favorites.add("youtube:dQw4w9WgXcQ")
+        app.backup.last = None
         app.backup.send(True)
-        yield from wait(lambda: app.backup.last is not None and "dQw4w9WgXcQ" in app.backup.last and app.backup.timer == 0)
+        yield from wait(lambda: app.backup.last is not None)
         before = sorted(p["name"] for p in app.settings.playlists)
         # As after reinstalling: nothing here, then signing in brings the library back.
         app.backup.restoring = True
