@@ -107,6 +107,7 @@ export async function handleAccounts(request, env, url, json) {
       return json({ photo: null });
     }
     if (path === "/me/backup" && method === "PUT") return json(await saveBackup(env, me, body));
+    if (path === "/me/sync" && method === "POST") return json(await syncLibrary(env, me, body));
     if (path === "/me/backup" && method === "GET") {
       const row = await env.DB.prepare("SELECT data, updated FROM backups WHERE user_id = ?").bind(me.id).first();
       return json(row ? { data: JSON.parse(row.data), updated: row.updated } : { data: null, updated: null });
@@ -383,6 +384,8 @@ function cleanSong(song) {
   const duration = Math.floor(Number(song.duration) || 0);
   if (duration > 0 && duration < 100000) out.duration = duration;
   if (/^[\w-]{11}$/.test(String(song.videoId || ""))) out.videoId = song.videoId;
+  // Songs from Audius and Jamendo are found again by their id on any device.
+  else if (/^(audius|jamendo):[\w-]{1,40}$/.test(String(song.path || ""))) out.path = song.path;
   return out;
 }
 
@@ -412,6 +415,124 @@ async function saveBackup(env, me, body) {
       .bind(me.id, p.id, p.name, JSON.stringify(p.songs), i)),
   ]);
   return { ok: true, updated: now, shared: shared.length };
+}
+
+// ── Sync: playlists and favorites follow you between devices ──
+// Each device sends what changed since its last sync (playlists with the time they changed, deleted playlists,
+// favorites added and removed); the newest change of each playlist wins. The answer is the merged library, which the
+// device then shows. Listening history and recently played are kept as sent, as in the backup.
+
+const DELETED_KEPT = 90 * 24 * 3600 * 1000;
+
+function songKey(song) {
+  if (!song || typeof song !== "object") return "";
+  if (song.videoId) return "v:" + song.videoId;
+  if (song.path) return "p:" + song.path;
+  return "t:" + String(song.artist || "").toLowerCase() + "|" + String(song.title || "").toLowerCase();
+}
+
+function syncSong(song) {
+  if (!song || typeof song !== "object") return null;
+  const out = cleanSong(song);
+  if (!out) return null;
+  // Your own files keep their path, so the device they are on finds them again.
+  const path = clean(song.path, 1000);
+  if (path && !out.videoId) out.path = path;
+  return out;
+}
+
+function syncSongs(list, limit) {
+  return (Array.isArray(list) ? list : []).map(syncSong).filter(Boolean).slice(0, limit);
+}
+
+async function syncLibrary(env, me, body) {
+  const row = await env.DB.prepare("SELECT data FROM backups WHERE user_id = ?").bind(me.id).first();
+  let doc = {};
+  try { doc = row ? JSON.parse(row.data) : {}; } catch (e) { doc = {}; }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc)) doc = {};
+  const playlists = (Array.isArray(doc.playlists) ? doc.playlists : []).filter((p) => p && typeof p === "object" && p.id);
+  const deleted = doc.deleted && typeof doc.deleted === "object" ? doc.deleted : {};
+  let favorites = Array.isArray(doc.favorites) ? doc.favorites : [];
+  const now = Date.now();
+  let changed = false;
+
+  // A device signing in for the first time: its playlists with the same name as one in the account are joined to it.
+  const adopt = body.first === true;
+  for (const item of Array.isArray(body.changed) ? body.changed.slice(0, 500) : []) {
+    if (!item || typeof item !== "object") continue;
+    const id = clean(item.id, 64);
+    const name = clean(item.name, 100);
+    if (!id || !name) continue;
+    const at = Math.min(Number(item.at) || now, now);
+    const songs = syncSongs(item.songs, 5000);
+    let index = playlists.findIndex((p) => p.id === id);
+    if (index < 0 && adopt) {
+      const same = playlists.findIndex((p) => String(p.name).toLowerCase() === name.toLowerCase());
+      if (same >= 0) {
+        const have = Array.isArray(playlists[same].songs) ? playlists[same].songs : [];
+        const keys = new Set(have.map(songKey));
+        playlists[same] = { ...playlists[same], songs: have.concat(songs.filter((s) => !keys.has(songKey(s)))),
+          public: playlists[same].public || item.public === true, modified: now };
+        changed = true;
+        continue;
+      }
+    }
+    if ((deleted[id] || 0) >= at) continue;
+    if (index >= 0 && (Number(playlists[index].modified) || 0) > at) continue;
+    const playlist = { id, name, public: item.public === true, songs, modified: at };
+    if (index >= 0) playlists[index] = playlist;
+    else playlists.push(playlist);
+    delete deleted[id];
+    changed = true;
+  }
+  for (const item of Array.isArray(body.deleted) ? body.deleted.slice(0, 500) : []) {
+    const id = clean(item && item.id, 64);
+    if (!id) continue;
+    const at = Math.min(Number(item.at) || now, now);
+    const index = playlists.findIndex((p) => p.id === id);
+    if (index >= 0 && (Number(playlists[index].modified) || 0) > at) continue;
+    if (index >= 0) playlists.splice(index, 1);
+    deleted[id] = Math.max(deleted[id] || 0, at);
+    changed = true;
+  }
+  for (const [id, at] of Object.entries(deleted)) if (now - at > DELETED_KEPT) delete deleted[id];
+
+  const fav = body.favorites && typeof body.favorites === "object" ? body.favorites : {};
+  const removed = new Set((Array.isArray(fav.removed) ? fav.removed : []).map(String));
+  if (removed.size) {
+    const before = favorites.length;
+    favorites = favorites.filter((s) => !removed.has(songKey(s)));
+    changed = changed || favorites.length !== before;
+  }
+  const have = new Set(favorites.map(songKey));
+  for (const song of syncSongs(fav.added, 2000)) {
+    const key = songKey(song);
+    if (have.has(key)) continue;
+    have.add(key);
+    favorites.unshift(song);
+    changed = true;
+  }
+  favorites = favorites.slice(0, 5000);
+
+  if (Array.isArray(body.recent)) {
+    const recent = syncSongs(body.recent, 100);
+    if (JSON.stringify(recent) !== JSON.stringify(doc.recent || [])) { doc.recent = recent; changed = true; }
+  }
+  if (Array.isArray(body.history)) {
+    const history = body.history.slice(0, 200);
+    if (JSON.stringify(history) !== JSON.stringify(doc.history || [])) { doc.history = history; changed = true; }
+  }
+
+  let version = Number(doc.syncVersion) || 0;
+  const updated = changed || !row ? now : Number(doc.syncUpdated) || now;
+  if (changed || !row) {
+    version += 1;
+    const next = { ...doc, version: 1, app: clean(body.app, 20) || doc.app || "", playlists, deleted, favorites,
+      syncVersion: version, syncUpdated: updated };
+    await saveBackup(env, me, { data: next });
+    doc = next;
+  }
+  return { version, updated, playlists, favorites, recent: Array.isArray(doc.recent) ? doc.recent : [] };
 }
 
 async function sharedList(env, userId) {

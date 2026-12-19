@@ -122,6 +122,37 @@ check(shown.data.playlists.length === 1 && shown.data.playlists[0].name === "Roa
 const opened = await call("GET", "/users/" + aliceHandle + "/playlists/p1", null, B);
 check(opened.data.songs.length === 2 && !JSON.stringify(opened.data).includes("/home/x.flac"), "a public playlist opens, without file paths", opened.data);
 check((await call("GET", "/users/" + aliceHandle + "/playlists/p2", null, B)).status === 404, "a private playlist does not");
+
+// Sync between two devices of the same account (the backup above is the starting library).
+const T = Date.now();
+const names = (r) => r.data.playlists.map((p) => p.name).join(",");
+let s1 = await call("POST", "/me/sync", { first: true, changed: [{ id: "local-1", name: "road TRIP", public: false, at: T, songs: [{ title: "Yellow", artist: "Coldplay", path: "/home/x.flac" }, { title: "Halo", artist: "Beyonce", videoId: "bnVUHWCynig" }] }] }, A);
+const road = s1.data.playlists && s1.data.playlists.find((p) => p.id === "p1");
+check(s1.status === 200 && s1.data.playlists.length === 2 && road && road.songs.length === 3 && road.public === true,
+  "first sync joins a playlist with the same name", s1.data);
+const v1 = s1.data.version;
+let s2 = await call("POST", "/me/sync", {}, A);
+check(s2.data.version === v1 && names(s2) === names(s1), "a sync without changes changes nothing", s2.data);
+s2 = await call("POST", "/me/sync", { changed: [{ id: "p3", name: "Gym", at: T + 1, songs: [{ title: "Stronger", artist: "Kanye West", videoId: "PsO6ZnUZI0g" }, { title: "Mine", artist: "Me", path: "audius:abc12" }] }] }, A);
+check(s2.data.version === v1 + 1 && names(s2) === "Road trip,Secret,Gym" && s2.data.playlists[2].songs[1].path === "audius:abc12", "a new playlist from device two", s2.data);
+let s3 = await call("POST", "/me/sync", { changed: [{ id: "p3", name: "Gym old", at: T - 5000, songs: [] }] }, A);
+check(s3.data.playlists[2].name === "Gym", "an older change loses", s3.data.playlists);
+s3 = await call("POST", "/me/sync", { changed: [{ id: "p3", name: "Gym 2", at: T + 2, songs: [] }] }, A);
+check(s3.data.playlists[2].name === "Gym 2" && s3.data.playlists[2].songs.length === 0, "a newer change wins", s3.data.playlists);
+s3 = await call("POST", "/me/sync", { deleted: [{ id: "p2", at: T + 3 }] }, A);
+check(names(s3) === "Road trip,Gym 2", "a deleted playlist goes away", s3.data);
+s3 = await call("POST", "/me/sync", { changed: [{ id: "p2", name: "Secret", at: T + 1, songs: [] }] }, A);
+check(names(s3) === "Road trip,Gym 2", "an edit older than the delete does not bring it back", s3.data);
+s3 = await call("POST", "/me/sync", { favorites: { added: [{ title: "Halo", artist: "Beyonce", videoId: "bnVUHWCynig" }, { title: "Monokrom", artist: "Tulus", videoId: "abcdefghijk" }], removed: [] } }, A);
+check(s3.data.favorites.length === 2 && s3.data.favorites[0].videoId === "bnVUHWCynig", "a favorite added once", s3.data.favorites);
+s3 = await call("POST", "/me/sync", { favorites: { added: [], removed: ["v:abcdefghijk"] }, recent: [{ title: "Halo", artist: "Beyonce", videoId: "bnVUHWCynig" }] }, A);
+check(s3.data.favorites.length === 1 && s3.data.recent.length === 1 && s3.data.recent[0].title === "Halo", "a favorite removed, recent saved", s3.data);
+const after = await call("GET", "/me/backup", null, A);
+check(after.data.data.playlists.length === 2 && after.data.data.favorites.length === 1, "the backup is the synced library", after.data.data);
+const shared = await call("GET", "/users/" + aliceHandle, null, B);
+check(shared.data.playlists.length === 1 && shared.data.playlists[0].count === 3, "the public playlist on the profile follows the sync", shared.data.playlists);
+check((await call("POST", "/me/sync", {}, B)).data.playlists.length === 0, "sync is per account");
+check((await call("POST", "/me/sync", {})).status === 401, "sync needs sign-in");
 check((await call("PUT", "/me/backup", { data: { blob: "x".repeat(1100 * 1024) } }, A)).status === 413, "a too large backup is refused");
 check((await call("DELETE", "/me/photo", null, A)).data.photo === null && (await fetch(base + "/photo/" + aliceHandle)).status === 404, "photo removed");
 
