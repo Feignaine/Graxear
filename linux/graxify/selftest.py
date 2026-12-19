@@ -682,9 +682,44 @@ class SelfTest:
             again = YouTubeTrack.from_dict(kept[0]) if kept else None
             self.check("Audius favorite kept", again is not None and again.path == tracks[0].path and again.uri.startswith("https://"), kept)
             app.settings.toggle_favorite([tracks[0].path])
+            yield from self.sleep_steps(tracks[:2])
         win.set_online_source("youtube")
         win.search.set_text("")
         yield 0.5
+
+    def sleep_steps(self, tracks):
+        """The sleep timer: pauses when the time is up, and at the end of a song."""
+        app, win, player = self.app, self.app.window, self.app.player
+        if len(tracks) < 2:
+            return
+        win.play_tracks(tracks, 0, False)
+        for _ in range(150):
+            if player.playing and player.position() > 0.5:
+                break
+            yield 0.2
+        app.sleep.start(5)
+        label = win.sleep_button.get_label()
+        self.check("sleep: button shows the time left", label.startswith("☾ 4:5") or label.startswith("☾ 5:00"), label)
+        yield 0.5
+        self.shot("18c-sleep-timer")
+        app.sleep.at = time.monotonic() + 3
+        for _ in range(60):
+            if not player.playing:
+                break
+            yield 0.2
+        self.check("sleep: paused when the time is up", not player.playing and player.current is tracks[0] and not app.sleep.active,
+                   (player.playing, win.sleep_button.get_label()))
+        player.play()
+        yield 1.0
+        app.sleep.start_at_end()
+        player.next()
+        for _ in range(60):
+            if not player.playing:
+                break
+            yield 0.2
+        self.check("sleep: paused when the song was over", not player.playing and player.current is tracks[1] and not app.sleep.active,
+                   (player.playing, player.current.title if player.current else None))
+        player.stop()
 
     def jam_steps(self):
         """Jam: start one on the real server, let a second player (a client in this process) join, add songs,
