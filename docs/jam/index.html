@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gabung ke Jam · Graxify</title>
+<meta name="description" content="Kamu diundang dengerin musik bareng di Graxify. Buka Graxify, pilih Jam, lalu masukkan kodenya.">
+<meta name="theme-color" content="#1a1530">
+<meta property="og:title" content="Ayo dengerin bareng di Graxify Jam 🎧">
+<meta property="og:description" content="Buka Graxify, pilih Jam, lalu masukkan kode undangannya.">
+<meta property="og:image" content="https://graxify.my.id/icon.png">
+<link rel="icon" href="../icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night:#120f22; --night2:#1d1736; --glass:rgba(255,255,255,.06); --glass-line:rgba(255,255,255,.12);
+    --text:#f4f1ff; --muted:#b9b2d6; --dim:#8a84a8;
+    --lime:#b7f36b; --lav:#b9a3f7; --pink:#ff9cc6;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; min-height:100vh; color:var(--text); font-family:"M PLUS Rounded 1c","Segoe UI",system-ui,sans-serif; line-height:1.6;
+    background:
+      radial-gradient(1000px 600px at 85% -10%, rgba(141,116,232,.35), transparent 60%),
+      radial-gradient(800px 500px at -10% 30%, rgba(255,156,198,.18), transparent 60%),
+      linear-gradient(180deg, var(--night) 0%, var(--night2) 60%, var(--night) 100%);
+    background-attachment:fixed; display:flex; flex-direction:column; align-items:center;
+  }
+  .halftone { position:fixed; inset:0; pointer-events:none; opacity:.07;
+    background-image:radial-gradient(#fff 1px, transparent 1.4px); background-size:18px 18px;
+    mask-image:linear-gradient(180deg, transparent, #000 30%, transparent 85%); -webkit-mask-image:linear-gradient(180deg, transparent, #000 30%, transparent 85%); }
+  a { color:var(--lime); }
+  nav { position:relative; width:100%; max-width:720px; padding:18px 24px; }
+  .brand { display:inline-flex; align-items:center; gap:10px; text-decoration:none; color:var(--text); font-weight:800; font-size:20px; }
+  .brand img { width:36px; height:36px; border-radius:10px; }
+  main { position:relative; width:100%; max-width:720px; padding:10px 24px 40px; }
+  .card { background:var(--glass); border:1px solid var(--glass-line); border-radius:26px; padding:30px; backdrop-filter:blur(10px); }
+  .kicker { display:inline-block; padding:5px 13px; border-radius:999px; background:rgba(255,156,198,.12); border:1px solid rgba(255,156,198,.3); color:var(--pink); font-weight:700; font-size:13px; }
+  h1 { font-size:clamp(30px,6vw,44px); line-height:1.1; margin:14px 0 6px; }
+  .lead { color:var(--muted); margin:0 0 22px; }
+  .code-box { display:flex; flex-wrap:wrap; align-items:center; gap:14px; justify-content:space-between;
+    background:rgba(0,0,0,.25); border:1px dashed rgba(183,243,107,.45); border-radius:20px; padding:18px 22px; }
+  .code-label { color:var(--dim); font-size:12px; font-weight:800; letter-spacing:.12em; }
+  .code { font-size:clamp(38px,10vw,56px); font-weight:800; letter-spacing:.18em; color:var(--lime); line-height:1; }
+  button { font:inherit; cursor:pointer; border:0; border-radius:14px; padding:12px 18px; font-weight:800; background:var(--lime); color:#1a2a08; transition:transform .15s; }
+  button:hover { transform:translateY(-2px); }
+  .now { display:none; align-items:center; gap:14px; margin-top:18px; padding:14px; border-radius:18px; background:rgba(255,255,255,.04); }
+  .now img { width:58px; height:58px; border-radius:12px; object-fit:cover; background:#2a2346; }
+  .now .t { font-weight:800; }
+  .now .a { color:var(--muted); font-size:14px; }
+  .eq { display:inline-flex; gap:3px; height:14px; align-items:flex-end; margin-right:6px; }
+  .eq i { width:3px; background:var(--lime); border-radius:2px; animation:eq 1s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay:.2s } .eq i:nth-child(3) { animation-delay:.4s }
+  @keyframes eq { 0%,100% { height:4px } 50% { height:14px } }
+  .status { margin-top:14px; color:var(--muted); font-size:14px; }
+  .status.bad { color:var(--pink); }
+  ol { margin:22px 0 0; padding-left:22px; color:var(--muted); }
+  ol li { margin:6px 0; }
+  ol b { color:var(--text); }
+  .downloads { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-top:24px; }
+  .dl { display:block; text-decoration:none; color:var(--text); padding:14px 16px; border-radius:16px; background:rgba(255,255,255,.05); border:1px solid var(--glass-line); font-weight:700; transition:border-color .2s, transform .15s; }
+  .dl:hover { border-color:var(--lime); transform:translateY(-2px); }
+  .dl small { display:block; color:var(--dim); font-weight:500; }
+  footer { position:relative; color:var(--dim); font-size:13px; padding:10px 24px 30px; text-align:center; }
+  @media (prefers-reduced-motion: reduce) { .eq i { animation:none; height:10px; } button, .dl { transition:none; } }
+</style>
+</head>
+<body>
+<div class="halftone"></div>
+<nav><a class="brand" href="../"><img src="../icon.png" alt="">Graxify</a></nav>
+<main>
+  <div class="card">
+    <span class="kicker">🎧 Jam · dengar bareng</span>
+    <h1 id="title">Kamu diundang ke Jam!</h1>
+    <p class="lead" id="lead">Dengerin musik bareng teman di detik yang sama. Semua bisa menambah lagu ke satu antrean.</p>
+    <div class="code-box">
+      <div>
+        <div class="code-label">KODE JAM</div>
+        <div class="code" id="code">——————</div>
+      </div>
+      <button id="copy" type="button">Salin kode</button>
+    </div>
+    <div class="now" id="now">
+      <img id="cover" alt="">
+      <div>
+        <div class="a"><span class="eq"><i></i><i></i><i></i></span>Sedang diputar</div>
+        <div class="t" id="song"></div>
+        <div class="a" id="artist"></div>
+      </div>
+    </div>
+    <div class="status" id="status"></div>
+    <ol>
+      <li>Buka <b>Graxify</b> (belum punya? download di bawah).</li>
+      <li>Pilih <b>Jam</b>: di Windows dan Linux ada di menu kiri, di Android di tab paling kanan.</li>
+      <li>Isi namamu, tempel <b>kode</b> atau link ini di kolom gabung, lalu tekan <b>Gabung</b>.</li>
+    </ol>
+    <div class="downloads">
+      <a class="dl" href="../#download"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-1px;margin-right:4px"><path fill="#7fc8ff" d="M0 2.2 6.5 1.3v6.3H0zM7.3 1.2 16 0v7.6H7.3zM0 8.4h6.5v6.3L0 13.8zM7.3 8.4H16V16l-8.7-1.2z"/></svg>Windows<small>installer atau portable</small></a>
+      <a class="dl" href="../#download">🤖 Android<small>APK</small></a>
+      <a class="dl" href="../#download">🐧 Linux<small>.deb · .rpm · .tar.gz</small></a>
+    </div>
+  </div>
+</main>
+<footer>Lagu diputar dari YouTube Music di perangkat masing-masing · <a href="../">graxify.my.id</a></footer>
+<script>
+  const SERVER = "https://graxify-jam.siegcles.workers.dev";
+  const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const raw = (new URLSearchParams(location.search).get("c") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const code = raw.length === 6 && [...raw].every(c => ALPHABET.includes(c)) ? raw : null;
+  const $ = id => document.getElementById(id);
+  const status = (text, bad) => { $("status").textContent = text; $("status").className = "status" + (bad ? " bad" : ""); };
+
+  if (!code) {
+    $("title").textContent = "Link Jam tidak lengkap";
+    $("lead").textContent = "Kodenya tidak ada di link ini. Minta link atau kode 6 huruf ke temanmu.";
+    $("copy").style.display = "none";
+  } else {
+    $("code").textContent = code;
+    document.title = "Gabung ke Jam " + code + " · Graxify";
+    $("copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(code); $("copy").textContent = "Tersalin ✓"; }
+      catch (e) { $("copy").textContent = code; }
+      setTimeout(() => { $("copy").textContent = "Salin kode"; }, 2000);
+    };
+    fetch(SERVER + "/jam/" + code).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(info => {
+      const host = info.host || "Temanmu";
+      $("title").textContent = host + " mengajakmu ke Jam!";
+      status(info.members === 1 ? "1 orang sedang di Jam ini." : info.members + " orang sedang di Jam ini.");
+      const song = info.nowPlaying;
+      if (song && song.title) {
+        $("song").textContent = song.title;
+        $("artist").textContent = song.artist || "";
+        if (song.cover && /^https:\/\//.test(song.cover)) $("cover").src = song.cover; else $("cover").style.display = "none";
+        $("now").style.display = "flex";
+      }
+    }).catch(problem => {
+      if (problem === 404) status("Jam ini sudah berakhir atau kodenya salah. Minta kode baru ke temanmu.", true);
+      else status("Info Jam belum bisa dimuat, tapi kodenya tetap bisa dipakai di Graxify.");
+    });
+  }
+</script>
+</body>
+</html>

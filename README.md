@@ -71,9 +71,27 @@ YouTube Music is on **Windows**, **Linux** and **Android**; the music server and
 - **Smart autoplay** (1.4.0): when the last song in the queue starts, similar songs from YouTube Music are added after it, so the music keeps going without searching song by song. It also works after your own songs (the song is looked up on YouTube Music first). It can be turned off in *Settings*, and it does nothing while repeat is on.
 - **Import playlists** from Spotify, YouTube / YouTube Music and Apple Music: paste the link of a public playlist or album (Windows: the **+** next to *Playlists*; Linux: the open button there; Android: *Playlists* tab). Each song is matched to one you already have, or else found on YouTube Music, and you get a normal Graxify playlist. Spotify links give the first 100 songs; for longer playlists, export a CSV with TuneMyMusic or Exportify (or write a text file of `Artist - Title` lines) and import the file instead.
 - **Synced lyrics on Windows** (**Lyrics** button next to EQ, or Ctrl+L): the current line lights up and stays in the middle while the song plays, and clicking a line jumps there. Lyrics come from an `.lrc` file with the same name next to the song, from the tags of a FLAC file, or from [lrclib.net](https://lrclib.net) (only the title, artist, album and length are sent; this can be turned off in *Settings*). If the timing is off, nudge it with −0.5 s / +0.5 s; this is remembered per song.
-- Songs are **streamed only**; Graxify does not download songs from YouTube.
-- Android uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe; Windows and Linux talk to YouTube Music the same way with their own code. On Linux the audio is Opus, which GStreamer plays without extra plugins. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxify update is needed.
+- Songs are streamed. *Download* (below) keeps a copy for offline listening inside Graxify only; it never saves YouTube songs as music files.
+- Android uses [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the library behind NewPipe; when YouTube refuses it, Android falls back to the same client the Windows and Linux versions use with their own code. On Linux the audio is Opus, which GStreamer plays without extra plugins. It is not an official YouTube app; YouTube can change or block this at any time (for example asking to confirm you are not a bot), and then a Graxify update is needed.
 - YouTube sees the songs you search and play, as with any YouTube app. Graxify itself sends nothing anywhere else.
+- **Audius** (1.6.0): the *YouTube Music* page (the *Online* tab on Android) can also search [Audius](https://audius.co), a free platform where artists upload their own music. Songs play in full, with no account, and can go to favorites and playlists like YouTube songs.
+
+## Jam, friends and offline listening
+
+These are in the Windows, Linux and Android versions.
+
+**Jam: listen together.** Start a Jam (*Jam* in the sidebar on Windows and Linux, the *Jam* tab on Android) and share the code or the invite link `https://graxify.my.id/jam/?c=CODE`. Friends who join hear the same song at the same moment, on any of the three apps. Everyone can add songs to the shared queue. Pause, seek and skip are shared too, unless the host turns guest control off. Each player streams the audio itself (YouTube Music songs work best, because everyone can play them). The Jam server only keeps the queue and the time in step, and a Jam nobody is in is deleted after 6 hours.
+
+**Account, friends and Blend.** On the *Friends* page, sign in with your email address: Graxify sends a 6-digit code, so there is no password. Then:
+- Find people by name or @handle and follow them. People who follow each other are *mutuals*.
+- **Blend** with a mutual makes a playlist that mixes your taste and theirs: songs you both like first, then turns. Your taste is your most played songs, favorites and recently played, and only mutuals see it, through a Blend.
+- **Profile:** a photo, your followers and the people you follow (you can hide both), and the playlists you choose to show. Others can open those playlists and save them.
+- **Backup:** your playlists, favorites and listening history are kept with your account. After reinstalling Graxify, or on a new device, sign in and they come back. Your followers and the people you follow are always kept on the server.
+- Your email is only used to sign in and is never shown to anyone. *Delete account* removes everything from the server.
+
+**Sleep timer.** The moon button (☾ next to *Lyrics* on Windows and Linux, at the top of the player on Android) pauses the music after 5 minutes to 2 hours, fading it out over the last 15 seconds, or at the end of the current song. On Android it keeps working with the app closed.
+
+**Offline listening.** *Download* on a song, album or playlist (YouTube Music, and on Windows and Android also your music server) keeps it for playing without internet. The songs are listed on the *Downloads* page and can be removed there. Downloads are stored privately inside Graxify (scrambled on Windows and Linux), so they only play in Graxify and are not music files you can copy elsewhere.
 
 ## Discord "Listening to" card
 
