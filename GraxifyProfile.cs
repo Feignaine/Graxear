@@ -484,6 +484,8 @@ internal sealed partial class PlayerWindow
         Track known = null;
         string path = Web.Text(song, "path");
         if (path.Length > 0) trackByPath.TryGetValue(path, out known);
+        if (known == null && path.StartsWith(Track.AudiusPrefix, StringComparison.Ordinal))
+            known = Audius.Make(path.Substring(Track.AudiusPrefix.Length), title, artist, Web.Int(song, "duration"), null);
         if (known == null && id.Length == 11)
             known = YouTubeMusic.Make(id, title, artist, Web.Text(song, "album"), 0, Web.Int(song, "duration"), "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg");
         return new WantedSong { Title = title, Artist = artist, Seconds = Web.Int(song, "duration"), Found = known };

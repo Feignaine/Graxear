@@ -308,12 +308,14 @@ internal static class YouTubeMusic
 
     public static YouTubeSong Save(Track track)
     {
-        return new YouTubeSong { Id = IdOf(track), Title = track.Title, Artist = track.ArtistMissing ? "" : track.Artist,
+        return new YouTubeSong { Id = track.IsAudius ? track.Path : IdOf(track), Title = track.Title, Artist = track.ArtistMissing ? "" : track.Artist,
             Album = track.AlbumMissing ? "" : track.Album, Year = track.Year, Seconds = track.DurationSeconds, Cover = track.CoverId };
     }
 
     public static Track Load(YouTubeSong song)
     {
+        if (song.Id.StartsWith(Track.AudiusPrefix, StringComparison.Ordinal))
+            return Audius.Make(song.Id.Substring(Track.AudiusPrefix.Length), song.Title, song.Artist, song.Seconds, song.Cover);
         return Make(song.Id, song.Title, song.Artist, song.Album, song.Year, song.Seconds, song.Cover);
     }
 
@@ -626,6 +628,7 @@ internal sealed partial class PlayerWindow
     private void LoadYouTubeState()
     {
         autoplay = savedState.Autoplay ?? true;
+        onlineSource = savedState.OnlineSource == "audius" ? "audius" : "youtube";
         lyricsOnline = savedState.LyricsOnline ?? true;
         LoadJamState();
         LoadTrayState(savedState);
@@ -638,7 +641,7 @@ internal sealed partial class PlayerWindow
             foreach (string id in savedState.YouTubeRecent)
             {
                 Track track;
-                if (id != null && youTubeTracks.TryGetValue(Track.YouTubePrefix + id, out track) && !recentYouTube.Contains(track)) recentYouTube.Add(track);
+                if (id != null && youTubeTracks.TryGetValue(id.StartsWith(Track.AudiusPrefix, StringComparison.Ordinal) ? id : Track.YouTubePrefix + id, out track) && !recentYouTube.Contains(track)) recentYouTube.Add(track);
             }
         }
         youTubeTimer.Interval = TimeSpan.FromMilliseconds(500);
@@ -653,12 +656,13 @@ internal sealed partial class PlayerWindow
     private void SaveYouTubeState(PlayerState state)
     {
         state.Autoplay = autoplay;
+        state.OnlineSource = onlineSource;
         state.LyricsOnline = lyricsOnline;
         SaveJamState(state);
         SaveTrayState(state);
         SaveAccountState(state);
-        HashSet<string> used = new HashSet<string>(favorites.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
-        foreach (PlaylistData playlist in playlists) used.UnionWith(playlist.Paths.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
+        HashSet<string> used = new HashSet<string>(favorites.Where(IsKeptPath));
+        foreach (PlaylistData playlist in playlists) used.UnionWith(playlist.Paths.Where(IsKeptPath));
         used.UnionWith(OfflineStore.Saved().Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (Track track in recentYouTube)
         {
@@ -666,7 +670,7 @@ internal sealed partial class PlayerWindow
             if (!youTubeTracks.ContainsKey(track.Path)) youTubeTracks[track.Path] = track;
         }
         state.YouTubeSongs = youTubeTracks.Values.Where(track => used.Contains(track.Path)).Select(YouTubeMusic.Save).ToList();
-        state.YouTubeRecent = recentYouTube.Select(YouTubeMusic.IdOf).ToList();
+        state.YouTubeRecent = recentYouTube.Select(KeptId).ToList();
     }
 
     // The one Track for this song; songs from YouTube can be put in playlists and favorites like any other.
@@ -863,6 +867,7 @@ internal sealed partial class PlayerWindow
         smart.ToolTip = T("autoplayTip");
         smart.Click += delegate { ToggleAutoplay(); };
         youTubeHeader.Children.Add(smart);
+        if (youTubeRadioSeed == null) AddOnlineSourceButtons();
     }
 
     private void RefreshYouTube()
@@ -878,7 +883,7 @@ internal sealed partial class PlayerWindow
 
     private string YouTubeKey()
     {
-        return youTubeRadioSeed != null ? "radio\n" + youTubeRadioSeed.Path : "search\n" + searchBox.Text.Trim();
+        return youTubeRadioSeed != null ? "radio\n" + youTubeRadioSeed.Path : "search\n" + onlineSource + "\n" + searchBox.Text.Trim();
     }
 
     private void LoadYouTube(bool force)
@@ -906,7 +911,8 @@ internal sealed partial class PlayerWindow
         youTubeList.ItemsSource = null;
         youTubeProblem = "loading";
         UpdateYouTubeNote();
-        RunInBackground(delegate { return YouTubeMusic.Search(query); },
+        bool audius = SearchesAudius;
+        RunInBackground(delegate { return audius ? Audius.Search(query) : YouTubeMusic.Search(query); },
             delegate(YouTubePage page)
             {
                 if (request != youTubeRequest) return;
@@ -979,7 +985,7 @@ internal sealed partial class PlayerWindow
             : youTubeItems.Count > 0 ? ""
             : T(searchBox.Text.Trim().Length == 0 && youTubeRadioSeed == null ? "ytNoRecent" : "noResultsTitle");
         youTubeRetryButton.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
-        if (IsYouTubeMode) librarySummary.Text = T("ytCredit");
+        if (IsYouTubeMode) librarySummary.Text = T(SearchesAudius ? "audiusCredit" : "ytCredit");
     }
 
     private void MarkPlayingYouTube()

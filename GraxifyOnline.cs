@@ -311,7 +311,7 @@ internal static class OnlineArt
         if (track.IsRadio) return ReadLogo(track.LogoUrl);
         if (String.IsNullOrEmpty(track.CoverId)) return null;
         ServerConfig config = ServerConfig.Current;
-        if (track.IsYouTube) config = null;
+        if (track.IsYouTube || track.IsAudius) config = null;
         else if (config == null) return null;
         string name;
         using (MD5 md5 = MD5.Create())
@@ -960,6 +960,7 @@ internal static class OnlineAudio
         // Saved for offline listening: plays from this PC, with or without internet.
         if (OfflineStore.Has(track.Path)) return OfflineStore.Open(segment);
         if (track.IsYouTube) return OpenYouTube(segment);
+        if (track.IsAudius) return OpenAudius(segment);
         ServerConfig config = ServerConfig.Current;
         if (config == null) throw new InvalidOperationException("No music server is connected.");
         // The original file whenever Windows can play it; other formats are converted by the server.
@@ -981,6 +982,27 @@ internal static class OnlineAudio
                 settings.RequestFloatOutput = true;
                 reader = new StreamMediaFoundationReader(download, settings);
             }
+            segment.Reader = reader;
+            segment.Samples = reader.ToSampleProvider();
+            segment.Download = download;
+            return segment;
+        }
+        catch
+        {
+            download.Dispose();
+            throw;
+        }
+    }
+
+    // An Audius song: MP3 from the link Audius gives for streaming (it forwards to one of its servers).
+    private static TrackSegment OpenAudius(TrackSegment segment)
+    {
+        StreamDownload download = new StreamDownload(Audius.StreamUrl(Audius.IdOf(segment.Track)));
+        try
+        {
+            MediaFoundationReader.MediaFoundationReaderSettings settings = new MediaFoundationReader.MediaFoundationReaderSettings();
+            settings.RequestFloatOutput = true;
+            WaveStream reader = new StreamMediaFoundationReader(download, settings);
             segment.Reader = reader;
             segment.Samples = reader.ToSampleProvider();
             segment.Download = download;
@@ -1931,6 +1953,8 @@ internal static class OnlineTexts
         { "ytError", "Could not reach YouTube Music." },
         { "ytBlocked", "YouTube wants to check that you are not a bot on this network. Try again later or on another network." },
         { "ytCredit", "Streaming from YouTube Music. Nothing is downloaded." },
+        { "audiusCredit", "Songs from Audius, where artists share their music for free." },
+        { "audiusTip", "Audius: free, full songs uploaded by the artists themselves" },
         { "ytSongRadio", "Song radio" }, { "ytRadioOf", "Song radio · {0}" }, { "ytRadioLoading", "Finding similar songs…" },
         { "ytRadioEmpty", "No similar songs found." }, { "ytCloseRadio", "Close radio" },
         { "ytFavorite", "Add to favorites" }, { "ytUnfavorite", "Remove from favorites" },
@@ -1976,6 +2000,8 @@ internal static class OnlineTexts
         { "ytError", "YouTube Music tidak bisa dihubungi." },
         { "ytBlocked", "YouTube ingin memastikan kamu bukan bot di jaringan ini. Coba lagi nanti atau pakai jaringan lain." },
         { "ytCredit", "Streaming dari YouTube Music. Tidak ada yang diunduh." },
+        { "audiusCredit", "Lagu dari Audius, tempat artis membagikan musiknya gratis." },
+        { "audiusTip", "Audius: lagu penuh gratis yang diunggah sendiri oleh artisnya" },
         { "ytSongRadio", "Radio lagu" }, { "ytRadioOf", "Radio lagu · {0}" }, { "ytRadioLoading", "Mencari lagu yang mirip…" },
         { "ytRadioEmpty", "Tidak ada lagu mirip yang ditemukan." }, { "ytCloseRadio", "Tutup radio" },
         { "ytFavorite", "Tambah ke favorit" }, { "ytUnfavorite", "Hapus dari favorit" },

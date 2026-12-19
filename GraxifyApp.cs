@@ -151,6 +151,7 @@ internal sealed class PlayerState
     [DataMember] public List<YouTubeSong> YouTubeSongs { get; set; }
     [DataMember] public List<string> YouTubeRecent { get; set; }
     [DataMember] public bool? Autoplay { get; set; }
+    [DataMember] public string OnlineSource { get; set; }
     [DataMember] public bool? LyricsOnline { get; set; }
     [DataMember] public string JamMember { get; set; }
     [DataMember] public string JamName { get; set; }
@@ -224,6 +225,7 @@ internal sealed class Track : INotifyPropertyChanged
     public const string ServerPrefix = "subsonic:";
     public const string RadioPrefix = "radio:";
     public const string YouTubePrefix = "youtube:";
+    public const string AudiusPrefix = "audius:";
     public string CoverId { get; set; }
     public string StreamUrl { get; set; }
     public string LogoUrl { get; set; }
@@ -231,7 +233,8 @@ internal sealed class Track : INotifyPropertyChanged
     public bool IsServer { get { return Path != null && Path.StartsWith(ServerPrefix, StringComparison.Ordinal); } }
     public bool IsRadio { get { return Path != null && Path.StartsWith(RadioPrefix, StringComparison.Ordinal); } }
     public bool IsYouTube { get { return Path != null && Path.StartsWith(YouTubePrefix, StringComparison.Ordinal); } }
-    public bool IsOnline { get { return IsServer || IsRadio || IsYouTube; } }
+    public bool IsAudius { get { return Path != null && Path.StartsWith(AudiusPrefix, StringComparison.Ordinal); } }
+    public bool IsOnline { get { return IsServer || IsRadio || IsYouTube || IsAudius; } }
 
     public void CopyTagsFrom(Track other)
     {
@@ -267,7 +270,7 @@ internal sealed class Track : INotifyPropertyChanged
     public string AlbumKey
     {
         // An album that is both on this PC and on the server stays two albums, so no song shows up twice in one.
-        get { return (AlbumArtist ?? "") + "\u0001" + (Album ?? "") + (IsServer ? "\u0001server" : IsYouTube ? "\u0001youtube" : ""); }
+        get { return (AlbumArtist ?? "") + "\u0001" + (Album ?? "") + (IsServer ? "\u0001server" : IsYouTube || IsAudius ? "\u0001youtube" : ""); }
     }
 
     public string YearText { get { return Year > 0 ? Year.ToString(CultureInfo.InvariantCulture) : ""; } }
@@ -276,7 +279,7 @@ internal sealed class Track : INotifyPropertyChanged
 
     public string FormatShort
     {
-        get { return (OfflineStore.Has(Path) ? "⤓ " : "") + (IsServer ? "☁ " : IsYouTube ? "▶ " : "") + FormatText; }
+        get { return (OfflineStore.Has(Path) ? "⤓ " : "") + (IsServer ? "☁ " : IsYouTube || IsAudius ? "▶ " : "") + FormatText; }
     }
 
     private string FormatText
@@ -7453,7 +7456,7 @@ internal sealed partial class PlayerWindow : Window
     private void LoadCover(Track track)
     {
         coverTrack = track;
-        string key = track.AlbumKey + "\u0002" + (track.IsRadio ? track.Path : track.IsServer || track.IsYouTube ? track.CoverId : System.IO.Path.GetDirectoryName(track.Path));
+        string key = track.AlbumKey + "\u0002" + (track.IsRadio ? track.Path : track.IsServer || track.IsYouTube || track.IsAudius ? track.CoverId : System.IO.Path.GetDirectoryName(track.Path));
         BitmapSource cached;
         if (coverCache.TryGetValue(key, out cached))
         {
