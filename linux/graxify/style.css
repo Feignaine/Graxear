@@ -607,3 +607,28 @@ switch:checked slider {
 .gx-error, .gx-error label {
   color: #e8a0a0;
 }
+
+/* Home */
+button.gx-tile {
+    background-color: @gx_card;
+    border-radius: 8px;
+    padding: 0;
+}
+button.gx-tile:hover {
+    background-color: #26223a;
+}
+.gx-tile-title {
+    font-weight: bold;
+    padding-right: 10px;
+}
+button.gx-shelf-card {
+    border-radius: 10px;
+    padding: 8px;
+}
+button.gx-shelf-card:hover {
+    background-color: #1c1a24;
+}
+.gx-card-title {
+    font-weight: bold;
+    margin-top: 6px;
+}

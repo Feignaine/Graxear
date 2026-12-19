@@ -35,6 +35,8 @@ from .profile_ui import ProfilePage  # noqa: E402
 from .sleep import SleepButton, SleepTimer  # noqa: E402
 from .offline_ui import OfflinePage  # noqa: E402
 from .account import Account, Backup  # noqa: E402
+from .foryou import HomePage, Listening, PlayLog, quality_badge  # noqa: E402
+from .social import Social, is_collab  # noqa: E402
 from .mpris import Mpris  # noqa: E402
 from .online import RECENT_LIMIT, YouTubeApp, YouTubePage, describe_error  # noqa: E402
 from . import history, imports, offline, youtube  # noqa: E402
@@ -46,7 +48,7 @@ from .views import (CoverGrid, SongTable, album_label, artist_label, collection_
                     empty_state, icon_button, label, menu_item, page_header, placeholder, popup, text_button)
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOTS = ("albums", "artists", "songs", "favorites", "downloads", "youtube", "jam", "friends", "queue")
+ROOTS = ("home", "albums", "artists", "songs", "favorites", "downloads", "youtube", "jam", "friends", "queue")
 
 
 def asset_icon(size):
@@ -105,11 +107,15 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         texts.set_language(self.settings["language"])
         self.start_youtube()
         self.backup = Backup(self)
+        self.plays = PlayLog(self.paths.data)
+        self.social = Social(self)
         save_youtube = self.settings.before_save
 
         def before_save():
             save_youtube()
             self.backup.soon()
+            if not self.backup.restoring:
+                self.social.push_all()
         self.settings.before_save = before_save
         if self.account.signed_in:
             GLib.timeout_add_seconds(10, lambda: self.backup.send(False) and False)
@@ -128,6 +134,7 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         self.player.connect("error", self._player_error)
         self.jam = JamSession(self)
         self.sleep = SleepTimer(self)
+        self.listening = Listening(self)
         self.apply_tray()
         folders = self.settings["folders"]
         cached = [track for track in load_cache(self.paths.library).values()
@@ -185,6 +192,7 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         if self.window is not None:
             self.window.remember_size()
         self.jam.shutdown()
+        self.listening.flush()
         if self.tray is not None:
             self.tray.close()
         self.settings.save_now()
@@ -569,7 +577,7 @@ def register_discord_launch(app_id):
 
 # ───────────────────────────── Main window ─────────────────────────────
 
-class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
+class MainWindow(HomePage, SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Graxify")
         self.app = app
@@ -578,6 +586,7 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
         self.init_friends()
         self.init_profile()
         self.init_offline()
+        self.init_home()
         self.settings = app.settings
         self.player = app.player
         self.covers = app.covers
@@ -633,10 +642,9 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
         self.connect("delete-event", lambda *_: self.remember_size() or False)
         self.connect("destroy", self._destroyed)
         self.tick_id = GLib.timeout_add(250, self._tick)
-        view = self.settings["view"]
         self.show_all()
         self.toast_revealer.set_reveal_child(False)
-        self.show_root(view if view in ROOTS[:3] else "albums")
+        self.show_root("home")
         self.update_playerbar()
         self.show_volume(self.settings["volume"])
         self.update_eq_button()
@@ -680,6 +688,7 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
         self.nav.get_style_context().add_class("gx-nav")
         self.nav.set_selection_mode(Gtk.SelectionMode.SINGLE)
         for key, icon_name, text in (
+            ("home", "go-home-symbolic", t("fyHome")),
             ("albums", "media-optical-symbolic", t("albums")),
             ("artists", "system-users-symbolic", t("artists")),
             ("songs", "audio-x-generic-symbolic", t("songs")),
@@ -729,7 +738,9 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
             child.destroy()
         playlists = self.settings.playlists
         for playlist in playlists:
-            self.playlist_list.add(self._nav_row("playlist:" + playlist["id"], "view-list-bullet-symbolic", playlist["name"]))
+            self.playlist_list.add(self._nav_row("playlist:" + playlist["id"],
+                                                 "system-users-symbolic" if is_collab(playlist) else "view-list-bullet-symbolic",
+                                                 playlist["name"]))
         if not playlists:
             row = Gtk.ListBoxRow()
             row.key = "none"
@@ -966,6 +977,8 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
 
     def _root_page(self, key):
         library = self.app.library
+        if key == "home":
+            return self._home_page()
         if key == "queue" and not self.app.jam.active:
             return self._queue_page()
         if key == "youtube":
@@ -1054,15 +1067,31 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
         if playlist is None:
             return None
         tracks = self.playlist_tracks(playlist)
-        buttons = (self._play_buttons(tracks) if tracks else []) + [
-            text_button(t("rename"), lambda: self.rename_playlist(playlist_id), None, "document-edit-symbolic"),
+        social = self.app.social
+        collab = is_collab(playlist)
+        buttons = (self._play_buttons(tracks) if tracks else [])
+        if collab:
+            invite = text_button(t("soInvite"), lambda: None, None, "contact-new-symbolic")
+            invite.connect("clicked", lambda button: self.invite_menu(playlist_id, button))
+            buttons.append(invite)
+        elif self.app.account.signed_in:
+            buttons.append(text_button(t("soMake"), lambda: self.make_collaborative(playlist_id), None, "system-users-symbolic"))
+        if social.owns(playlist_id):
+            buttons.append(text_button(t("rename"), lambda: self.rename_playlist(playlist_id), None, "document-edit-symbolic"))
+        buttons += [
             icon_button("document-save-symbolic", t("exportPlaylist"), lambda: self.export_playlist(playlist_id)),
-            icon_button("user-trash-symbolic", t("deletePlaylist"), lambda: self.delete_playlist(playlist_id)),
+            icon_button("user-trash-symbolic", t("deletePlaylist") if social.owns(playlist_id) else t("soLeave"),
+                        lambda: self.delete_playlist(playlist_id)),
         ]
         missing = len(playlist["paths"]) - len(tracks)
         detail = collection_detail(tracks) if tracks else tf("songCount", 0)
         if missing > 0:
             detail += " · " + tf("missingSongs", missing)
+        view = social.view(playlist_id) if collab else None
+        if view is not None:
+            names = [t("prYou") if m.get("handle") == self.app.account.handle else (m.get("name") or "@" + m.get("handle", ""))
+                     for m in view.get("members") or []]
+            detail += "\n" + tf("soWith", ", ".join(names)) + "  ·  " + tf("soBy", view.get("owner") or "")
         header = page_header(self, tracks[0] if tracks else None, t("playlistKicker"), playlist["name"], None, None, detail, buttons)
         if not tracks:
             return self._page(header, empty_state("view-list-bullet-symbolic", t("emptyPlaylistTitle"), t("emptyPlaylist")))
@@ -1257,6 +1286,8 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
         if name is None:
             return
         self.settings.rename_playlist(playlist_id, name)
+        if is_collab(playlist):
+            self.app.social.rename(playlist_id, name, lambda error: self.toast(self._account_error(error)))
         self.refresh_playlists()
         top = self.history[-1] if self.history else None
         if top is not None and top[0] == ("playlist", playlist_id):
@@ -1268,10 +1299,46 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
             return
         if not confirm(self, t("deletePlaylistTitle"), tf("deletePlaylistMessage", playlist["name"]), t("delete")):
             return
+        if is_collab(playlist):
+            self.app.social.remove(playlist_id)
         self.settings.delete_playlist(playlist_id)
         self.refresh_playlists()
         if self.history and self.history[0][0] == ("playlist", playlist_id):
-            self.show_root("albums")
+            self.show_root("home")
+
+    def make_collaborative(self, playlist_id):
+        def done(new_id):
+            self.refresh_playlists()
+            self.open_playlist(new_id)
+            playlist = self.settings.playlist(new_id)
+            self.toast(tf("soMade", playlist["name"] if playlist else ""))
+        self.app.social.make_collaborative(playlist_id, done, lambda error: self.toast(self._account_error(error)))
+
+    def invite_menu(self, playlist_id, button):
+        """Mutuals to invite, as a menu under the button."""
+        view = self.app.social.view(playlist_id) or {}
+        inside = {m.get("handle") for m in view.get("members") or []}
+
+        def show():
+            menu = Gtk.Menu()
+            mutuals = [f for f in (self.friends or {}).get("following") or [] if f.get("mutual") and f.get("handle") not in inside]
+            for friend in mutuals:
+                handle = friend.get("handle", "")
+                menu.append(menu_item("%s  @%s" % (friend.get("name", ""), handle),
+                                      lambda h=handle: self.app.social.invite(
+                                          playlist_id, h, lambda: (self.toast(tf("soInvited", h, (self.settings.playlist(playlist_id) or {}).get("name", ""))),
+                                                                   self._rebuild_top()),
+                                          lambda error: self.toast(self._account_error(error)))))
+            if not mutuals:
+                menu.append(menu_item(t("soInviteNone"), sensitive=False))
+            popup(self, menu, widget=button)
+        if self.friends is None:
+            def loaded(reply):
+                self.friends = reply
+                show()
+            self._account_call("GET", "/friends", None, loaded)
+        else:
+            show()
 
     def import_menu(self):
         menu = Gtk.Menu()
@@ -1623,6 +1690,7 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
         right.set_valign(Gtk.Align.CENTER)
         self.favorite_button = icon_button("emblem-favorite-symbolic", t("addFavorite"), self._favorite_clicked, css="gx-toggle")
         right.pack_start(self.favorite_button, False, False, 0)
+        right.pack_start(icon_button("emblem-shared-symbolic", t("fyShareTip"), self.share_now_playing), False, False, 0)
         self.eq_button = Gtk.ToggleButton(label="EQ")
         self.eq_button.set_relief(Gtk.ReliefStyle.NONE)
         self.eq_button.get_style_context().add_class("gx-eq-button")
@@ -1736,7 +1804,8 @@ class MainWindow(SleepButton, OfflinePage, ProfilePage, FriendsPage, JamPage, Yo
         self.np_title.set_text(track.name)
         self.np_title.set_tooltip_text(track.name)
         self.np_artist.set_label(artist_label(track.artist) if track.artist else t("unknownArtist"))
-        self.np_format.set_text(track.format_line())
+        badge = quality_badge(track)
+        self.np_format.set_text((badge + "  ·  " if badge else "") + track.format_line())
         self.favorite_button.set_sensitive(True)
         favorite = self.settings.is_favorite(track.path)
         self._set_toggle(self.favorite_button, favorite)

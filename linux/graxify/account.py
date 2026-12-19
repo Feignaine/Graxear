@@ -293,6 +293,8 @@ class Backup:
         snapshot = self._mine() or {"playlists": {}}
         now = int(time.time() * 1000)
         for playlist in self.app.settings.playlists:
+            if str(playlist["id"]).startswith("collab:"):
+                continue
             known = snapshot["playlists"].get(playlist["id"])
             if not playlist.get("changed_at") and (known is None or known.get("state") != self._state(playlist)):
                 playlist["changed_at"] = now
@@ -320,6 +322,8 @@ class Backup:
         now = int(time.time() * 1000)
         changed, here = [], set()
         for playlist in settings.playlists:
+            if str(playlist["id"]).startswith("collab:"):
+                continue      # playlists made together sync on their own (social.py)
             here.add(playlist["id"])
             known = snapshot["playlists"].get(playlist["id"])
             if not first and known is not None and known.get("state") == self._state(playlist):
@@ -436,7 +440,7 @@ class Backup:
                 track = resolve_song(app, song)
                 if track is not None and youtube.is_kept(track) and track not in app.youtube_recent:
                     app.youtube_recent.append(track)
-        settings.values["playlists"] = playlists
+        settings.values["playlists"] = playlists + [p for p in settings.playlists if str(p["id"]).startswith("collab:")]
         settings.favorites.clear()
         settings.favorites.update(favorites)
         self.snapshot = snapshot

@@ -287,7 +287,30 @@ class ProfilePage:
         if self.account_me is not None:
             box.pack_start(self._counts_row(session.handle, me.get("followers", 0), me.get("followingCount", 0)), False, False, 0)
             box.pack_start(self._switch_row(t("prShowFollows"), bool(me.get("showFollows", True)), self.set_show_follows), False, False, 0)
+            box.pack_start(self._switch_row(t("soShareActivity"), bool(me.get("showActivity", True)), self.set_show_activity), False, False, 0)
+            box.pack_start(self._narrow(label(t("soShareActivityInfo"), "gx-muted gx-small", wrap=True)), False, False, 0)
+            self._top_artists(box, me.get("stats"))
         return box
+
+    def set_show_activity(self, on):
+        if self.account_me is not None:
+            self.account_me["showActivity"] = on
+        self.app.social.set_show_activity(on, self.load_me)
+
+    def _top_artists(self, box, stats):
+        """Top artists of the month on a profile."""
+        artists = (stats or {}).get("topArtists") or []
+        if not artists:
+            return
+        box.pack_start(label(t("soTopMonth"), "gx-sidebar-heading"), False, False, 8)
+        if stats.get("minutes"):
+            box.pack_start(label(tf("soMonthMinutes", "{:,}".format(int(stats["minutes"]))), "gx-muted gx-small"), False, False, 0)
+        for number, artist in enumerate(artists[:5], 1):
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            row.pack_start(label(str(number), "gx-accent-text" if number == 1 else "gx-muted"), False, False, 0)
+            row.pack_start(label(artist.get("name", "")), True, True, 0)
+            row.pack_start(label(tf("soPlays", int(artist.get("plays") or 0)), "gx-muted gx-small"), False, False, 0)
+            box.pack_start(row, False, False, 2)
 
     def _my_profile_library(self):
         """Which playlists show on the profile, and the backup."""
@@ -296,6 +319,8 @@ class ProfilePage:
             box.pack_start(label(t("prShownPlaylists"), "gx-sidebar-heading"), False, False, 8)
             box.pack_start(self._narrow(label(t("prShownInfo"), "gx-muted gx-small", wrap=True)), False, False, 0)
             for playlist in self.settings.playlists:
+                if str(playlist["id"]).startswith("collab:"):
+                    continue
                 pid = playlist["id"]
                 box.pack_start(self._switch_row(playlist["name"], bool(playlist.get("public")),
                                                 lambda on, pid=pid: self.set_playlist_shown(pid, on)), False, False, 0)
@@ -369,6 +394,7 @@ class ProfilePage:
         names.pack_start(buttons, False, False, 4)
         top.pack_start(names, True, True, 0)
         box.pack_start(top, False, False, 8)
+        self._top_artists(box, data.get("stats"))
         box.pack_start(label(t("prPlaylists"), "gx-sidebar-heading"), False, False, 8)
         playlists = data.get("playlists") or []
         if not playlists:
