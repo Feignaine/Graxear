@@ -3,170 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Graxify · pemutar musik hi-fi untuk Windows, Android, dan Linux</title>
-<meta name="description" content="Graxify: pemutar musik hi-fi (FLAC, gapless, ReplayGain, EQ) dengan YouTube Music, radio, lirik sinkron, dan impor playlist dari Spotify, YouTube, dan Apple Music. Gratis dan open source.">
-<meta name="theme-color" content="#1a1530">
-<meta property="og:title" content="Graxify · 音楽プレーヤー">
-<meta property="og:description" content="Pemutar musik hi-fi untuk Windows, Android, dan Linux. Gratis dan open source.">
-<meta property="og:image" content="https://graxify.my.id/icon.png">
+<title>Graxify · pemutar musik gratis untuk Windows, Android, dan Linux</title>
+<meta name="description" content="Pemutar musik gratis dan open source: lagu di perangkatmu, YouTube Music, lirik sinkron, Jam bareng teman, dan sinkron antar perangkat.">
+<meta name="theme-color" content="#0e0f14">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Graxify">
+<meta property="og:title" content="Graxify">
+<meta property="og:description" content="Pemutar musik gratis untuk Windows, Android, dan Linux. Tune in, zone out.">
+<meta property="og:image" content="https://graxify.my.id/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:url" content="https://graxify.my.id/">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   :root {
-    --night:#120f22; --night2:#1d1736; --glass:rgba(255,255,255,.06); --glass-line:rgba(255,255,255,.12);
-    --text:#f4f1ff; --muted:#b9b2d6; --dim:#8a84a8;
-    --lime:#acb2ed; --lime-deep:#8b92d8; --lav:#b9a3f7; --lav-deep:#8d74e8; --pink:#ff9cc6; --cream:#ffe9dc;
+    --bg:#0e0f14; --panel:#14161d; --card:#181a22; --line:#242733; --line2:#2e3242;
+    --text:#eceef6; --muted:#9a9eb3; --dim:#6c7085;
+    --accent:#acb2ed; --accent2:#8c96f8; --on-accent:#13142a;
   }
   * { box-sizing:border-box; }
   html { scroll-behavior:smooth; }
   body {
-    margin:0; color:var(--text); font-family:"M PLUS Rounded 1c","Segoe UI",system-ui,sans-serif; line-height:1.6;
-    background:
-      radial-gradient(1200px 700px at 85% -10%, rgba(141,116,232,.35), transparent 60%),
-      radial-gradient(900px 600px at -10% 20%, rgba(255,156,198,.18), transparent 60%),
-      radial-gradient(900px 700px at 50% 120%, rgba(172,178,237,.10), transparent 60%),
-      linear-gradient(180deg, var(--night) 0%, var(--night2) 55%, var(--night) 100%);
-    background-attachment:fixed; overflow-x:hidden;
+    margin:0; background:var(--bg); color:var(--text); line-height:1.6;
+    font-family:"Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
   }
-  a { color:var(--lime); }
-  #sky, #petals { position:fixed; inset:0; pointer-events:none; z-index:0; }
-  .halftone { position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.08;
-    background-image:radial-gradient(#fff 1px, transparent 1.4px); background-size:18px 18px;
-    mask-image:linear-gradient(180deg, transparent, #000 30%, transparent 80%); -webkit-mask-image:linear-gradient(180deg, transparent, #000 30%, transparent 80%); }
-  .wrap { position:relative; z-index:1; max-width:1120px; margin:0 auto; padding:0 24px; }
+  a { color:inherit; text-decoration:none; }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
 
-  /* ── Navigation ── */
-  nav { display:flex; align-items:center; justify-content:space-between; padding:18px 0; }
-  .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--text); font-weight:800; font-size:20px; }
-  .brand img { width:38px; height:38px; border-radius:10px; }
-  .brand small { color:var(--pink); font-weight:700; font-size:12px; margin-left:2px; }
-  nav .links a { color:var(--muted); text-decoration:none; margin-left:22px; font-weight:500; transition:color .2s; }
-  nav .links a:hover { color:var(--lime); }
+  /* A single soft glow behind the top of the page, the colour of the logo. */
+  .glow { position:absolute; inset:0 0 auto 0; height:720px; pointer-events:none; z-index:-1;
+    background:radial-gradient(600px 380px at 50% 0%, rgba(140,150,248,.20), transparent 70%); }
 
-  /* ── Hero ── */
-  .hero { display:grid; grid-template-columns:1.1fr .9fr; gap:30px; align-items:center; padding:40px 0 70px; }
-  .kicker { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; background:var(--glass); border:1px solid var(--glass-line); color:var(--pink); font-weight:700; font-size:13px; }
-  .kicker .jp { color:var(--lav); }
-  h1 { font-size:clamp(46px,7vw,84px); line-height:1.02; margin:18px 0 10px; font-weight:800; letter-spacing:-1px; }
-  h1 .shine { background:linear-gradient(90deg, var(--lime), #e4e6f9, var(--lav), var(--pink), var(--lime)); background-size:300% 100%;
-    -webkit-background-clip:text; background-clip:text; color:transparent; animation:shine 8s linear infinite; }
-  @keyframes shine { to { background-position:300% 0; } }
-  .lead { color:var(--muted); font-size:18px; max-width:520px; margin:0 0 26px; }
-  .cta { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
-  .btn { display:inline-flex; align-items:center; gap:10px; padding:14px 22px; border-radius:16px; font-weight:800; text-decoration:none; font-size:16px; transition:transform .15s, box-shadow .2s, background .2s; }
-  .btn:hover { transform:translateY(-2px); }
-  .btn-main { background:linear-gradient(135deg, var(--lime), var(--lime-deep)); color:#17182d; box-shadow:0 10px 30px -8px rgba(172,178,237,.55), inset 0 -3px 0 rgba(0,0,0,.12); }
-  .btn-main:hover { box-shadow:0 16px 40px -8px rgba(172,178,237,.7), inset 0 -3px 0 rgba(0,0,0,.12); }
-  .btn-ghost { background:var(--glass); color:var(--text); border:1px solid var(--glass-line); }
-  .btn-ghost:hover { background:rgba(255,255,255,.1); }
-  .btn small { font-weight:500; opacity:.75; }
-  .meta { color:var(--dim); font-size:13px; margin-top:14px; min-height:20px; }
+  nav { display:flex; align-items:center; justify-content:space-between; padding:22px 0; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:650; font-size:18px; letter-spacing:.2px; }
+  .brand img { width:32px; height:32px; }
+  .links { display:flex; gap:26px; font-size:14px; color:var(--muted); }
+  .links a:hover { color:var(--text); }
 
-  .stage { position:relative; height:440px; display:grid; place-items:center; }
-  .ring { position:absolute; width:380px; height:380px; border-radius:50%; border:2px dashed rgba(185,163,247,.35); animation:spin 40s linear infinite; }
-  .ring.two { width:300px; height:300px; border:2px solid rgba(172,178,237,.18); animation-duration:26s; animation-direction:reverse; }
-  .ring::after { content:"♪"; position:absolute; top:-14px; left:50%; color:var(--lime); font-size:22px; }
-  .ring.two::after { content:"✦"; color:var(--pink); top:auto; bottom:-14px; }
-  @keyframes spin { to { transform:rotate(360deg); } }
-  .glow { position:absolute; width:300px; height:300px; border-radius:50%; background:radial-gradient(circle, rgba(141,116,232,.55), transparent 70%); filter:blur(18px); animation:pulse 4s ease-in-out infinite; }
-  @keyframes pulse { 50% { transform:scale(1.12); opacity:.8; } }
-  .mascot { position:relative; width:250px; height:250px; border-radius:58px; box-shadow:0 30px 60px -20px rgba(0,0,0,.7), 0 0 0 6px rgba(255,255,255,.06); animation:bob 3.2s ease-in-out infinite; cursor:pointer; }
-  @keyframes bob { 0%,100% { transform:translateY(0) rotate(-2deg); } 50% { transform:translateY(-14px) rotate(2deg); } }
-  .mascot.jump { animation:jump .6s ease; }
-  @keyframes jump { 30% { transform:translateY(-40px) scale(1.06) rotate(-6deg); } 60% { transform:translateY(0) scale(.96); } }
-  .bubble { position:absolute; top:28px; right:-4px; background:#fff; color:#2a2440; font-weight:800; font-size:14px; padding:10px 14px; border-radius:18px 18px 18px 4px; box-shadow:0 10px 25px -10px rgba(0,0,0,.6); animation:bubble 6s ease-in-out infinite; max-width:200px; }
-  @keyframes bubble { 0%,8% { opacity:0; transform:translateY(8px) scale(.9); } 14%,86% { opacity:1; transform:none; } 94%,100% { opacity:0; transform:translateY(-6px); } }
-  .note { position:absolute; color:var(--lime); font-size:24px; opacity:0; animation:float 5s linear infinite; }
-  @keyframes float { 0% { opacity:0; transform:translate(0,0) rotate(0); } 15% { opacity:1; } 100% { opacity:0; transform:translate(var(--dx),-160px) rotate(25deg); } }
+  .hero { text-align:center; padding:72px 0 56px; }
+  .hero .logo { width:132px; height:132px; filter:drop-shadow(0 18px 40px rgba(140,150,248,.28)); }
+  .kicker { display:inline-block; margin-top:28px; font-size:12px; letter-spacing:2.4px; text-transform:uppercase; color:var(--accent); font-weight:600; }
+  h1 { font-size:clamp(44px,8vw,76px); line-height:1.02; margin:10px 0 0; font-weight:700; letter-spacing:-1.5px; }
+  h1 span { background:linear-gradient(100deg,#8c96f8 0%,#c9ccfb 55%,#ffffff 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .lead { max-width:560px; margin:18px auto 0; color:var(--muted); font-size:17px; }
+  .cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:32px; }
+  .btn { display:inline-flex; align-items:center; gap:8px; padding:12px 22px; border-radius:12px; font-weight:600; font-size:15px; transition:background .15s, border-color .15s, transform .15s; }
+  .btn-main { background:var(--accent); color:var(--on-accent); }
+  .btn-main:hover { background:#bcc1f3; transform:translateY(-1px); }
+  .btn-ghost { border:1px solid var(--line2); color:var(--text); }
+  .btn-ghost:hover { border-color:var(--accent); }
+  .btn small { opacity:.65; font-weight:500; }
+  .meta { margin-top:18px; font-size:13px; color:var(--dim); }
 
-  /* ── Now playing demo ── */
-  .player { display:grid; grid-template-columns:auto 1fr; gap:22px; align-items:center; background:linear-gradient(135deg, rgba(255,255,255,.08), rgba(255,255,255,.03)); border:1px solid var(--glass-line); border-radius:26px; padding:22px; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); box-shadow:0 30px 70px -30px rgba(0,0,0,.8); }
-  .cover { width:132px; height:132px; border-radius:20px; background:conic-gradient(from 200deg, var(--lav-deep), var(--pink), var(--lime), var(--lav-deep)); display:grid; place-items:center; position:relative; overflow:hidden; }
-  .cover::before { content:""; position:absolute; width:90px; height:90px; border-radius:50%; background:repeating-radial-gradient(circle, #1a1530 0 3px, #241d40 3px 6px); animation:spin 6s linear infinite; }
-  .cover::after { content:"♫"; position:relative; color:var(--cream); font-size:26px; }
-  .np-top { display:flex; justify-content:space-between; align-items:center; gap:10px; }
-  .np-title { font-weight:800; font-size:20px; }
-  .np-artist { color:var(--muted); font-size:14px; }
-  .badge { font-size:11px; font-weight:800; color:#17182d; background:var(--lime); padding:4px 9px; border-radius:999px; white-space:nowrap; }
-  .eq { display:flex; gap:4px; align-items:flex-end; height:26px; }
-  .eq i { width:5px; border-radius:3px; background:linear-gradient(var(--lime), var(--lav)); animation:eq 1s ease-in-out infinite; }
-  .eq i:nth-child(2){animation-delay:-.2s} .eq i:nth-child(3){animation-delay:-.5s} .eq i:nth-child(4){animation-delay:-.35s} .eq i:nth-child(5){animation-delay:-.7s}
-  @keyframes eq { 0%,100% { height:6px; } 50% { height:26px; } }
-  .lyrics { margin:12px 0 10px; height:84px; overflow:hidden; position:relative; mask-image:linear-gradient(transparent, #000 25%, #000 75%, transparent); -webkit-mask-image:linear-gradient(transparent, #000 25%, #000 75%, transparent); }
-  .lyrics ul { list-style:none; margin:0; padding:0; transition:transform .6s cubic-bezier(.2,.8,.2,1); }
-  .lyrics li { height:28px; line-height:28px; font-weight:800; font-size:18px; color:rgba(244,241,255,.28); transition:color .4s, transform .4s; transform-origin:left center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .lyrics li.on { color:#fff; transform:scale(1.04); text-shadow:0 0 18px rgba(172,178,237,.45); }
-  .bar { height:6px; border-radius:6px; background:rgba(255,255,255,.1); overflow:hidden; }
-  .bar span { display:block; height:100%; width:0; background:linear-gradient(90deg, var(--lime), var(--lav)); }
-  .times { display:flex; justify-content:space-between; color:var(--dim); font-size:12px; margin-top:4px; }
+  section { padding:72px 0; border-top:1px solid var(--line); }
+  .head { text-align:center; margin-bottom:40px; }
+  .head h2 { font-size:clamp(26px,4vw,34px); margin:0; letter-spacing:-.5px; }
+  .head p { color:var(--muted); margin:8px 0 0; }
 
-  /* ── Sections ── */
-  section { padding:60px 0; }
-  .head { text-align:center; margin-bottom:34px; }
-  .head .jp { color:var(--pink); font-weight:700; letter-spacing:4px; font-size:13px; }
-  .head h2 { font-size:clamp(28px,4vw,40px); margin:6px 0 6px; font-weight:800; }
-  .head p { color:var(--muted); margin:0; }
-  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; }
-  .card { position:relative; background:var(--glass); border:1px solid var(--glass-line); border-radius:22px; padding:22px; transition:transform .25s, border-color .25s, background .25s; overflow:hidden; }
-  .card:hover { transform:translateY(-6px) rotate(-.4deg); border-color:rgba(172,178,237,.45); background:rgba(255,255,255,.08); }
-  .card .ico { width:48px; height:48px; border-radius:14px; display:grid; place-items:center; font-size:24px; margin-bottom:12px; background:linear-gradient(135deg, rgba(185,163,247,.35), rgba(255,156,198,.25)); }
-  .card h3 { margin:0 0 6px; font-size:18px; }
-  .card p { margin:0; color:var(--muted); font-size:14.5px; }
-  .card .num { position:absolute; right:14px; top:8px; font-size:44px; font-weight:800; color:rgba(255,255,255,.05); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; transition:border-color .2s; }
+  .card:hover { border-color:var(--line2); }
+  .card .ico { width:36px; height:36px; border-radius:10px; display:grid; place-items:center; background:rgba(140,150,248,.12); color:var(--accent); font-size:17px; }
+  .card h3 { font-size:16px; margin:14px 0 6px; }
+  .card p { margin:0; color:var(--muted); font-size:14px; }
 
-  .dl { text-align:center; padding:28px 22px; }
-  .dl .os { font-size:44px; line-height:52px; height:52px; display:block; margin-bottom:4px; }
-  .dl h3 { font-size:22px; }
-  .dl p { margin-bottom:16px; }
-  .dl .btn { width:100%; justify-content:center; margin-top:8px; }
-  .dl.mine { border-color:rgba(172,178,237,.6); box-shadow:0 0 0 1px rgba(172,178,237,.25), 0 20px 50px -20px rgba(172,178,237,.35); }
-  .dl .yours { position:absolute; top:14px; left:50%; transform:translateX(-50%); font-size:11px; font-weight:800; color:#17182d; background:var(--lime); padding:3px 10px; border-radius:999px; display:none; }
+  .dl { display:flex; flex-direction:column; gap:10px; position:relative; }
+  .dl h3 { margin:6px 0 0; font-size:19px; }
+  .dl p { margin-bottom:8px; }
+  .dl .btn { justify-content:center; }
+  .dl .os { font-size:26px; line-height:1; color:var(--accent); }
+  .dl.mine { border-color:var(--accent); }
+  .yours { display:none; position:absolute; top:18px; right:18px; font-size:11px; font-weight:600; letter-spacing:.6px; text-transform:uppercase; color:var(--accent); }
   .dl.mine .yours { display:block; }
-  .dl.mine .os { margin-top:14px; }
-
-  .tips { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; margin-top:22px; }
-  .tip { background:rgba(255,255,255,.04); border-left:4px solid var(--pink); border-radius:14px; padding:14px 18px; color:var(--muted); font-size:14px; }
+  .tips { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; margin-top:14px; }
+  .tip { font-size:13.5px; color:var(--muted); padding:16px 18px; border-radius:14px; background:var(--panel); border:1px solid var(--line); }
   .tip b { color:var(--text); }
-  code { background:rgba(255,255,255,.08); padding:1px 6px; border-radius:6px; }
+  code { background:var(--line); padding:1px 6px; border-radius:5px; font-size:12.5px; }
 
-  footer { position:relative; z-index:1; text-align:center; color:var(--dim); font-size:13px; padding:40px 0 50px; }
-  footer .jp { color:var(--lav); }
+  footer { border-top:1px solid var(--line); padding:32px 0 44px; text-align:center; color:var(--dim); font-size:13px; }
+  footer a { color:var(--muted); }
+  footer a:hover { color:var(--text); }
 
-  .reveal { opacity:0; transform:translateY(24px); transition:opacity .7s ease, transform .7s ease; }
+  .reveal { opacity:0; transform:translateY(12px); transition:opacity .5s ease, transform .5s ease; }
   .reveal.in { opacity:1; transform:none; }
-
-  @media (max-width:860px) {
-    .hero { grid-template-columns:1fr; text-align:center; padding-top:10px; }
-    .lead { margin-left:auto; margin-right:auto; }
-    .cta { justify-content:center; }
-    .stage { height:340px; order:-1; }
-    .ring { width:300px; height:300px; } .ring.two { width:240px; height:240px; }
-    .mascot { width:200px; height:200px; border-radius:46px; }
-    nav .links a:not(.gh) { display:none; }
-    .player { grid-template-columns:1fr; text-align:left; }
-    .cover { width:100%; height:90px; }
-    .np-top { flex-wrap:wrap; }
-    .bubble { right:6px; top:8px; font-size:13px; max-width:170px; }
-    .player { min-width:0; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation:none !important; transition:none !important; }
-    #petals { display:none; }
-    .reveal { opacity:1; transform:none; }
-  }
+  @media (prefers-reduced-motion: reduce) { .reveal { opacity:1; transform:none; transition:none; } html { scroll-behavior:auto; } }
+  @media (max-width:560px) { .links a:not(.gh) { display:none; } .hero { padding-top:40px; } }
 </style>
 </head>
 <body>
-<canvas id="sky"></canvas>
-<canvas id="petals"></canvas>
-<div class="halftone"></div>
-
+<div class="glow"></div>
 <div class="wrap">
   <nav>
-    <a class="brand" href="#"><img src="icon.png" alt="">Graxify<small>音</small></a>
+    <a class="brand" href="#"><img src="icon.png" alt="">Graxify</a>
     <div class="links">
       <a href="#fitur">Fitur</a>
       <a href="#download">Download</a>
@@ -174,73 +105,35 @@
     </div>
   </nav>
 
-  <div class="hero">
-    <div>
-      <span class="kicker"><span class="jp">音楽プレーヤー</span> · gratis &amp; open source</span>
-      <h1><span class="shine">Graxify</span></h1>
-      <p class="lead">Pemutar musik hi-fi untuk lagu di PC dan HP-mu, ditambah YouTube Music, radio, lirik sinkron, dan autoplay pintar. Satu aplikasi, tiga platform.</p>
-      <div class="cta">
-        <a class="btn btn-main" id="hero-download" href="#download">⬇ Download Graxify</a>
-        <a class="btn btn-ghost" href="#fitur">Lihat fitur</a>
-      </div>
-      <div class="meta" id="meta">Windows · Android · Linux</div>
+  <header class="hero">
+    <img class="logo" src="icon.png" alt="Logo Graxify">
+    <div class="kicker">Tune in, zone out</div>
+    <h1><span>Graxify</span></h1>
+    <p class="lead">Pemutar musik gratis untuk lagu di perangkatmu dan YouTube Music, dengan lirik sinkron dan Jam bareng teman. Satu akun, sama di Windows, Android, dan Linux.</p>
+    <div class="cta">
+      <a class="btn btn-main" id="hero-download" href="#download">Download Graxify</a>
+      <a class="btn btn-ghost" href="#fitur">Lihat fitur</a>
     </div>
-    <div class="stage" id="stage">
-      <div class="glow"></div>
-      <div class="ring"></div>
-      <div class="ring two"></div>
-      <img class="mascot" id="mascot" src="icon.png" alt="Maskot Graxify: kucing anime dengan headphone hijau" title="Klik aku!">
-      <div class="bubble" id="bubble">Yuk dengerin musik bareng! ♪</div>
-    </div>
-  </div>
-
-  <div class="player reveal" aria-label="Contoh tampilan lirik sinkron">
-    <div class="cover"></div>
-    <div>
-      <div class="np-top">
-        <div>
-          <div class="np-title">Langit Malam Ini</div>
-          <div class="np-artist">Graxi-chan · contoh lirik sinkron</div>
-        </div>
-        <div style="display:flex;gap:12px;align-items:center">
-          <span class="badge">FLAC · 24-bit</span>
-          <div class="eq"><i></i><i></i><i></i><i></i><i></i></div>
-        </div>
-      </div>
-      <div class="lyrics"><ul id="lyrics">
-        <li>Bintang-bintang menari di atas kota</li>
-        <li>Headphone di telinga, dunia jadi milik kita</li>
-        <li>Satu lagu lagi, jangan dulu berhenti</li>
-        <li>Biar autoplay yang memilih nanti</li>
-        <li>Lirik menyala, mengikuti irama</li>
-        <li>Malam ini terasa lebih lama</li>
-        <li>♪ ♪ ♪</li>
-      </ul></div>
-      <div class="bar"><span id="progress"></span></div>
-      <div class="times"><span id="elapsed">0:00</span><span>3:24</span></div>
-    </div>
-  </div>
+    <div class="meta" id="meta">Windows · Android · Linux · gratis &amp; open source</div>
+  </header>
 </div>
 
 <section id="fitur">
   <div class="wrap">
     <div class="head reveal">
-      <div class="jp">特 徴</div>
-      <h2>Semua yang kamu butuhkan untuk dengerin musik</h2>
+      <h2>Semua yang kamu butuhkan</h2>
       <p>Ringan, cepat, dan tanpa iklan.</p>
     </div>
     <div class="grid">
-      <div class="card reveal"><span class="num">01</span><div class="ico">🎧</div><h3>Audio hi-fi</h3><p>FLAC, MP3, AAC dan lainnya. Gapless, ReplayGain, equalizer 10 band, dan output WASAPI exclusive di Windows.</p></div>
-      <div class="card reveal"><span class="num">02</span><div class="ico">▶</div><h3>YouTube Music, Audius &amp; Jamendo</h3><p>Cari dan putar lagu, radio lagu, favorit, dan playlist. Ditambah Audius dan Jamendo: lagu penuh gratis langsung dari artisnya.</p></div>
-      <div class="card reveal"><span class="num">03</span><div class="ico">✦</div><h3>Autoplay pintar</h3><p>Saat antrean hampir habis, lagu-lagu mirip ditambahkan sendiri. Musik terus jalan tanpa cari satu-satu.</p></div>
-      <div class="card reveal"><span class="num">04</span><div class="ico">⇪</div><h3>Impor playlist</h3><p>Tempel link playlist Spotify, YouTube, atau Apple Music, dan jadi playlist Graxify dalam hitungan detik.</p></div>
-      <div class="card reveal"><span class="num">05</span><div class="ico">♪</div><h3>Lirik sinkron</h3><p>Lirik bergulir mengikuti lagu, dari file .lrc, tag lagu, atau lrclib.net. Klik baris untuk lompat.</p></div>
-      <div class="card reveal"><span class="num">06</span><div class="ico">◉</div><h3>Radio &amp; server musik</h3><p>Radio internet termasuk stasiun Indonesia, plus server Navidrome, Jellyfin, atau Subsonic milikmu.</p></div>
-      <div class="card reveal"><span class="num">07</span><div class="ico">◎</div><h3>Jam bareng teman</h3><p>Dengerin lagu yang sama di detik yang sama, dari Windows, Android, atau Linux. Bagikan kode atau link undangan.</p></div>
-      <div class="card reveal"><span class="num">08</span><div class="ico">♡</div><h3>Teman, profil &amp; Blend</h3><p>Masuk cukup dengan kode dari email. Foto profil, pengikut, playlist di profil, dan Blend selera musik dengan mutual.</p></div>
-      <div class="card reveal"><span class="num">09</span><div class="ico">☁</div><h3>Sinkron antar perangkat</h3><p>Playlist dan favorit sama di Windows, Android, dan Linux. Ubah di satu perangkat, yang lain ikut. Pasang ulang atau ganti HP, masuk lagi, semuanya kembali.</p></div>
-      <div class="card reveal"><span class="num">10</span><div class="ico">⤓</div><h3>Putar offline</h3><p>Download lagu, album, atau playlist untuk didengar tanpa internet. Tersimpan di dalam Graxify saja.</p></div>
-      <div class="card reveal"><span class="num">11</span><div class="ico">☾</div><h3>Timer tidur</h3><p>Musik pelan-pelan mengecil lalu berhenti setelah 5 menit sampai 2 jam, atau di akhir lagu.</p></div>
+      <div class="card reveal"><div class="ico">◐</div><h3>Audio hi-fi</h3><p>FLAC, MP3, AAC dan lainnya. Gapless, ReplayGain, equalizer 10 band, dan WASAPI exclusive di Windows.</p></div>
+      <div class="card reveal"><div class="ico">▶</div><h3>YouTube Music, Audius &amp; Jamendo</h3><p>Cari dan putar lagu, radio lagu, favorit, dan playlist, ditambah lagu gratis langsung dari artisnya.</p></div>
+      <div class="card reveal"><div class="ico">◎</div><h3>Jam bareng teman</h3><p>Dengerin lagu yang sama di detik yang sama. Bagikan kode, link, atau tombol Join di Discord.</p></div>
+      <div class="card reveal"><div class="ico">⇄</div><h3>Sinkron antar perangkat</h3><p>Playlist dan favorit ikut ke semua perangkatmu, dan kembali setelah pasang ulang.</p></div>
+      <div class="card reveal"><div class="ico">♪</div><h3>Lirik sinkron</h3><p>Lirik bergulir mengikuti lagu. Klik satu baris untuk lompat ke sana.</p></div>
+      <div class="card reveal"><div class="ico">✦</div><h3>Autoplay pintar</h3><p>Antrean hampir habis? Lagu yang mirip ditambahkan sendiri.</p></div>
+      <div class="card reveal"><div class="ico">⇪</div><h3>Impor playlist</h3><p>Tempel link playlist Spotify, YouTube, atau Apple Music.</p></div>
+      <div class="card reveal"><div class="ico">♡</div><h3>Teman, profil &amp; Blend</h3><p>Masuk dengan kode dari email. Profil, pengikut, dan Blend selera dengan mutual.</p></div>
+      <div class="card reveal"><div class="ico">⤓</div><h3>Offline &amp; timer tidur</h3><p>Simpan lagu untuk tanpa internet, dan biarkan musik berhenti pelan-pelan saat kamu tidur.</p></div>
     </div>
   </div>
 </section>
@@ -248,32 +141,32 @@
 <section id="download">
   <div class="wrap">
     <div class="head reveal">
-      <div class="jp">ダウンロード</div>
-      <h2>Download Graxify</h2>
+      <h2>Download</h2>
       <p id="dl-version">Pilih perangkatmu. Semuanya gratis.</p>
     </div>
     <div class="grid">
       <div class="card dl reveal" data-os="windows">
         <span class="yours">Perangkatmu</span>
-        <span class="os"><svg width="44" height="44" viewBox="0 0 88 88" aria-hidden="true"><path fill="#7cc4ff" d="M0 12.4l35.7-4.9v34.5H0zm40-5.5L87.5 0v41.5H40zM0 45.7h35.7v34.6L0 75.4zm40 .4h47.5V88L40 81.4z"/></svg></span><h3>Windows</h3><p>Windows 10 / 11 · tanpa hak administrator</p>
+        <span class="os"><svg width="26" height="26" viewBox="0 0 88 88" aria-hidden="true"><path fill="currentColor" d="M0 12.4l35.7-4.9v34.5H0zm40-5.5L87.5 0v41.5H40zM0 45.7h35.7v34.6L0 75.4zm40 .4h47.5V88L40 81.4z"/></svg></span>
+        <h3>Windows</h3><p>Windows 10 / 11 · tanpa hak administrator</p>
         <a class="btn btn-main" data-file="-Setup.exe" href="https://github.com/Feignaine/Graxify/releases/latest">Download installer</a>
         <a class="btn btn-ghost" data-file="-portable.zip" href="https://github.com/Feignaine/Graxify/releases/latest">Versi portable <small>.zip</small></a>
       </div>
       <div class="card dl reveal" data-os="android">
         <span class="yours">Perangkatmu</span>
-        <span class="os">📱</span><h3>Android</h3><p>Android 8.0 atau lebih baru</p>
+        <span class="os">▣</span><h3>Android</h3><p>Android 8.0 atau lebih baru</p>
         <a class="btn btn-main" data-file="-android.apk" href="https://github.com/Feignaine/Graxify/releases/latest">Download APK</a>
       </div>
       <div class="card dl reveal" data-os="linux">
         <span class="yours">Perangkatmu</span>
-        <span class="os">🐧</span><h3>Linux</h3><p>Debian/Ubuntu, Fedora, atau distro lain</p>
+        <span class="os">❖</span><h3>Linux</h3><p>Debian/Ubuntu, Fedora, atau distro lain</p>
         <a class="btn btn-main" data-file="-linux.deb" href="https://github.com/Feignaine/Graxify/releases/latest">Download .deb</a>
         <a class="btn btn-ghost" data-file="-linux.rpm" href="https://github.com/Feignaine/Graxify/releases/latest">.rpm <small>Fedora</small></a>
         <a class="btn btn-ghost" data-file="-linux.tar.gz" href="https://github.com/Feignaine/Graxify/releases/latest">.tar.gz <small>distro lain</small></a>
       </div>
     </div>
     <div class="tips">
-      <div class="tip reveal"><b>Windows bilang "Windows protected your PC"?</b> Graxify belum punya tanda tangan kode berbayar. Klik <b>More info → Run anyway</b>. File bisa dicocokkan dengan <code>SHA256SUMS.txt</code> di halaman rilis.</div>
+      <div class="tip reveal"><b>"Windows protected your PC"?</b> Graxify belum punya tanda tangan kode berbayar. Klik <b>More info → Run anyway</b>. File bisa dicocokkan dengan <code>SHA256SUMS.txt</code> di halaman rilis.</div>
       <div class="tip reveal"><b>Android:</b> izinkan "Instal aplikasi tidak dikenal" untuk browser atau pengelola file yang kamu pakai. Versi baru bisa dipasang menimpa versi lama; datamu tetap ada.</div>
     </div>
   </div>
@@ -281,7 +174,6 @@
 
 <footer>
   <div class="wrap">
-    <div class="jp">♪ ありがとう ♪</div>
     Graxify dibuat oleh Grax · <a href="https://github.com/Feignaine/Graxify">kode sumber</a> · <a href="https://github.com/Feignaine/Graxify/releases">semua versi</a><br>
     Windows &amp; Linux: MIT · Android: GPL-3.0
   </div>
@@ -289,8 +181,6 @@
 
 <script>
 (function () {
-  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   // ── Newest release: version, date and direct file links ──
   fetch("https://api.github.com/repos/Feignaine/Graxify/releases/latest")
     .then(function (r) { return r.ok ? r.json() : null; })
@@ -317,108 +207,20 @@
     var card = document.querySelector('.dl[data-os="' + os + '"]');
     card.classList.add("mine");
     var hero = document.getElementById("hero-download");
-    hero.textContent = "⬇ Download untuk " + names[os];
+    hero.textContent = "Download untuk " + names[os];
     var main = card.querySelector(".btn-main");
     if (main && main.href.indexOf("/download/") > 0) hero.href = main.href;
   }
   pointHero();
 
-  // ── Mascot: floating notes, and a little jump with a new line when clicked ──
-  var stage = document.getElementById("stage"), mascot = document.getElementById("mascot"), bubble = document.getElementById("bubble");
-  var lines = ["Yuk dengerin musik bareng! ♪", "Udah coba lirik sinkron? ✦", "Tempel link Spotify-mu~", "Nyaa~ volume naikin dikit!", "Autoplay pintar siap! ♫", "Gratis, tanpa iklan ♡"];
-  var at = 0;
-  mascot.addEventListener("click", function () {
-    mascot.classList.remove("jump"); void mascot.offsetWidth; mascot.classList.add("jump");
-    at = (at + 1) % lines.length; bubble.textContent = lines[at];
-    bubble.style.animation = "none"; void bubble.offsetWidth; bubble.style.animation = "";
-    for (var i = 0; i < 5; i++) note(Math.random() * 0.4);
-  });
-  mascot.addEventListener("animationend", function () { mascot.classList.remove("jump"); });
-  function note(delay) {
-    var n = document.createElement("span");
-    n.className = "note";
-    n.textContent = ["♪", "♫", "♬", "✦"][Math.floor(Math.random() * 4)];
-    n.style.left = (35 + Math.random() * 30) + "%";
-    n.style.top = (45 + Math.random() * 20) + "%";
-    n.style.color = ["#acb2ed", "#ff9cc6", "#b9a3f7"][Math.floor(Math.random() * 3)];
-    n.style.setProperty("--dx", (Math.random() * 120 - 60) + "px");
-    n.style.animationDelay = delay + "s";
-    stage.appendChild(n);
-    setTimeout(function () { n.remove(); }, 5500 + delay * 1000);
-  }
-  if (!still) setInterval(function () { note(0); }, 900);
-
-  // ── Demo lyrics that scroll like the real ones ──
-  var list = document.getElementById("lyrics"), items = list.children, line = 0, start = Date.now();
-  var progress = document.getElementById("progress"), elapsed = document.getElementById("elapsed");
-  function showLine() {
-    for (var i = 0; i < items.length; i++) items[i].classList.toggle("on", i === line);
-    list.style.transform = "translateY(" + (28 - line * 28) + "px)";
-  }
-  showLine();
-  if (!still) setInterval(function () { line = (line + 1) % items.length; showLine(); }, 2600);
-  setInterval(function () {
-    var s = ((Date.now() - start) / 1000) % 204;
-    progress.style.width = (s / 204 * 100) + "%";
-    elapsed.textContent = Math.floor(s / 60) + ":" + ("0" + Math.floor(s % 60)).slice(-2);
-  }, 250);
-
-  // ── Cards slide in as they come into view ──
+  // ── Cards fade in as they come into view ──
   var reveals = document.querySelectorAll(".reveal");
   if ("IntersectionObserver" in window) {
     var seen = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); } });
     }, { threshold: 0.12 });
-    reveals.forEach(function (el, i) { el.style.transitionDelay = (i % 3) * 0.08 + "s"; seen.observe(el); });
+    reveals.forEach(function (el, i) { el.style.transitionDelay = (i % 3) * 0.06 + "s"; seen.observe(el); });
   } else reveals.forEach(function (el) { el.classList.add("in"); });
-
-  // ── Twinkling stars and falling sakura petals ──
-  var sky = document.getElementById("sky"), sc = sky.getContext("2d");
-  var petals = document.getElementById("petals"), pc = petals.getContext("2d");
-  var w, h, stars = [], drops = [], dpr = Math.min(window.devicePixelRatio || 1, 2);
-  function size() {
-    w = window.innerWidth; h = window.innerHeight;
-    [sky, petals].forEach(function (c) { c.width = w * dpr; c.height = h * dpr; c.style.width = w + "px"; c.style.height = h + "px"; });
-    sc.setTransform(dpr, 0, 0, dpr, 0, 0); pc.setTransform(dpr, 0, 0, dpr, 0, 0);
-    stars = [];
-    for (var i = 0; i < Math.round(w * h / 9000); i++) stars.push({ x: Math.random() * w, y: Math.random() * h * 0.8, r: Math.random() * 1.3 + 0.3, p: Math.random() * 6 });
-  }
-  function petal() {
-    return { x: Math.random() * w, y: -20 - Math.random() * h, s: 6 + Math.random() * 8, vy: 0.4 + Math.random() * 0.8, vx: -0.3 + Math.random() * 0.8,
-             a: Math.random() * 6.28, va: (Math.random() - 0.5) * 0.04, sway: Math.random() * 6.28, hue: Math.random() < 0.8 ? "pink" : "lav" };
-  }
-  size();
-  window.addEventListener("resize", size);
-  for (var i = 0; i < (w < 700 ? 18 : 34); i++) { var p = petal(); p.y = Math.random() * h; drops.push(p); }
-  function drawPetal(p) {
-    pc.save(); pc.translate(p.x, p.y); pc.rotate(p.a); pc.scale(1, 0.62 + 0.38 * Math.sin(p.sway * 2));
-    var g = pc.createLinearGradient(-p.s, 0, p.s, 0);
-    if (p.hue === "pink") { g.addColorStop(0, "rgba(255,190,215,.95)"); g.addColorStop(1, "rgba(255,140,190,.85)"); }
-    else { g.addColorStop(0, "rgba(215,200,255,.9)"); g.addColorStop(1, "rgba(170,145,240,.8)"); }
-    pc.fillStyle = g;
-    pc.beginPath();
-    pc.moveTo(0, -p.s);
-    pc.bezierCurveTo(p.s * 0.9, -p.s * 0.6, p.s * 0.8, p.s * 0.7, 0, p.s);
-    pc.bezierCurveTo(-p.s * 0.8, p.s * 0.7, -p.s * 0.9, -p.s * 0.6, -p.s * 0.15, -p.s * 0.85);
-    pc.lineTo(0, -p.s * 0.6);
-    pc.closePath(); pc.fill(); pc.restore();
-  }
-  function frame(t) {
-    sc.clearRect(0, 0, w, h);
-    stars.forEach(function (s) {
-      var a = 0.35 + 0.65 * Math.abs(Math.sin(t / 1400 + s.p));
-      sc.fillStyle = "rgba(255,255,255," + a.toFixed(3) + ")";
-      sc.beginPath(); sc.arc(s.x, s.y, s.r, 0, 6.283); sc.fill();
-    });
-    pc.clearRect(0, 0, w, h);
-    drops.forEach(function (p, i) {
-      p.sway += 0.02; p.y += p.vy; p.x += p.vx + Math.sin(p.sway) * 0.6; p.a += p.va;
-      if (p.y > h + 20 || p.x < -40 || p.x > w + 40) { drops[i] = petal(); drops[i].y = -20; }
-      drawPetal(p);
-    });
-    if (!still) requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
 })();
 </script>
 </body>

@@ -1,5 +1,5 @@
 # Creates icon.ico for Graxify (and discord-icon.png, a 1024 px copy for the Discord Developer Portal).
-#   make-icon.ps1               -> draws the default Graxify icon (chibi cat-ear mascot wearing headphones)
+#   make-icon.ps1               -> uses the Graxify logo, brand/logo.png (without it: draws the old mascot icon)
 #   make-icon.ps1 picture.png   -> turns your own picture (PNG/JPG/BMP) into the icon (center-cropped to a square)
 #   make-icon.ps1 -RefreshShell Graxify.exe -> asks Explorer to redraw that file's icon (it keeps old icons in memory)
 param([string]$Image = '', [string]$Out = (Join-Path $PSScriptRoot 'icon.ico'), [string]$RefreshShell = '')
@@ -208,6 +208,8 @@ function Draw-FromPicture([System.Drawing.Image]$source, [int]$size) {
 }
 
 $source = $null
+# The Graxify logo (brand/logo.png, made from brand/logo-source.jpg) is the default picture.
+if (-not $Image -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'brand\logo.png'))) { $Image = Join-Path $PSScriptRoot 'brand\logo.png' }
 if ($Image) {
     if (-not (Test-Path -LiteralPath $Image)) { throw "Picture not found: $Image" }
     $source = [System.Drawing.Image]::FromFile((Resolve-Path -LiteralPath $Image).Path)
