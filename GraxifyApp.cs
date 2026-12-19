@@ -179,6 +179,7 @@ internal sealed class PlaylistData
     [DataMember] public string Id { get; set; }
     [DataMember] public string Name { get; set; }
     [DataMember] public List<string> Paths { get; set; }
+    [DataMember] public bool Public { get; set; }   // shown on the account's profile
 }
 
 // ───────────────────────────── Track model ─────────────────────────────

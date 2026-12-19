@@ -189,8 +189,10 @@ internal sealed partial class PlayerWindow
             accountSearchTimer.Stop();
             SearchPeople(accountQuery);
         };
-        // Taste is shared at most once a day, quietly, so Blends follow what you listen to.
-        if (SignedIn) Dispatcher.BeginInvoke(new Action(delegate { ShareTaste(false); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        backupTimer.Tick += delegate { BackupLibrary(false); };
+        // Taste is shared at most once a day, quietly, so Blends follow what you listen to; the library backup
+        // catches up with changes made while signed out of the server.
+        if (SignedIn) Dispatcher.BeginInvoke(new Action(delegate { ShareTaste(false); BackupLibrary(false); }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     private void SaveAccountState(PlayerState state)
@@ -199,6 +201,7 @@ internal sealed partial class PlayerWindow
         state.AccountHandle = accountHandle;
         state.AccountName = accountName;
         state.AccountEmail = accountEmail;
+        BackupSoon();
     }
 
     private Button MakeAccountButton()
@@ -252,6 +255,7 @@ internal sealed partial class PlayerWindow
         searchBox.ToolTip = null;
         RenderAccount();
         if (SignedIn && accountFriends == null) LoadFriends();
+        if (SignedIn && accountMe == null) LoadMe();
     }
 
     // The search box at the top finds people on this page.
@@ -288,7 +292,7 @@ internal sealed partial class PlayerWindow
         if (!SignedIn) RenderSignIn();
         else
         {
-            RenderPeople();
+            if (!RenderAccountView()) RenderPeople();
             RenderProfile();
         }
     }
@@ -380,11 +384,15 @@ internal sealed partial class PlayerWindow
                 accountEmail = email;
                 accountPendingEmail = null;
                 accountFriends = null;
+                accountMe = null;
+                accountView = null;
+                lastBackup = null;
                 SetAccountStatus("", false);
                 SaveState();
                 UpdateAccountPage();
                 ShowMessage(String.Format(TA(Web.Text(reply, "created") == "True" ? "accWelcome" : "accSignedIn"), accountHandle));
                 ShareTaste(true);
+                RestoreBackup();
             },
             delegate(Exception error) { SetAccountStatus(AccountError(error), true); });
     }
@@ -394,9 +402,13 @@ internal sealed partial class PlayerWindow
         string token = accountToken;
         if (tellServer && token != null)
             RunInBackground(delegate { return AccountApi.Call("POST", "/auth/logout", null, token); }, delegate(object ignored) { }, delegate(Exception ignored) { });
+        backupTimer.Stop();
         accountToken = null;
         accountFriends = null;
         accountResults = null;
+        accountMe = null;
+        accountView = null;
+        lastBackup = null;
         accountTasteShared = DateTime.MinValue;
         SaveState();
         UpdateAccountPage();
@@ -474,12 +486,27 @@ internal sealed partial class PlayerWindow
     // following: true in "following", false in "followers", null for search results (asked from the server when clicked).
     private Grid PersonRow(object user, bool? following)
     {
+        return PersonRow(user, following, false);
+    }
+
+    // Clicking the picture or the name opens the person's profile.
+    private Grid PersonRow(object user, bool? following, bool self)
+    {
         string handle = Web.Text(user, "handle");
         bool mutual = Web.Text(user, "mutual") == "True";
-        Grid row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
+        Grid row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        StackPanel names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Button open = MakeButton("", "Transparent", "#E8EAEC", new Thickness(0));
+        open.HorizontalAlignment = HorizontalAlignment.Left;
+        open.HorizontalContentAlignment = HorizontalAlignment.Left;
+        open.Click += delegate { OpenProfile(handle); };
+        StackPanel person = new StackPanel { Orientation = Orientation.Horizontal };
+        person.Children.Add(Avatar(handle, Web.Text(user, "name"), Web.Child(user, "photo"), 38));
+        open.Content = person;
+        row.Children.Add(open);
+        StackPanel names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        person.Children.Add(names);
         StackPanel top = new StackPanel { Orientation = Orientation.Horizontal };
         top.Children.Add(MakeText(Web.Text(user, "name"), 13.5, "#E8EAEC", FontWeights.SemiBold));
         if (mutual)
@@ -489,8 +516,7 @@ internal sealed partial class PlayerWindow
             top.Children.Add(tag);
         }
         names.Children.Add(top);
-        names.Children.Add(MakeText("@" + handle, 11.5, "#818A90", null));
-        row.Children.Add(names);
+        names.Children.Add(MakeText("@" + handle + (self ? " · " + TP("prYou") : ""), 11.5, "#818A90", null));
         StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(buttons, 1);
         row.Children.Add(buttons);
@@ -503,7 +529,8 @@ internal sealed partial class PlayerWindow
             buttons.Children.Add(blend);
         }
         bool isFollowing = following == true || (following == false && mutual);
-        if (following == null)
+        if (self) { }
+        else if (following == null)
         {
             Button follow = MakeButton(TA("accFollow"), "#2A3025", "#C8F393", new Thickness(14, 6, 14, 6));
             follow.Click += delegate { Follow(handle, true); };
@@ -539,6 +566,7 @@ internal sealed partial class PlayerWindow
     private void RenderProfile()
     {
         accountSide.Children.Add(Heading(TA("accProfile")));
+        RenderMyProfileTop();
         accountSide.Children.Add(MakeText(TA("accName"), 10.5, "#818A90", null));
         TextBox name = JamTextBox(accountName, 40, 13.5);
         name.Margin = new Thickness(0, 4, 0, 8);
@@ -556,6 +584,7 @@ internal sealed partial class PlayerWindow
         accountSide.Children.Add(email);
         accountSide.Children.Add(Faint(TA("accOnlyYou")));
 
+        RenderMyProfileLibrary();
         accountSide.Children.Add(Heading(TA("accTaste")));
         accountSide.Children.Add(Faint(TA("accTasteInfo")));
         Button share = MakeButton(TA("accTasteShare"), "#2A3025", "#C8F393", new Thickness(14, 6, 14, 6));

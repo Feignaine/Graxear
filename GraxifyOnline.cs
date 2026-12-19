@@ -111,6 +111,11 @@ internal static class Web
         double value = Number(node, key, 0);
         return value > Int32.MinValue && value < Int32.MaxValue ? (int)value : 0;
     }
+
+    public static long Long(object node, string key)
+    {
+        return (long)Number(node, key, 0);
+    }
 }
 
 // ───────────────────────────── Music server (Subsonic / OpenSubsonic) ─────────────────────────────
