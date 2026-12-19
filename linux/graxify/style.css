@@ -1,14 +1,14 @@
 /* Graxify: dark interface with a lime accent, matching the Windows and Android versions. */
 
-@define-color gx_bg #111315;
-@define-color gx_panel #171a1d;
-@define-color gx_card #202428;
-@define-color gx_border #2b3136;
-@define-color gx_text #e8eaec;
-@define-color gx_muted #9aa3a8;
-@define-color gx_lime #acb2ed;
-@define-color gx_lime_dark #31334c;
-@define-color gx_on_lime #17182d;
+@define-color gx_bg #100D19;
+@define-color gx_panel #151222;
+@define-color gx_card #1E192F;
+@define-color gx_border #28223f;
+@define-color gx_text #e8e7ed;
+@define-color gx_muted #9b98aa;
+@define-color gx_lime #b69af8;
+@define-color gx_lime_dark #352a52;
+@define-color gx_on_lime #1a1330;
 
 @define-color accent_color @gx_lime;
 @define-color accent_bg_color @gx_lime;
@@ -42,9 +42,9 @@ headerbar .subtitle {
 
 button {
     background-image: none;
-    background-color: #262c31;
+    background-color: #241e39;
     color: @gx_text;
-    border: 1px solid #343a40;
+    border: 1px solid #322d47;
     border-radius: 8px;
     box-shadow: none;
     text-shadow: none;
@@ -52,16 +52,16 @@ button {
 }
 
 button:hover {
-    background-color: #2f363c;
+    background-color: #2e2a41;
 }
 
 button:active, button:checked {
-    background-color: #353d44;
+    background-color: #352f4a;
 }
 
 button:disabled {
-    background-color: #1d2125;
-    color: #5f686e;
+    background-color: #1b172b;
+    color: #605c71;
 }
 
 button.flat, button.titlebutton {
@@ -84,7 +84,7 @@ button.suggested-action {
 }
 
 button.suggested-action:hover {
-    background-color: #ccd1f9;
+    background-color: #d5c6fc;
 }
 
 button.suggested-action image {
@@ -101,7 +101,7 @@ entry {
     background-image: none;
     background-color: @gx_card;
     color: @gx_text;
-    border: 1px solid #343a40;
+    border: 1px solid #322d47;
     box-shadow: none;
 }
 
@@ -116,14 +116,14 @@ entry image {
 popover, popover.background {
     background-color: @gx_card;
     color: @gx_text;
-    border: 1px solid #343a40;
+    border: 1px solid #322d47;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
 menu, .menu, .context-menu {
     background-color: @gx_card;
     color: @gx_text;
-    border: 1px solid #343a40;
+    border: 1px solid #322d47;
     padding: 4px 0;
 }
 
@@ -138,11 +138,11 @@ menuitem:hover {
 }
 
 menuitem:disabled, menuitem:disabled label {
-    color: #5f686e;
+    color: #605c71;
 }
 
 menu separator, .menu separator {
-    background-color: #343a40;
+    background-color: #322d47;
     margin: 4px 0;
 }
 
@@ -151,9 +151,9 @@ menu arrow {
 }
 
 tooltip, tooltip.background {
-    background-color: #262c31;
+    background-color: #241e39;
     color: @gx_text;
-    border: 1px solid #343a40;
+    border: 1px solid #322d47;
 }
 
 tooltip label {
@@ -162,21 +162,21 @@ tooltip label {
 
 switch {
     background-image: none;
-    background-color: #33393e;
-    border-color: #343a40;
+    background-color: #312c45;
+    border-color: #322d47;
     color: @gx_text;
 }
 
 switch slider {
     background-image: none;
-    background-color: #f2f4f4;
+    background-color: #f2f1f5;
     border-color: transparent;
     box-shadow: none;
 }
 
 scale trough {
     background-image: none;
-    background-color: #33393e;
+    background-color: #312c45;
     border: none;
 }
 
@@ -193,7 +193,7 @@ scale trough {
 
 scale slider {
     background-image: none;
-    background-color: #f2f4f4;
+    background-color: #f2f1f5;
     border: none;
     border-radius: 999px;
     box-shadow: none;
@@ -207,7 +207,7 @@ scale slider:hover {
 }
 
 scale marks indicator {
-    color: #5a636a;
+    color: #5c586c;
 }
 
 scrollbar, scrollbar trough {
@@ -216,7 +216,7 @@ scrollbar, scrollbar trough {
 }
 
 scrollbar slider {
-    background-color: #3a4147;
+    background-color: #38324f;
     border: none;
     border-radius: 4px;
     min-width: 7px;
@@ -224,13 +224,13 @@ scrollbar slider {
 }
 
 scrollbar slider:hover, scrollbar slider:active {
-    background-color: #5a636a;
+    background-color: #5c586c;
 }
 
 check, radio {
     background-image: none;
     background-color: @gx_card;
-    border-color: #5a636a;
+    border-color: #5c586c;
     color: @gx_on_lime;
 }
 
@@ -295,7 +295,7 @@ window.gx-window, .gx-settings, .gx-content, .gx-content scrolledwindow, .gx-con
     margin: 1px 10px;
     padding: 8px 12px;
     border-radius: 8px;
-    color: #c9cfd2;
+    color: #c9c6d5;
 }
 
 .gx-nav row:hover {
@@ -337,7 +337,7 @@ window.gx-window, .gx-settings, .gx-content, .gx-content scrolledwindow, .gx-con
 
 .gx-header {
     padding: 26px 28px 18px 28px;
-    background-image: linear-gradient(to bottom, #1f202e, @gx_bg);
+    background-image: linear-gradient(to bottom, #1e1830, @gx_bg);
 }
 
 .gx-kicker {
@@ -361,7 +361,7 @@ window.gx-window, .gx-settings, .gx-content, .gx-content scrolledwindow, .gx-con
 }
 
 .gx-link:hover {
-    color: #d8dcf9;
+    color: #e1d6fc;
     background: none;
 }
 
@@ -370,7 +370,7 @@ window.gx-window, .gx-settings, .gx-content, .gx-content scrolledwindow, .gx-con
 }
 
 .gx-dim {
-    color: #4a5258;
+    color: #463f63;
 }
 
 .gx-small {
@@ -395,7 +395,7 @@ button.gx-accent-button {
 }
 
 button.gx-accent-button:hover {
-    background-color: #ccd1f9;
+    background-color: #d5c6fc;
 }
 
 button.gx-accent-button image {
@@ -478,7 +478,7 @@ button.gx-np-artist:hover {
 
 .gx-np-format {
     font-size: 11px;
-    color: #6f797f;
+    color: #706b83;
 }
 
 button.gx-flat, button.gx-flat:hover {
@@ -501,7 +501,7 @@ button.gx-play {
 }
 
 button.gx-play:hover {
-    background-color: #ccd1f9;
+    background-color: #d5c6fc;
 }
 
 button.gx-play image {
@@ -529,7 +529,7 @@ scale.gx-seek highlight, scale.gx-volume highlight, popover.gx-eq scale highligh
 
 scale.gx-seek trough, scale.gx-volume trough {
     min-height: 4px;
-    background-color: #33393e;
+    background-color: #312c45;
     border: none;
 }
 
@@ -538,7 +538,7 @@ scale.gx-seek slider, scale.gx-volume slider {
     min-height: 12px;
     margin: -5px;
     background-image: none;
-    background-color: #f2f4f4;
+    background-color: #f2f1f5;
     border: none;
     box-shadow: none;
 }
@@ -557,9 +557,9 @@ button.gx-eq-button.gx-on {
 /* Toast */
 
 .gx-toast {
-    background-color: #262c31;
+    background-color: #241e39;
     color: @gx_text;
-    border: 1px solid #343a40;
+    border: 1px solid #322d47;
     border-radius: 999px;
     padding: 9px 18px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
@@ -592,13 +592,13 @@ switch:checked {
 }
 
 switch:checked slider {
-    background-color: #f2f4f4;
+    background-color: #f2f1f5;
 }
 
 /* Friends page */
 .gx-tag {
-  background-color: #28293d;
-  color: #ccd1f9;
+  background-color: #2a2140;
+  color: #d5c6fc;
   border-radius: 4px;
   padding: 0 6px;
   font-size: 0.8em;

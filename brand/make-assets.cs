@@ -1,6 +1,6 @@
 using System; using System.Drawing; using System.Drawing.Drawing2D; using System.Drawing.Imaging; using System.Drawing.Text; using System.IO;
 
-// Makes Graxify's logo files from brand/logo-source.jpg (the 2000 px picture with the rounded card in the middle).
+// Makes Graxify's logo files from brand/logo-violet.png (made by recolor.cs from logo-source.jpg; the 2000 px picture with the rounded card in the middle).
 static class Assets
 {
     const int CardX = 336, CardY = 336, CardSize = 1332, Radius = 304;
@@ -75,11 +75,11 @@ static class Assets
         using (Graphics g = Graphics.FromImage(image))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias; g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            g.Clear(ColorTranslator.FromHtml("#0E0F14"));
+            g.Clear(ColorTranslator.FromHtml("#0D0A1A"));
             using (GraphicsPath glow = new GraphicsPath())
             {
                 glow.AddEllipse(-120, -260, 900, 900);
-                using (PathGradientBrush brush = new PathGradientBrush(glow) { CenterColor = Color.FromArgb(70, 120, 132, 255), SurroundColors = new[] { Color.FromArgb(0, 14, 15, 20) } })
+                using (PathGradientBrush brush = new PathGradientBrush(glow) { CenterColor = Color.FromArgb(80, 120, 70, 220), SurroundColors = new[] { Color.FromArgb(0, 13, 10, 26) } })
                     g.FillPath(brush, glow);
             }
             g.DrawImage(card, new Rectangle(110, 145, 340, 340));
@@ -87,9 +87,9 @@ static class Assets
             using (Font line = new Font("Segoe UI", 36, FontStyle.Regular, GraphicsUnit.Pixel))
             using (Font small = new Font("Segoe UI Semibold", 22, FontStyle.Regular, GraphicsUnit.Pixel))
             {
-                g.DrawString("Graxify", title, new SolidBrush(ColorTranslator.FromHtml("#F2F3FA")), 505, 175);
-                g.DrawString("Tune in, zone out.", line, new SolidBrush(ColorTranslator.FromHtml("#ACB2ED")), 512, 300);
-                g.DrawString("FREE MUSIC PLAYER  ·  WINDOWS  ·  ANDROID  ·  LINUX", small, new SolidBrush(ColorTranslator.FromHtml("#7E8298")), 514, 380);
+                g.DrawString("Graxify", title, new SolidBrush(ColorTranslator.FromHtml("#F8F7FC")), 505, 175);
+                g.DrawString("Tune in, zone out.", line, new SolidBrush(ColorTranslator.FromHtml("#DCCBFB")), 512, 300);
+                g.DrawString("FREE MUSIC PLAYER  ·  WINDOWS  ·  ANDROID  ·  LINUX", small, new SolidBrush(ColorTranslator.FromHtml("#A39CC0")), 514, 380);
             }
             image.Save(path, ImageFormat.Png);
         }
@@ -105,7 +105,7 @@ static class Assets
     static void Main(string[] args)
     {
         string root = args[0];
-        source = new Bitmap(Path.Combine(root, @"brand\logo-source.jpg"));
+        source = new Bitmap(Path.Combine(root, @"brand\logo-violet.png"));
         Bitmap card = Card();
         using (Bitmap master = Resize(card, 1024)) Save(master, Path.Combine(root, @"brand\logo.png"));
         using (Bitmap site = Resize(card, 512)) Save(site, Path.Combine(root, @"docs\icon.png"));

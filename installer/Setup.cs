@@ -475,7 +475,7 @@ internal static class Installer
 
 internal sealed class SetupWindow : Window
 {
-    private static readonly Brush Accent = Make("#ACB2ED");
+    private static readonly Brush Accent = Make("#B69AF8");
     private readonly bool uninstall;
     private TextBox folderBox;
     private CheckBox desktopBox;
@@ -495,8 +495,8 @@ internal sealed class SetupWindow : Window
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = Make("#171A1D");
-        Foreground = Make("#E8EAEC");
+        Background = Make("#151222");
+        Foreground = Make("#E8E7ED");
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 13;
         UseLayoutRounding = true;
@@ -513,7 +513,7 @@ internal sealed class SetupWindow : Window
     {
         DockPanel root = new DockPanel();
 
-        Border header = new Border { Background = Make("#1E2226"), Padding = new Thickness(26, 22, 26, 20) };
+        Border header = new Border { Background = Make("#1C182C"), Padding = new Thickness(26, 22, 26, 20) };
         DockPanel.SetDock(header, Dock.Top);
         StackPanel headerRow = new StackPanel { Orientation = Orientation.Horizontal };
         header.Child = headerRow;
@@ -524,26 +524,26 @@ internal sealed class SetupWindow : Window
             headerRow.Children.Add(logo);
         }
         StackPanel titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        titles.Children.Add(Text(uninstall ? "Uninstall Graxify" : "Graxify", 22, "#F3F4F4", FontWeights.Bold));
+        titles.Children.Add(Text(uninstall ? "Uninstall Graxify" : "Graxify", 22, "#F2F2F5", FontWeights.Bold));
         string installed = Installer.InstalledVersion();
         string subtitle;
         if (uninstall) subtitle = "Remove Graxify from this PC";
         else if (installed == null) subtitle = "Version " + SetupInfo.Version + "  ·  music player for Windows";
         else if (installed == SetupInfo.Version) subtitle = "Version " + SetupInfo.Version + " is already installed  ·  reinstall";
         else subtitle = "Update from version " + installed + " to " + SetupInfo.Version;
-        titles.Children.Add(Text(subtitle, 12, "#8A9399", null));
+        titles.Children.Add(Text(subtitle, 12, "#8B879C", null));
         headerRow.Children.Add(titles);
         root.Children.Add(header);
 
-        Border footer = new Border { Background = Make("#1E2226"), Padding = new Thickness(26, 14, 26, 14) };
+        Border footer = new Border { Background = Make("#1C182C"), Padding = new Thickness(26, 14, 26, 14) };
         DockPanel.SetDock(footer, Dock.Bottom);
         DockPanel footerRow = new DockPanel();
         footer.Child = footerRow;
         StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal };
         DockPanel.SetDock(buttons, Dock.Right);
-        cancelButton = MakeButton("Cancel", "#2A2F33", "#DDE1E3");
+        cancelButton = MakeButton("Cancel", "#26213C", "#DDDBE5");
         cancelButton.Click += delegate { Close(); };
-        primaryButton = MakeButton(uninstall ? "Uninstall" : installed == null ? "Install" : "Update", uninstall ? "#E06C6C" : "#ACB2ED", uninstall ? "#1A0D0D" : "#17182D");
+        primaryButton = MakeButton(uninstall ? "Uninstall" : installed == null ? "Install" : "Update", uninstall ? "#E06C6C" : "#B69AF8", uninstall ? "#1A0D0D" : "#1A1330");
         primaryButton.FontWeight = FontWeights.SemiBold;
         primaryButton.Margin = new Thickness(8, 0, 0, 0);
         primaryButton.IsDefault = true;
@@ -551,7 +551,7 @@ internal sealed class SetupWindow : Window
         buttons.Children.Add(cancelButton);
         buttons.Children.Add(primaryButton);
         footerRow.Children.Add(buttons);
-        statusText = Text("", 12, "#8A9399", null);
+        statusText = Text("", 12, "#8B879C", null);
         statusText.VerticalAlignment = VerticalAlignment.Center;
         statusText.TextWrapping = TextWrapping.Wrap;
         footerRow.Children.Add(statusText);
@@ -561,22 +561,22 @@ internal sealed class SetupWindow : Window
         root.Children.Add(options);
         if (uninstall)
         {
-            TextBlock message = Text("Graxify will be removed from this PC. Your music files are not touched.", 13, "#C9CED1", null);
+            TextBlock message = Text("Graxify will be removed from this PC. Your music files are not touched.", 13, "#C8C5D5", null);
             message.TextWrapping = TextWrapping.Wrap;
             options.Children.Add(message);
             purgeBox = MakeCheckBox("Also delete my Graxify settings, playlists and favorites", false);
             purgeBox.Margin = new Thickness(0, 16, 0, 0);
             options.Children.Add(purgeBox);
-            TextBlock where = Text(Installer.UserDataFolder, 11, "#6F787E", null);
+            TextBlock where = Text(Installer.UserDataFolder, 11, "#6F6B82", null);
             where.Margin = new Thickness(24, 2, 0, 0);
             where.TextWrapping = TextWrapping.Wrap;
             options.Children.Add(where);
         }
         else
         {
-            options.Children.Add(Text("Install folder", 12, "#AEB4B8", FontWeights.SemiBold));
+            options.Children.Add(Text("Install folder", 12, "#ACA7BF", FontWeights.SemiBold));
             DockPanel folderRow = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            Button browse = MakeButton("Browse…", "#2A2F33", "#DDE1E3");
+            Button browse = MakeButton("Browse…", "#26213C", "#DDDBE5");
             browse.Margin = new Thickness(8, 0, 0, 0);
             browse.Click += delegate { Browse(); };
             DockPanel.SetDock(browse, Dock.Right);
@@ -584,9 +584,9 @@ internal sealed class SetupWindow : Window
             folderBox = new TextBox
             {
                 Text = Setup.Directory ?? Installer.DefaultDirectory(),
-                Background = Make("#24292D"),
-                Foreground = Make("#E8EAEC"),
-                BorderBrush = Make("#343A40"),
+                Background = Make("#211C35"),
+                Foreground = Make("#E8E7ED"),
+                BorderBrush = Make("#322D47"),
                 BorderThickness = new Thickness(1),
                 Padding = new Thickness(8, 6, 8, 6),
                 CaretBrush = Accent,
@@ -600,7 +600,7 @@ internal sealed class SetupWindow : Window
             launchBox = MakeCheckBox("Start Graxify when setup is done", true);
             launchBox.Margin = new Thickness(0, 8, 0, 0);
             options.Children.Add(launchBox);
-            TextBlock note = Text("Installs for your Windows account only, so no administrator rights are needed. Your settings and playlists are kept when you update.", 11.5, "#7C858B", null);
+            TextBlock note = Text("Installs for your Windows account only, so no administrator rights are needed. Your settings and playlists are kept when you update.", 11.5, "#7C7790", null);
             note.TextWrapping = TextWrapping.Wrap;
             note.Margin = new Thickness(0, 16, 0, 0);
             options.Children.Add(note);
@@ -689,10 +689,10 @@ internal sealed class SetupWindow : Window
         primaryButton.IsEnabled = true;
         primaryButton.Content = "Close";
         primaryButton.Background = Accent;
-        primaryButton.Foreground = Make("#17182D");
+        primaryButton.Foreground = Make("#1A1330");
         cancelButton.Visibility = Visibility.Collapsed;
         ShowStatus(uninstall ? "Graxify was removed." : "Graxify is installed. Find it in the Start menu.", false);
-        statusText.Foreground = Make("#CCD1F9");
+        statusText.Foreground = Make("#D5C6FC");
         if (!uninstall && launch)
         {
             try
@@ -722,7 +722,7 @@ internal sealed class SetupWindow : Window
     private void ShowStatus(string text, bool problem)
     {
         statusText.Text = text;
-        statusText.Foreground = Make(problem ? "#F0A0A0" : "#8A9399");
+        statusText.Foreground = Make(problem ? "#F0A0A0" : "#8B879C");
     }
 
     private static ImageSource LoadIcon(int size)
@@ -764,7 +764,7 @@ internal sealed class SetupWindow : Window
         {
             Content = text,
             IsChecked = isChecked,
-            Foreground = Make("#DDE1E3"),
+            Foreground = Make("#DDDBE5"),
             FontSize = 13,
             Cursor = Cursors.Hand,
             VerticalContentAlignment = VerticalAlignment.Center

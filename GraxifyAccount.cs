@@ -206,7 +206,7 @@ internal sealed partial class PlayerWindow
 
     private Button MakeAccountButton()
     {
-        accountButton = MakeButton("", "Transparent", "#DDE1E3", new Thickness(12, 9, 12, 9));
+        accountButton = MakeButton("", "Transparent", "#DDDBE5", new Thickness(12, 9, 12, 9));
         accountButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         accountButton.Click += delegate { SetLibraryMode("Account"); };
         return accountButton;
@@ -233,7 +233,7 @@ internal sealed partial class PlayerWindow
         accountPanel.Children.Add(accountSideBox);
         accountSide = new StackPanel();
         sideScroll.Content = accountSide;
-        accountStatus = MakeText("", 12, "#AEB4B8", null);
+        accountStatus = MakeText("", 12, "#ACA7BF", null);
         accountStatus.TextWrapping = TextWrapping.Wrap;
     }
 
@@ -242,8 +242,8 @@ internal sealed partial class PlayerWindow
         if (accountButton == null) return;
         bool active = IsAccountMode;
         accountButton.Content = TA("accNav");
-        accountButton.Background = MakeBrush(active ? "#28293D" : "Transparent");
-        accountButton.Foreground = MakeBrush(active ? "#CCD1F9" : "#DDE1E3");
+        accountButton.Background = MakeBrush(active ? "#2A2140" : "Transparent");
+        accountButton.Foreground = MakeBrush(active ? "#D5C6FC" : "#DDDBE5");
         accountPanel.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         if (!active) return;
         libraryContent.Visibility = Visibility.Collapsed;
@@ -277,7 +277,7 @@ internal sealed partial class PlayerWindow
     private void SetAccountStatus(string text, bool problem)
     {
         accountStatus.Text = text ?? "";
-        accountStatus.Foreground = MakeBrush(problem ? "#E8A0A0" : "#AEB4B8");
+        accountStatus.Foreground = MakeBrush(problem ? "#E8A0A0" : "#ACA7BF");
     }
 
     private void RenderAccount()
@@ -303,18 +303,18 @@ internal sealed partial class PlayerWindow
     {
         StackPanel box = new StackPanel { MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
         accountLeft.Children.Add(box);
-        TextBlock intro = MakeText(TA("accIntro"), 13, "#AEB4B8", null);
+        TextBlock intro = MakeText(TA("accIntro"), 13, "#ACA7BF", null);
         intro.TextWrapping = TextWrapping.Wrap;
         intro.Margin = new Thickness(0, 0, 0, 18);
         box.Children.Add(intro);
-        box.Children.Add(MakeText(TA("accEmail"), 10.5, "#818A90", FontWeights.Bold));
+        box.Children.Add(MakeText(TA("accEmail"), 10.5, "#817D94", FontWeights.Bold));
         TextBox email = JamTextBox(accountPendingEmail ?? accountEmail, 254, 14);
         email.Margin = new Thickness(0, 6, 0, 12);
         email.IsEnabled = accountPendingEmail == null;
         box.Children.Add(email);
         if (accountPendingEmail == null)
         {
-            Button send = MakeButton(TA("accSendCode"), "#ACB2ED", "#17182D", new Thickness(18, 10, 18, 10));
+            Button send = MakeButton(TA("accSendCode"), "#B69AF8", "#1A1330", new Thickness(18, 10, 18, 10));
             send.FontWeight = FontWeights.Bold;
             send.HorizontalAlignment = HorizontalAlignment.Left;
             send.Click += delegate { SendSignInCode(email.Text.Trim()); };
@@ -323,23 +323,23 @@ internal sealed partial class PlayerWindow
         }
         else
         {
-            box.Children.Add(MakeText(TA("accCode"), 10.5, "#818A90", FontWeights.Bold));
+            box.Children.Add(MakeText(TA("accCode"), 10.5, "#817D94", FontWeights.Bold));
             StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
             TextBox code = JamTextBox("", 6, 20);
             code.Width = 150;
             code.KeyDown += delegate(object sender, KeyEventArgs args) { if (args.Key == Key.Enter) { VerifySignInCode(code.Text); args.Handled = true; } };
             row.Children.Add(code);
-            Button signIn = MakeButton(TA("accSignIn"), "#ACB2ED", "#17182D", new Thickness(18, 8, 18, 8));
+            Button signIn = MakeButton(TA("accSignIn"), "#B69AF8", "#1A1330", new Thickness(18, 8, 18, 8));
             signIn.FontWeight = FontWeights.Bold;
             signIn.Margin = new Thickness(8, 0, 0, 0);
             signIn.Click += delegate { VerifySignInCode(code.Text); };
             row.Children.Add(signIn);
             box.Children.Add(row);
             StackPanel links = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
-            Button resend = MakeButton(TA("accResend"), "#28293D", "#CCD1F9", new Thickness(12, 6, 12, 6));
+            Button resend = MakeButton(TA("accResend"), "#2A2140", "#D5C6FC", new Thickness(12, 6, 12, 6));
             resend.Click += delegate { SendSignInCode(accountPendingEmail); };
             links.Children.Add(resend);
-            Button other = MakeButton(TA("accOtherEmail"), "Transparent", "#AEB4B8", new Thickness(12, 6, 12, 6));
+            Button other = MakeButton(TA("accOtherEmail"), "Transparent", "#ACA7BF", new Thickness(12, 6, 12, 6));
             other.Margin = new Thickness(8, 0, 0, 0);
             other.Click += delegate
             {
@@ -469,14 +469,14 @@ internal sealed partial class PlayerWindow
 
     private TextBlock Heading(string text)
     {
-        TextBlock heading = MakeText(text, 10.5, "#818A90", FontWeights.Bold);
+        TextBlock heading = MakeText(text, 10.5, "#817D94", FontWeights.Bold);
         heading.Margin = new Thickness(0, 14, 0, 6);
         return heading;
     }
 
     private TextBlock Faint(string text)
     {
-        TextBlock faint = MakeText(text, 12, "#727B80", null);
+        TextBlock faint = MakeText(text, 12, "#726D85", null);
         faint.TextWrapping = TextWrapping.Wrap;
         faint.Margin = new Thickness(0, 2, 0, 6);
         return faint;
@@ -496,7 +496,7 @@ internal sealed partial class PlayerWindow
         Grid row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Button open = MakeButton("", "Transparent", "#E8EAEC", new Thickness(0));
+        Button open = MakeButton("", "Transparent", "#E8E7ED", new Thickness(0));
         open.HorizontalAlignment = HorizontalAlignment.Left;
         open.HorizontalContentAlignment = HorizontalAlignment.Left;
         open.Click += delegate { OpenProfile(handle); };
@@ -507,21 +507,21 @@ internal sealed partial class PlayerWindow
         StackPanel names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         person.Children.Add(names);
         StackPanel top = new StackPanel { Orientation = Orientation.Horizontal };
-        top.Children.Add(MakeText(Web.Text(user, "name"), 13.5, "#E8EAEC", FontWeights.SemiBold));
+        top.Children.Add(MakeText(Web.Text(user, "name"), 13.5, "#E8E7ED", FontWeights.SemiBold));
         if (mutual)
         {
-            Border tag = new Border { Background = MakeBrush("#28293D"), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(8, 0, 0, 0) };
-            tag.Child = MakeText(TA("accMutual"), 10.5, "#CCD1F9", FontWeights.Bold);
+            Border tag = new Border { Background = MakeBrush("#2A2140"), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(8, 0, 0, 0) };
+            tag.Child = MakeText(TA("accMutual"), 10.5, "#D5C6FC", FontWeights.Bold);
             top.Children.Add(tag);
         }
         names.Children.Add(top);
-        names.Children.Add(MakeText("@" + handle + (self ? " · " + TP("prYou") : ""), 11.5, "#818A90", null));
+        names.Children.Add(MakeText("@" + handle + (self ? " · " + TP("prYou") : ""), 11.5, "#817D94", null));
         StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(buttons, 1);
         row.Children.Add(buttons);
         if (mutual)
         {
-            Button blend = MakeButton(TA("accBlend"), "#ACB2ED", "#17182D", new Thickness(14, 6, 14, 6));
+            Button blend = MakeButton(TA("accBlend"), "#B69AF8", "#1A1330", new Thickness(14, 6, 14, 6));
             blend.FontWeight = FontWeights.Bold;
             blend.Margin = new Thickness(0, 0, 8, 0);
             blend.Click += delegate { MakeBlend(handle); };
@@ -531,19 +531,19 @@ internal sealed partial class PlayerWindow
         if (self) { }
         else if (following == null)
         {
-            Button follow = MakeButton(TA("accFollow"), "#28293D", "#CCD1F9", new Thickness(14, 6, 14, 6));
+            Button follow = MakeButton(TA("accFollow"), "#2A2140", "#D5C6FC", new Thickness(14, 6, 14, 6));
             follow.Click += delegate { Follow(handle, true); };
             buttons.Children.Add(follow);
         }
         else if (isFollowing)
         {
-            Button unfollow = MakeButton(TA("accUnfollow"), "Transparent", "#AEB4B8", new Thickness(12, 6, 12, 6));
+            Button unfollow = MakeButton(TA("accUnfollow"), "Transparent", "#ACA7BF", new Thickness(12, 6, 12, 6));
             unfollow.Click += delegate { Follow(handle, false); };
             buttons.Children.Add(unfollow);
         }
         else
         {
-            Button back = MakeButton(TA("accFollowBack"), "#28293D", "#CCD1F9", new Thickness(14, 6, 14, 6));
+            Button back = MakeButton(TA("accFollowBack"), "#2A2140", "#D5C6FC", new Thickness(14, 6, 14, 6));
             back.Click += delegate { Follow(handle, true); };
             buttons.Children.Add(back);
         }
@@ -566,19 +566,19 @@ internal sealed partial class PlayerWindow
     {
         accountSide.Children.Add(Heading(TA("accProfile")));
         RenderMyProfileTop();
-        accountSide.Children.Add(MakeText(TA("accName"), 10.5, "#818A90", null));
+        accountSide.Children.Add(MakeText(TA("accName"), 10.5, "#817D94", null));
         TextBox name = JamTextBox(accountName, 40, 13.5);
         name.Margin = new Thickness(0, 4, 0, 8);
         accountSide.Children.Add(name);
-        accountSide.Children.Add(MakeText(TA("accHandle"), 10.5, "#818A90", null));
+        accountSide.Children.Add(MakeText(TA("accHandle"), 10.5, "#817D94", null));
         TextBox handle = JamTextBox(accountHandle, 20, 13.5);
         handle.Margin = new Thickness(0, 4, 0, 8);
         accountSide.Children.Add(handle);
-        Button save = MakeButton(TA("accSave"), "#28293D", "#CCD1F9", new Thickness(14, 6, 14, 6));
+        Button save = MakeButton(TA("accSave"), "#2A2140", "#D5C6FC", new Thickness(14, 6, 14, 6));
         save.HorizontalAlignment = HorizontalAlignment.Left;
         save.Click += delegate { SaveProfile(name.Text.Trim(), handle.Text.Trim()); };
         accountSide.Children.Add(save);
-        TextBlock email = MakeText(accountEmail, 12, "#AEB4B8", null);
+        TextBlock email = MakeText(accountEmail, 12, "#ACA7BF", null);
         email.Margin = new Thickness(0, 12, 0, 0);
         accountSide.Children.Add(email);
         accountSide.Children.Add(Faint(TA("accOnlyYou")));
@@ -586,13 +586,13 @@ internal sealed partial class PlayerWindow
         RenderMyProfileLibrary();
         accountSide.Children.Add(Heading(TA("accTaste")));
         accountSide.Children.Add(Faint(TA("accTasteInfo")));
-        Button share = MakeButton(TA("accTasteShare"), "#28293D", "#CCD1F9", new Thickness(14, 6, 14, 6));
+        Button share = MakeButton(TA("accTasteShare"), "#2A2140", "#D5C6FC", new Thickness(14, 6, 14, 6));
         share.HorizontalAlignment = HorizontalAlignment.Left;
         share.Click += delegate { ShareTaste(true); };
         accountSide.Children.Add(share);
 
         StackPanel end = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 22, 0, 0) };
-        Button signOut = MakeButton(TA("accSignOut"), "#28293D", "#DDE1E3", new Thickness(14, 6, 14, 6));
+        Button signOut = MakeButton(TA("accSignOut"), "#2A2140", "#DDDBE5", new Thickness(14, 6, 14, 6));
         signOut.Click += delegate { SignOut(true); };
         end.Children.Add(signOut);
         Button delete = MakeButton(TA("accDelete"), "Transparent", "#E8A0A0", new Thickness(12, 6, 12, 6));

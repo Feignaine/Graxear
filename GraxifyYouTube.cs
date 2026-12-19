@@ -528,8 +528,8 @@ internal sealed class YouTubeItem : INotifyPropertyChanged
     }
 
     public string Star { get { return favorite ? "♥" : "♡"; } }
-    public string StarColor { get { return favorite ? "#ACB2ED" : "#7D878D"; } }
-    public string TitleColor { get { return playing ? "#ACB2ED" : "#E8EAEC"; } }
+    public string StarColor { get { return favorite ? "#B69AF8" : "#7E7991"; } }
+    public string TitleColor { get { return playing ? "#B69AF8" : "#E8E7ED"; } }
 
     // A small cover, fetched the first time the row is on screen.
     public ImageSource Cover
@@ -578,17 +578,17 @@ internal sealed partial class PlayerWindow
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width='44'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/><ColumnDefinition Width='Auto'/>
     </Grid.ColumnDefinitions>
-    <Border Width='42' Height='42' CornerRadius='6' Background='#2A3035'>
-      <TextBlock Text='♪' FontSize='17' Foreground='#5C666C' HorizontalAlignment='Center' VerticalAlignment='Center'/>
+    <Border Width='42' Height='42' CornerRadius='6' Background='#27213E'>
+      <TextBlock Text='♪' FontSize='17' Foreground='#5E5A6E' HorizontalAlignment='Center' VerticalAlignment='Center'/>
     </Border>
     <Border Width='42' Height='42' CornerRadius='6'>
       <Border.Background><ImageBrush ImageSource='{Binding Cover}' Stretch='UniformToFill'/></Border.Background>
     </Border>
     <StackPanel Grid.Column='1' VerticalAlignment='Center' Margin='12,0,8,0'>
       <TextBlock Text='{Binding Title}' FontSize='13' Foreground='{Binding TitleColor}' TextTrimming='CharacterEllipsis'/>
-      <TextBlock Text='{Binding Detail}' FontSize='10.5' Foreground='#7D878D' TextTrimming='CharacterEllipsis' Margin='0,3,0,0'/>
+      <TextBlock Text='{Binding Detail}' FontSize='10.5' Foreground='#7E7991' TextTrimming='CharacterEllipsis' Margin='0,3,0,0'/>
     </StackPanel>
-    <TextBlock Grid.Column='2' Text='{Binding Duration}' FontSize='11' Foreground='#7D878D' VerticalAlignment='Center' Margin='0,0,4,0'/>
+    <TextBlock Grid.Column='2' Text='{Binding Duration}' FontSize='11' Foreground='#7E7991' VerticalAlignment='Center' Margin='0,0,4,0'/>
     <Button Grid.Column='3' Content='{Binding Star}' Foreground='{Binding StarColor}' ToolTip='{Binding StarTip}' FontSize='17' Cursor='Hand' Focusable='False'>
       <Button.Template>
         <ControlTemplate TargetType='Button'>
@@ -706,7 +706,7 @@ internal sealed partial class PlayerWindow
 
     private Button MakeYouTubeButton()
     {
-        youTubeButton = MakeButton("", "Transparent", "#DDE1E3", new Thickness(12, 9, 12, 9));
+        youTubeButton = MakeButton("", "Transparent", "#DDDBE5", new Thickness(12, 9, 12, 9));
         youTubeButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         youTubeButton.Click += delegate { SetLibraryMode("YouTube"); };
         return youTubeButton;
@@ -756,7 +756,7 @@ internal sealed partial class PlayerWindow
         StackPanel note = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 400 };
         Grid.SetRow(note, 1);
         youTubePanel.Children.Add(note);
-        youTubeNote = MakeText("", 13, "#92999F", null);
+        youTubeNote = MakeText("", 13, "#928EA3", null);
         youTubeNote.TextAlignment = TextAlignment.Center;
         youTubeNote.TextWrapping = TextWrapping.Wrap;
         note.Children.Add(youTubeNote);
@@ -828,8 +828,8 @@ internal sealed partial class PlayerWindow
     {
         bool active = IsYouTubeMode;
         youTubeButton.Content = T("ytNav");
-        youTubeButton.Background = MakeBrush(active ? "#28293D" : "Transparent");
-        youTubeButton.Foreground = MakeBrush(active ? "#CCD1F9" : "#DDE1E3");
+        youTubeButton.Background = MakeBrush(active ? "#2A2140" : "Transparent");
+        youTubeButton.Foreground = MakeBrush(active ? "#D5C6FC" : "#DDDBE5");
         youTubePanel.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
         if (!active) return;
         libraryContent.Visibility = Visibility.Collapsed;
@@ -849,7 +849,7 @@ internal sealed partial class PlayerWindow
         string query = searchBox.Text.Trim();
         string title = youTubeRadioSeed != null ? String.Format(T("ytRadioOf"), youTubeRadioSeed.Title)
             : query.Length > 0 ? T("ytResults") : T("ytRecent");
-        TextBlock label = MakeText(title, 14, "#DDE1E3", FontWeights.SemiBold);
+        TextBlock label = MakeText(title, 14, "#DDDBE5", FontWeights.SemiBold);
         label.VerticalAlignment = VerticalAlignment.Center;
         youTubeHeader.Children.Add(label);
         if (youTubeRadioSeed != null)

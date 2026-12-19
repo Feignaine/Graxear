@@ -122,8 +122,8 @@ internal sealed partial class PlayerWindow
             Button button = MakeSettingsAction(key == "audius" ? "Audius" : key == "jamendo" ? "Jamendo" : "YouTube Music", false);
             if (active)
             {
-                button.Background = MakeBrush("#28293D");
-                button.Foreground = MakeBrush("#CCD1F9");
+                button.Background = MakeBrush("#2A2140");
+                button.Foreground = MakeBrush("#D5C6FC");
             }
             button.Margin = new Thickness(key == "youtube" ? 16 : 6, 0, 0, 0);
             button.ToolTip = key == "audius" ? T("audiusTip") : key == "jamendo" ? T("jamendoTip") : null;
