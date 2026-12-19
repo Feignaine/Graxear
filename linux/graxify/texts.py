@@ -491,3 +491,43 @@ ID = {
     "trayQuit": "Keluar dari Graxify", "settingsCloseToTray": "Tetap berjalan di tray",
     "settingsCloseToTrayHint": "Menutup jendela tidak menghentikan musik; Graxify tetap di ikon tray dan memori jendela dibebaskan. Keluar lewat menu ikonnya.",
 }
+
+# Profiles, follower lists and the library backup.
+EN.update({
+    "prBack": "Back", "prFollowers": "%s followers", "prFollowing": "%s following",
+    "prFollowersHidden": "Followers and following are hidden", "prPlaylists": "PLAYLISTS",
+    "prNoPlaylists": "No playlists on this profile.", "prSongs": "%s songs", "prBy": "Playlist by @%s",
+    "prSave": "Save to my playlists", "prSaved": "Saved to your playlists: %s",
+    "prFollowersOf": "FOLLOWERS OF @%s", "prFollowingOf": "@%s FOLLOWS", "prYou": "you",
+    "prPhoto": "Change photo", "prPhotoRemove": "Remove photo", "prPhotoSaved": "Photo saved",
+    "prPhotoFilter": "Pictures", "prPhotoBad": "That picture could not be opened.",
+    "prShowFollows": "Show my followers and following",
+    "prShownPlaylists": "PLAYLISTS ON YOUR PROFILE",
+    "prShownInfo": "Turn on the playlists others may see on your profile.",
+    "prBackup": "BACKUP",
+    "prBackupInfo": "Your playlists, favorites and listening history are kept with your account. Sign in on a new device, or after reinstalling Graxify, and they come back.",
+    "prBackedUp": "Backed up %s", "prNotBackedUp": "Not backed up yet", "prBackupNow": "Back up now",
+    "prBackupDone": "Library backed up", "prRestoring": "Bringing back your library…",
+    "prRestored": "Your library is back: %s playlists, %s favorites", "prOpen": "Open profile",
+    "err-hidden": "This person hides their followers and following.", "err-no-playlist": "That playlist is no longer shown.",
+    "err-bad-photo": "Use a JPEG or PNG picture.", "err-too-large": "That is too large.",
+})
+ID.update({
+    "prBack": "Kembali", "prFollowers": "%s pengikut", "prFollowing": "%s mengikuti",
+    "prFollowersHidden": "Pengikut dan yang diikuti disembunyikan", "prPlaylists": "PLAYLIST",
+    "prNoPlaylists": "Tidak ada playlist di profil ini.", "prSongs": "%s lagu", "prBy": "Playlist dari @%s",
+    "prSave": "Simpan ke playlistku", "prSaved": "Disimpan ke playlistmu: %s",
+    "prFollowersOf": "PENGIKUT @%s", "prFollowingOf": "DIIKUTI @%s", "prYou": "kamu",
+    "prPhoto": "Ganti foto", "prPhotoRemove": "Hapus foto", "prPhotoSaved": "Foto disimpan",
+    "prPhotoFilter": "Gambar", "prPhotoBad": "Gambar itu tidak bisa dibuka.",
+    "prShowFollows": "Tampilkan pengikut dan yang kuikuti",
+    "prShownPlaylists": "PLAYLIST DI PROFILMU",
+    "prShownInfo": "Aktifkan playlist yang boleh dilihat orang lain di profilmu.",
+    "prBackup": "CADANGAN",
+    "prBackupInfo": "Playlist, favorit dan riwayat dengarmu disimpan di akunmu. Masuk di perangkat baru, atau setelah memasang ulang Graxify, dan semuanya kembali.",
+    "prBackedUp": "Dicadangkan %s", "prNotBackedUp": "Belum dicadangkan", "prBackupNow": "Cadangkan sekarang",
+    "prBackupDone": "Pustaka dicadangkan", "prRestoring": "Mengembalikan pustakamu…",
+    "prRestored": "Pustakamu kembali: %s playlist, %s favorit", "prOpen": "Buka profil",
+    "err-hidden": "Orang ini menyembunyikan pengikut dan yang diikutinya.", "err-no-playlist": "Playlist itu sudah tidak ditampilkan.",
+    "err-bad-photo": "Pakai gambar JPEG atau PNG.", "err-too-large": "Terlalu besar.",
+})

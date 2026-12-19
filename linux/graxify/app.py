@@ -31,8 +31,9 @@ from .library import (VARIOUS, Library, cover_bytes, format_time, in_folder, loa
                       save_cache, scan, AUDIO_EXTENSIONS)
 from .jam_ui import JamPage, JamSession  # noqa: E402
 from .friends_ui import FriendsPage  # noqa: E402
+from .profile_ui import ProfilePage  # noqa: E402
 from .offline_ui import OfflinePage  # noqa: E402
-from .account import Account  # noqa: E402
+from .account import Account, Backup  # noqa: E402
 from .mpris import Mpris  # noqa: E402
 from .online import RECENT_LIMIT, YouTubeApp, YouTubePage, describe_error  # noqa: E402
 from . import history, imports, offline, youtube  # noqa: E402
@@ -102,6 +103,15 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
             pass
         texts.set_language(self.settings["language"])
         self.start_youtube()
+        self.backup = Backup(self)
+        save_youtube = self.settings.before_save
+
+        def before_save():
+            save_youtube()
+            self.backup.soon()
+        self.settings.before_save = before_save
+        if self.account.signed_in:
+            GLib.timeout_add_seconds(10, lambda: self.backup.send(False) and False)
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
         load_css()
         icon = asset_icon(256)
@@ -483,13 +493,14 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
 
 # ───────────────────────────── Main window ─────────────────────────────
 
-class MainWindow(OfflinePage, FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
+class MainWindow(OfflinePage, ProfilePage, FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Graxify")
         self.app = app
         self.init_youtube()
         self.init_jam()
         self.init_friends()
+        self.init_profile()
         self.init_offline()
         self.settings = app.settings
         self.player = app.player

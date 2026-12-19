@@ -6,6 +6,7 @@ from gi.repository import GLib, Gtk
 
 from . import account, imports, youtube
 from .dialogs import confirm
+from .profile_ui import _clickable
 from .texts import t, tf
 from .views import label, text_button
 
@@ -78,9 +79,13 @@ class FriendsPage:
         def done(reply):
             session.signed(reply, email)
             self.friends = None
+            self.account_me = None
+            self.account_views = []
+            self.app.backup.last = None
             self.friends_status = ("", False)
             self._friends_refresh()
             self.toast(tf("accWelcome" if reply.get("created") else "accSignedIn", session.handle))
+            self.restore_library()
             self.share_taste(True)
         self.app.in_background(lambda: account.call("POST", "/auth/verify", {"email": email, "code": code or ""}),
                                done, lambda error: self._set_friends_status(self._account_error(error), True))
@@ -91,6 +96,10 @@ class FriendsPage:
         if tell_server and token:
             self.app.in_background(lambda: account.call("POST", "/auth/logout", None, token), lambda _r: None, lambda _e: None)
         session.forget()
+        self.app.backup.last = None
+        self.app.backup.updated = None
+        self.account_me = None
+        self.account_views = []
         self.friends = None
         self.friends_results = None
         self._friends_refresh()
@@ -230,7 +239,11 @@ class FriendsPage:
             return self._friends_sign_in()
         if self.friends is None:
             self.load_friends()
+        if self.account_me is None:
+            self.load_me()
         heading = self._root_heading(t("accPage"), tf("accSignedIn", session.handle))
+        if self.account_views:
+            return self._page(heading, self._account_view_page())
         body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
         main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         main.set_margin_start(24)
@@ -272,27 +285,33 @@ class FriendsPage:
         GLib.idle_add(lambda: search.grab_focus_without_selecting() and False if self.friends_query else False)
         return page
 
-    def _person_row(self, user, following):
+    def _person_row(self, user, following, self_row=False, in_view=False):
         handle = user.get("handle", "")
         mutual = bool(user.get("mutual"))
+        follow = self.follow_from_view if in_view else self.follow
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         row.get_style_context().add_class("gx-card")
+        who = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        who.pack_start(self.avatar(handle, user.get("name", ""), user.get("photo"), 36), False, False, 0)
         names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         top.pack_start(label(user.get("name", "")), False, False, 0)
         if mutual:
             top.pack_start(label(t("accMutual"), "gx-tag"), False, False, 0)
         names.pack_start(top, False, False, 0)
-        names.pack_start(label("@" + handle, "gx-muted gx-small"), False, False, 0)
-        row.pack_start(names, True, True, 0)
+        names.pack_start(label("@" + handle + (" · " + t("prYou") if self_row else ""), "gx-muted gx-small"), False, False, 0)
+        who.pack_start(names, True, True, 0)
+        row.pack_start(_clickable(who, lambda: self.open_profile(handle)), True, True, 0)
+        if self_row:
+            return row
         if mutual:
             row.pack_start(text_button(t("accBlend"), lambda: self.make_blend(handle), "gx-accent-button"), False, False, 0)
         if following is None:
-            row.pack_start(text_button(t("accFollow"), lambda: self.follow(handle, True)), False, False, 0)
+            row.pack_start(text_button(t("accFollow"), lambda: follow(handle, True)), False, False, 0)
         elif following or mutual:
-            row.pack_start(text_button(t("accUnfollow"), lambda: self.follow(handle, False)), False, False, 0)
+            row.pack_start(text_button(t("accUnfollow"), lambda: follow(handle, False)), False, False, 0)
         else:
-            row.pack_start(text_button(t("accFollowBack"), lambda: self.follow(handle, True)), False, False, 0)
+            row.pack_start(text_button(t("accFollowBack"), lambda: follow(handle, True)), False, False, 0)
         return row
 
     @staticmethod
@@ -309,7 +328,8 @@ class FriendsPage:
         side.set_hexpand(False)
         side.set_margin_end(24)
         side.get_style_context().add_class("gx-card")
-        side.pack_start(label(t("accProfile"), "gx-sidebar-heading"), False, False, 0)
+        side.pack_start(self._my_profile_top(), False, False, 0)
+        side.pack_start(label(t("accProfile"), "gx-sidebar-heading"), False, False, 8)
         side.pack_start(label(t("accName"), "gx-muted gx-small"), False, False, 0)
         name = Gtk.Entry()
         name.set_max_length(40)
@@ -325,6 +345,7 @@ class FriendsPage:
         side.pack_start(save, False, False, 0)
         side.pack_start(label(session.email, "gx-small"), False, False, 8)
         side.pack_start(self._narrow(label(t("accOnlyYou"), "gx-muted gx-small", wrap=True)), False, False, 0)
+        side.pack_start(self._my_profile_library(), False, False, 0)
         side.pack_start(label(t("accTaste"), "gx-sidebar-heading"), False, False, 8)
         side.pack_start(self._narrow(label(t("accTasteInfo"), "gx-muted gx-small", wrap=True)), False, False, 0)
         share = text_button(t("accTasteShare"), lambda: self.share_taste(True))
@@ -334,7 +355,13 @@ class FriendsPage:
         end.pack_start(text_button(t("accSignOut"), lambda: self.sign_out(True)), False, False, 0)
         end.pack_start(text_button(t("accDelete"), self.delete_account), False, False, 0)
         side.pack_start(end, False, False, 14)
-        return side
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_propagate_natural_width(True)
+        scroller.set_margin_end(24)
+        side.set_margin_end(0)
+        scroller.add(side)
+        return scroller
 
     def _friends_sign_in(self):
         session = self.app.account

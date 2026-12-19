@@ -561,9 +561,86 @@ class SelfTest:
         blend = next((p for p in app.settings.playlists if p["name"].startswith("Blend")), None)
         self.check("friends: Blend playlist made", blend is not None and len(blend["paths"]) >= 1,
                    (blend["name"], len(blend["paths"])) if blend else None)
+        yield from self.profile_steps(other, blend)
         account.call("DELETE", "/me", None, other["token"])
         account.call("DELETE", "/me", None, app.account.token)
         win.sign_out(False)
+
+    def profile_steps(self, other, blend):
+        """Profiles: a photo, someone's profile and shown playlist, hidden followers, and the library backup."""
+        from gi.repository import GdkPixbuf
+        from . import account
+        app, win = self.app, self.app.window
+        bob = other["handle"]
+
+        def wait(condition, steps=100):
+            for _ in range(steps):
+                if condition():
+                    return True
+                yield 0.1
+            return False
+
+        picture = os.path.join(self.folder, "photo.png")
+        pixbuf = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, 640, 400)
+        pixbuf.fill(0x1DB954FF)
+        pixbuf.savev(picture, "png", [], [])
+        win.upload_photo(picture)
+        yield from wait(lambda: (win.account_me or {}).get("photo"))
+        version = (win.account_me or {}).get("photo")
+        data = account.fetch_photo(app.account.handle, version) if version else b""
+        self.check("profile: photo saved as a small JPEG", data[:2] == b"\xff\xd8" and len(data) < 200000, len(data))
+
+        account.call("PUT", "/me/backup", {"data": {"version": 1, "app": "test", "playlists": [
+            {"id": "bobmix", "name": "Bob mix", "public": True,
+             "songs": [{"title": "Never Gonna Give You Up", "artist": "Rick Astley", "videoId": "dQw4w9WgXcQ"}]},
+            {"id": "secret", "name": "Bob secret", "public": False, "songs": []}]}}, other["token"])
+        win.open_profile(bob)
+        yield from wait(lambda: win.account_views and win.account_views[-1]["data"] is not None)
+        profile = win.account_views[-1]["data"] if win.account_views else {}
+        names = [p.get("name") for p in profile.get("playlists") or []]
+        self.check("profile: someone's profile shows only shown playlists", names == ["Bob mix"] and profile.get("followers") == 1, profile)
+        yield 1.0
+        self.shot("25-profile-other")
+        win.open_shared_playlist(bob, "bobmix")
+        yield from wait(lambda: win.account_views[-1]["kind"] == "playlist" and win.account_views[-1]["data"] is not None)
+        shared = win.account_views[-1]["data"] or {}
+        win.save_shared_playlist(shared)
+        yield from wait(lambda: not win.importing and any(p["name"] == "Bob mix" for p in app.settings.playlists), 300)
+        saved = next((p for p in app.settings.playlists if p["name"] == "Bob mix"), None)
+        self.check("profile: shown playlist saved", saved is not None and saved["paths"] == ["youtube:dQw4w9WgXcQ"], saved)
+        win.close_account_view()
+        win.close_account_view()
+
+        account.call("PATCH", "/me", {"showFollows": False}, other["token"])
+        win.open_follow_list(bob, "followers")
+        yield from wait(lambda: not win.account_views)
+        self.check("profile: hidden followers stay hidden", not win.account_views, win.account_views)
+
+        win.set_playlist_shown(blend["id"], True)
+        yield from wait(lambda: any(p.get("name") == blend["name"] for p in (win.account_me or {}).get("playlists") or []))
+        mine = account.call("GET", "/users/" + account.quote(app.account.handle), None, other["token"])
+        self.check("profile: my shown playlist is on my profile", [p["name"] for p in mine.get("playlists") or []] == [blend["name"]],
+                   mine.get("playlists"))
+        win.show_root("friends")
+        yield 1.5
+        self.shot("26-profile-mine")
+
+        app.settings.favorites.add("youtube:dQw4w9WgXcQ")
+        app.backup.send(True)
+        yield from wait(lambda: app.backup.last is not None and "dQw4w9WgXcQ" in app.backup.last and app.backup.timer == 0)
+        before = sorted(p["name"] for p in app.settings.playlists)
+        # As after reinstalling: nothing here, then signing in brings the library back.
+        app.backup.restoring = True
+        app.settings.values["playlists"] = []
+        app.settings.favorites.clear()
+        app.backup.restoring = False
+        win.restore_library()
+        yield from wait(lambda: not app.backup.restoring and app.settings.playlists, 300)
+        after = sorted(p["name"] for p in app.settings.playlists)
+        self.check("backup: playlists come back", after == before, (before, after))
+        self.check("backup: favorites come back", "youtube:dQw4w9WgXcQ" in app.settings.favorites, sorted(app.settings.favorites))
+        shown = next((p for p in app.settings.playlists if p["name"] == blend["name"]), {})
+        self.check("backup: shown playlists stay shown", shown.get("public") is True, shown)
 
     def jam_steps(self):
         """Jam: start one on the real server, let a second player (a client in this process) join, add songs,
