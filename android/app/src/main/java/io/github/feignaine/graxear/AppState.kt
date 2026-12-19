@@ -24,6 +24,7 @@ import androidx.media3.common.MediaItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -145,6 +146,14 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) {
             Offline.init(context)
             savedPaths = Offline.saved()
+        }
+        // The account keeps a backup of the library: a little after something changes, and once at the start.
+        scope.launch {
+            kotlinx.coroutines.delay(8000)
+            snapshotFlow { Triple(store.playlists, store.favorites, recentYouTube) }.collectLatest {
+                kotlinx.coroutines.delay(20000)
+                account.backup(false)
+            }
         }
         // Blends follow what you listen to: taste is shared at most once a day, quietly.
         scope.launch {
@@ -560,6 +569,15 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     fun toggleFavorite(song: Song) {
         keep(listOf(song))
         store.toggleFavorite(song)
+    }
+
+    /** Recently played YouTube songs from the account's backup, on a phone that has none yet. */
+    fun restoreRecent(songs: List<Song>) {
+        if (recentYouTube.isNotEmpty() || songs.isEmpty()) return
+        keep(songs)
+        recentYouTube = songs.distinctBy { it.path }.take(50)
+        val list = recentYouTube
+        scope.launch(Dispatchers.IO) { recentFile.writeText(YouTube.toJson(list)) }
     }
 
     private fun addRecent(song: Song) {

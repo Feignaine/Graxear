@@ -20,7 +20,19 @@ import java.util.concurrent.TimeUnit
 /** The server said no; [code] is its reason ("wrong-code", "not-mutual", "signed-out"…). */
 class AccountException(val code: String) : IOException(code)
 
-class Person(val handle: String, val name: String, val mutual: Boolean)
+class Person(
+    val handle: String,
+    val name: String,
+    val mutual: Boolean,
+    /** When the photo last changed; null without a photo. */
+    val photo: Long? = null,
+    /** In someone's follower lists: whether you follow this person, and whether it is you. */
+    val following: Boolean = false,
+    val self: Boolean = false,
+)
+
+/** Someone's profile, a follower list or a shown playlist, open in the Friends tab. */
+class AccountView(val kind: String, val handle: String, val data: JSONObject)
 
 object AccountApi {
     private val http = JamClient.http.newBuilder().readTimeout(20, TimeUnit.SECONDS).build()
@@ -50,7 +62,24 @@ object AccountApi {
     fun quote(handle: String): String = URLEncoder.encode(handle, "UTF-8")
 
     fun people(array: JSONArray?): List<Person> = (0 until (array?.length() ?: 0)).mapNotNull { i ->
-        array!!.optJSONObject(i)?.let { Person(it.optString("handle"), it.optString("name"), it.optBoolean("mutual")) }
+        array!!.optJSONObject(i)?.let {
+            Person(it.optString("handle"), it.optString("name"), it.optBoolean("mutual"), photoOf(it), it.optBoolean("following"), it.optBoolean("self"))
+        }
+    }
+
+    fun photoOf(json: JSONObject?): Long? = json?.optLong("photo", 0L)?.takeIf { it > 0 }
+
+    fun photoUrl(handle: String, photo: Long?): String? = photo?.let { server + "/photo/" + quote(handle) + "?v=" + it }
+
+    /** A song saved in a backup or shown on a profile, as a playlist-import song. */
+    fun wanted(song: JSONObject, known: (String) -> Song?): WantedSong {
+        val title = song.optString("title")
+        val artist = song.optString("artist")
+        val id = song.optString("videoId").takeIf { it.length == 11 }
+        val seconds = song.optDouble("duration", 0.0)
+        val found = song.optString("path").takeIf { it.isNotEmpty() }?.let(known)
+            ?: id?.let { YouTube.song(it, title, artist, (seconds * 1000).toLong(), "https://i.ytimg.com/vi/$it/hqdefault.jpg") }
+        return WantedSong(title, artist, seconds, found)
     }
 
     /** The Blend's songs as playlist-import songs: a song with a video id is already found. */
@@ -84,7 +113,13 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
     var followers by mutableStateOf<List<Person>>(emptyList())
     var friendsLoaded by mutableStateOf(false)
     var results by mutableStateOf<List<Person>?>(null)
+    /** GET /me: photo, counts, showFollows, backedUp. */
+    var me by mutableStateOf<JSONObject?>(null)
+    var view by mutableStateOf<AccountView?>(null)
     private var tasteShared = 0L
+    private var lastBackup: String? = null
+    var restoring by mutableStateOf(false)
+        private set
 
     val signedIn: Boolean get() = !token.isNullOrEmpty()
 
@@ -173,8 +208,13 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
                 setStatus("")
                 save()
                 app.toast(app.t(if (reply.optBoolean("created")) "accWelcome" else "accSignedIn").format(handle))
+                me = null
+                view = null
+                lastBackup = null
                 shareTaste(true)
                 loadFriends()
+                loadMe()
+                restore()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -196,6 +236,9 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
             try { AccountApi.call("POST", "/auth/logout", null, used) } catch (e: Exception) { }
         }
         token = null
+        me = null
+        view = null
+        lastBackup = null
         following = emptyList()
         followers = emptyList()
         friendsLoaded = false
@@ -312,5 +355,169 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
                 app.toast(describe(e))
             }
         }
+    }
+
+    // ── Profile ──
+
+    fun loadMe() {
+        if (!signedIn) return
+        request("GET", "/me", null, { reply -> me = reply }, { })
+    }
+
+    fun setShowFollows(show: Boolean) {
+        request("PATCH", "/me", JSONObject().put("showFollows", show), { loadMe() })
+    }
+
+    /** Any picture becomes a square JPEG of 320 pixels. */
+    fun uploadPhoto(uri: android.net.Uri) {
+        val context = app.context
+        scope.launch {
+            val data = withContext(Dispatchers.IO) {
+                try {
+                    val source = context.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+                        ?: return@withContext null
+                    val side = minOf(source.width, source.height)
+                    val square = android.graphics.Bitmap.createBitmap(source, (source.width - side) / 2, (source.height - side) / 2, side, side)
+                    val small = android.graphics.Bitmap.createScaledBitmap(square, 320, 320, true)
+                    val out = java.io.ByteArrayOutputStream()
+                    small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+                    android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            if (data == null) {
+                app.toast(app.t("prPhotoBad"))
+                return@launch
+            }
+            request("PUT", "/me/photo", JSONObject().put("data", data), {
+                app.toast(app.t("prPhotoSaved"))
+                loadMe()
+            })
+        }
+    }
+
+    fun removePhoto() = request("DELETE", "/me/photo", null, { loadMe() })
+
+    private fun show(kind: String, who: String, path: String) {
+        request("GET", path, null, { reply -> view = AccountView(kind, who, reply) }, { e -> app.toast(describeProfile(e)) })
+    }
+
+    fun openProfile(who: String) = show("profile", who, "/users/" + AccountApi.quote(who))
+
+    fun openList(who: String, which: String) = show(which, who, "/users/" + AccountApi.quote(who) + "/" + which)
+
+    fun openPlaylist(who: String, id: String) = show("playlist", who, "/users/" + AccountApi.quote(who) + "/playlists/" + AccountApi.quote(id))
+
+    fun closeView() {
+        view = null
+    }
+
+    fun describeProfile(e: Exception): String =
+        if (e is AccountException && app.t("err-" + e.code) != "err-" + e.code) app.t("err-" + e.code) else describe(e)
+
+    /** Someone's shown playlist becomes one of yours. */
+    fun saveShownPlaylist(data: JSONObject) {
+        val songs = data.optJSONArray("songs") ?: JSONArray()
+        val wanted = (0 until songs.length()).mapNotNull { songs.optJSONObject(it) }.map { AccountApi.wanted(it, app::songByPath) }
+        app.makePlaylistFrom(data.optString("name"), wanted, replace = false) {
+            app.toast(app.t("prSaved").format(data.optString("name")))
+        }
+    }
+
+    // ── Backup: playlists, favorites and listening history come back after signing in on a new device ──
+
+    private fun songJson(song: Song): JSONObject {
+        val item = JSONObject().put("title", song.title).put("artist", song.artist)
+        if (song.album.isNotEmpty()) item.put("album", song.album)
+        if (song.durationMs > 0) item.put("duration", song.durationMs / 1000)
+        if (song.youtube) item.put("videoId", song.path.removePrefix(YouTubePrefix)) else item.put("path", song.path)
+        return item
+    }
+
+    private fun backupData(): JSONObject {
+        val playlists = JSONArray()
+        app.store.playlists.forEach { p ->
+            playlists.put(JSONObject().put("id", p.id).put("name", p.name).put("public", p.shown)
+                .put("songs", JSONArray(p.paths.mapNotNull { app.songByPath(it) }.map(::songJson))))
+        }
+        return JSONObject().put("version", 1).put("app", "android").put("playlists", playlists)
+            .put("favorites", JSONArray(app.store.favorites.mapNotNull { app.songByPath(it) }.map(::songJson)))
+            .put("recent", JSONArray(app.recentYouTube.map(::songJson)))
+            .put("history", tasteSongs())
+    }
+
+    /** Sends the library when it changed since the last time (or always, when [now]). */
+    fun backup(now: Boolean) {
+        if (!signedIn || restoring) return
+        val data = backupData()
+        val text = data.toString()
+        if (!now && text == lastBackup) return
+        request("PUT", "/me/backup", JSONObject().put("data", data), { reply ->
+            lastBackup = text
+            me?.let { me = JSONObject(it.toString()).put("backedUp", reply.optLong("updated")) }
+            if (now) app.toast(app.t("prBackupDone"))
+        }, { e -> if (now) app.toast(describeProfile(e)) })
+    }
+
+    /** After signing in: what the account keeps is added to what is on this phone, then the whole is kept. */
+    fun restore() {
+        if (!signedIn) return
+        restoring = true
+        request("GET", "/me/backup", null, { reply ->
+            val data = reply.optJSONObject("data")
+            if (data == null) {
+                restoring = false
+                backup(false)
+                return@request
+            }
+            app.toast(app.t("prRestoring"))
+            val known = app::songByPath
+            val favorites = data.optJSONArray("favorites") ?: JSONArray()
+            var favoritesBack = 0
+            val favoriteSongs = (0 until favorites.length()).mapNotNull { favorites.optJSONObject(it) }
+                .mapNotNull { AccountApi.wanted(it, known).found }
+            app.keep(favoriteSongs)
+            favoriteSongs.forEach { song ->
+                if (!app.store.isFavorite(song)) {
+                    app.store.toggleFavorite(song)
+                    favoritesBack++
+                }
+            }
+            if (app.recentYouTube.isEmpty()) {
+                val recent = data.optJSONArray("recent") ?: JSONArray()
+                app.restoreRecent((0 until recent.length()).mapNotNull { recent.optJSONObject(it) }
+                    .mapNotNull { AccountApi.wanted(it, known).found }.filter { it.youtube })
+            }
+            val lists = data.optJSONArray("playlists") ?: JSONArray()
+            val missing = mutableListOf<JSONObject>()
+            for (i in 0 until lists.length()) {
+                val playlist = lists.optJSONObject(i) ?: continue
+                val here = app.store.playlist(playlist.optString("id"))
+                    ?: app.store.playlists.firstOrNull { it.name.equals(playlist.optString("name"), ignoreCase = true) }
+                if (here == null) missing += playlist
+                else if (playlist.optBoolean("public") && !here.shown) app.store.setPlaylistShown(here.id, true)
+            }
+            scope.launch {
+                for (playlist in missing) {
+                    val songs = playlist.optJSONArray("songs") ?: JSONArray()
+                    val wanted = (0 until songs.length()).mapNotNull { songs.optJSONObject(it) }.map { AccountApi.wanted(it, known) }
+                    val found = if (wanted.all { it.found != null }) wanted.map { it.found } else withContext(Dispatchers.IO) {
+                        try {
+                            PlaylistImport.match(wanted, app.library.songs) { _, _ -> }
+                        } catch (e: Exception) {
+                            wanted.map { it.found }
+                        }
+                    }
+                    val songsBack = found.filterNotNull().distinctBy { it.path }
+                    app.keep(songsBack)
+                    app.store.restorePlaylist(playlist.optString("id").ifEmpty { java.util.UUID.randomUUID().toString() },
+                        playlist.optString("name"), songsBack.map { it.path }, playlist.optBoolean("public"))
+                }
+                restoring = false
+                app.toast(app.t("prRestored").format(missing.size, favoritesBack))
+                backup(false)
+            }
+        }, { restoring = false })
     }
 }

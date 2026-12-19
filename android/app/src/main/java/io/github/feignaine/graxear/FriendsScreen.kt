@@ -1,6 +1,7 @@
 package io.github.feignaine.graxear
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,7 +54,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun FriendsTab(state: AppState) {
     val account = state.account
-    if (account.signedIn) FriendsList(state) else SignIn(state)
+    val view = account.view
+    if (!account.signedIn) SignIn(state) else if (view != null) AccountViewScreen(state, view) else FriendsList(state)
 }
 
 @Composable
@@ -149,7 +151,10 @@ private fun FriendsList(state: AppState) {
     var profileName by rememberSaveable(account.name) { mutableStateOf(account.name) }
     var profileHandle by rememberSaveable(account.handle) { mutableStateOf(account.handle) }
     var confirmDelete by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (!account.friendsLoaded) account.loadFriends() }
+    LaunchedEffect(Unit) {
+        if (!account.friendsLoaded) account.loadFriends()
+        if (account.me == null) account.loadMe()
+    }
     // Searching waits until typing pauses.
     LaunchedEffect(query) {
         delay(450)
@@ -157,7 +162,7 @@ private fun FriendsList(state: AppState) {
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         item {
-            Text(trf("accSignedIn", account.handle), color = GxMuted, fontSize = 13.sp)
+            MyProfileHeader(state)
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it.take(40) },
@@ -193,6 +198,7 @@ private fun FriendsList(state: AppState) {
             }
             Text(account.email, color = GxText, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
             Faint(tr("accOnlyYou"))
+            MyProfileLibrary(state)
         }
         heading { tr("accTaste") }
         item {
@@ -233,10 +239,12 @@ private fun Faint(text: String) = Text(text, color = GxMuted, fontSize = 13.sp, 
 private fun PersonRow(state: AppState, person: Person, following: Boolean?, followed: () -> Unit) {
     val account = state.account
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(GxCard).padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(GxCard)
+            .clickable { account.openProfile(person.handle) }.padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Avatar(person.handle, person.name, person.photo, 40.dp)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(person.name, color = GxText, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))

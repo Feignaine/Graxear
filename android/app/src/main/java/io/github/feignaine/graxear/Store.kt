@@ -48,7 +48,8 @@ object Keys {
 }
 
 /** Songs are stored by file path, which stays the same when Android rescans the phone. */
-data class Playlist(val id: String, val name: String, val paths: List<String>)
+/** [shown]: the playlist is on the account's profile for others to see. */
+data class Playlist(val id: String, val name: String, val paths: List<String>, val shown: Boolean = false)
 
 data class EqInfo(val min: Int, val max: Int, val bandsHz: List<Int>, val presets: List<String>) {
     companion object {
@@ -313,12 +314,21 @@ class Store(context: Context) {
 
     fun deletePlaylist(id: String) = savePlaylists(playlists.filter { it.id != id })
 
+    fun setPlaylistShown(id: String, shown: Boolean) =
+        savePlaylists(playlists.map { if (it.id == id) it.copy(shown = shown) else it })
+
+    /** A playlist that comes back from the account's backup, with its own id. */
+    fun restorePlaylist(id: String, name: String, paths: List<String>, shown: Boolean) {
+        val unique = if (playlists.any { it.id == id }) UUID.randomUUID().toString() else id
+        savePlaylists(playlists + Playlist(unique, name, paths.distinct(), shown))
+    }
+
     private fun loadPlaylists(): List<Playlist> = try {
         val array = JSONArray(prefs.getString(Keys.PLAYLISTS, "[]"))
         (0 until array.length()).map { i ->
             val item = array.getJSONObject(i)
             val paths = item.getJSONArray("paths")
-            Playlist(item.getString("id"), item.getString("name"), (0 until paths.length()).map { paths.getString(it) })
+            Playlist(item.getString("id"), item.getString("name"), (0 until paths.length()).map { paths.getString(it) }, item.optBoolean("shown"))
         }
     } catch (e: Exception) {
         emptyList()
@@ -328,7 +338,7 @@ class Store(context: Context) {
         playlists = list
         val array = JSONArray()
         list.forEach { p ->
-            array.put(JSONObject().put("id", p.id).put("name", p.name).put("paths", JSONArray(p.paths)))
+            array.put(JSONObject().put("id", p.id).put("name", p.name).put("paths", JSONArray(p.paths)).put("shown", p.shown))
         }
         prefs.edit().putString(Keys.PLAYLISTS, array.toString()).apply()
     }
