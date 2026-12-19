@@ -78,6 +78,12 @@ import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.GroupAdd
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -202,7 +208,12 @@ fun GraxifyApp(state: AppState) {
                     // Hidden from screen readers while the player covers it.
                     modifier = if (playerOpen) Modifier.clearAndSetSemantics { } else Modifier,
                     containerColor = GxBg,
-                    bottomBar = { if (state.player.current != null) MiniPlayer(state) },
+                    bottomBar = {
+                        Column {
+                            if (state.player.current != null) MiniPlayer(state, insets = false)
+                            BottomNav(state)
+                        }
+                    },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         pages.SaveableStateProvider(page.toString()) { when (page) {
@@ -218,6 +229,7 @@ fun GraxifyApp(state: AppState) {
                             is Screen.AlbumPage -> AlbumScreen(state, page.albumId)
                             is Screen.ArtistPage -> ArtistScreen(state, page.name)
                             is Screen.PlaylistPage -> PlaylistScreen(state, page.id)
+                            Screen.Recap -> RecapScreen(state)
                         } }
                     }
                 }
@@ -260,12 +272,23 @@ fun PermissionScreen(asked: Boolean, onAllow: () -> Unit, onOnline: () -> Unit, 
 fun HomeScreen(state: AppState) {
     val scope = rememberCoroutineScope()
     val tabStates = rememberSaveableStateHolder()
+    if (state.homeTab == 7) {
+        state.homeTab = 0
+        state.section = 2
+    }
+    if (state.section == 0) return tabStates.SaveableStateProvider("forYou") { ForYouScreen(state) }
+    if (state.section == 2) return Column(Modifier.fillMaxSize()) {
+        TopBar(tr("accPage"), state, back = false) {
+            IconButton(onClick = { state.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = tr("settings")) }
+        }
+        tabStates.SaveableStateProvider("friends") { FriendsTab(state) }
+    }
     Column(Modifier.fillMaxSize()) {
-        TopBar("Graxify", state, back = false) {
+        TopBar(tr("fyLibrary"), state, back = false) {
             IconButton(onClick = { state.open(Screen.Search) }) { Icon(Icons.Filled.Search, contentDescription = tr("search")) }
             IconButton(onClick = { state.open(Screen.Settings) }) { Icon(Icons.Filled.Settings, contentDescription = tr("settings")) }
         }
-        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"), tr("tabOnline"), tr("tabRadio"), tr("tabJam"), tr("accPage"))
+        val tabs = listOf(tr("tabAlbums"), tr("tabArtists"), tr("tabSongs"), tr("tabPlaylists"), tr("tabOnline"), tr("tabRadio"), tr("tabJam"))
         ScrollableTabRow(selectedTabIndex = state.homeTab, containerColor = GxBg, contentColor = GxLime, edgePadding = 8.dp) {
             tabs.forEachIndexed { i, label ->
                 Tab(
@@ -284,7 +307,6 @@ fun HomeScreen(state: AppState) {
             state.homeTab == 4 -> YouTubeTab(state)
             state.homeTab == 5 -> RadioTab(state)
             state.homeTab == 6 -> JamTab(state)
-            state.homeTab == 7 -> FriendsTab(state)
             library.songs.isEmpty() && collectionTab && (state.loading || !state.loaded || state.serverBusy) -> Centered {
                 CircularProgressIndicator(color = GxLime)
                 Text(tr("loading"), color = GxMuted, modifier = Modifier.padding(top = 16.dp))
@@ -419,7 +441,7 @@ fun PlaylistList(state: AppState) {
         }
         items(state.store.playlists, key = { it.id }) { playlist ->
             val count = playlist.paths.count { state.songByPath(it) != null }
-            PlaylistRow(Icons.AutoMirrored.Filled.QueueMusic, playlist.name, trf("songCount", count)) {
+            PlaylistRow(if (playlist.collab) Icons.Filled.People else Icons.AutoMirrored.Filled.QueueMusic, playlist.name, trf("songCount", count)) {
                 state.open(Screen.PlaylistPage(playlist.id))
             }
         }
@@ -509,16 +531,48 @@ fun PlaylistScreen(state: AppState, id: String) {
     val playlist = state.store.playlist(id)
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var inviting by remember { mutableStateOf(false) }
+    val social = state.social
     Column(Modifier.fillMaxSize()) {
         TopBar(playlist?.name ?: "", state, back = true) {
             if (playlist != null) {
-                IconButton(onClick = { renaming = true }) { Icon(Icons.Filled.Edit, contentDescription = tr("rename")) }
-                IconButton(onClick = { deleting = true }) { Icon(Icons.Filled.Delete, contentDescription = tr("delete")) }
+                if (playlist.collab) Box {
+                    IconButton(onClick = {
+                        if (!state.account.friendsLoaded) state.account.loadFriends()
+                        inviting = true
+                    }) { Icon(Icons.Filled.PersonAdd, contentDescription = tr("soInvite")) }
+                    DropdownMenu(expanded = inviting, onDismissRequest = { inviting = false }) {
+                        val members = social.views[playlist.id]?.optJSONArray("members")
+                        val inside = (0 until (members?.length() ?: 0)).map { members!!.optJSONObject(it)?.optString("handle") }.toSet()
+                        val mutuals = state.account.following.filter { it.mutual && it.handle !in inside }
+                        if (mutuals.isEmpty()) DropdownMenuItem(text = { Text(tr("soInviteNone"), color = GxMuted) }, onClick = { inviting = false })
+                        mutuals.forEach { person ->
+                            DropdownMenuItem(text = { Text(person.name + "  @" + person.handle) }, onClick = {
+                                inviting = false
+                                social.invite(playlist, person.handle)
+                            })
+                        }
+                    }
+                } else if (state.account.signedIn) {
+                    IconButton(onClick = { social.makeCollaborative(playlist) { id -> state.back(); state.open(Screen.PlaylistPage(id)) } }) {
+                        Icon(Icons.Filled.GroupAdd, contentDescription = tr("soMake"))
+                    }
+                }
+                if (social.owns(playlist)) IconButton(onClick = { renaming = true }) { Icon(Icons.Filled.Edit, contentDescription = tr("rename")) }
+                IconButton(onClick = { deleting = true }) { Icon(Icons.Filled.Delete, contentDescription = tr(if (social.owns(playlist)) "delete" else "soLeave")) }
             }
         }
         if (playlist == null) {
             Hint(tr("noResults"))
             return@Column
+        }
+        social.views[playlist.id]?.let { view ->
+            val members = view.optJSONArray("members")
+            val names = (0 until (members?.length() ?: 0)).mapNotNull { members!!.optJSONObject(it) }.map {
+                if (it.optString("handle") == state.account.handle) tr("prYou") else it.optString("name").ifEmpty { "@" + it.optString("handle") }
+            }
+            Text(trf("soWith", names.joinToString(", ")) + "  ·  " + trf("soBy", view.optString("owner")), color = GxMuted, fontSize = 12.5.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp))
         }
         val songs = playlist.paths.mapNotNull { state.songByPath(it) }
         SongCollection(
@@ -531,6 +585,7 @@ fun PlaylistScreen(state: AppState, id: String) {
         if (renaming) {
             TextInputDialog(tr("rename"), playlist.name, tr("save"), onDismiss = { renaming = false }) { name ->
                 state.store.renamePlaylist(playlist.id, name)
+                if (playlist.collab) social.rename(playlist, name)
                 renaming = false
             }
         }
@@ -543,8 +598,8 @@ fun PlaylistScreen(state: AppState, id: String) {
                     TextButton(onClick = {
                         deleting = false
                         state.back()
-                        state.store.deletePlaylist(playlist.id)
-                    }) { Text(tr("delete"), color = GxDanger) }
+                        if (playlist.collab) social.remove(playlist) else state.store.deletePlaylist(playlist.id)
+                    }) { Text(tr(if (social.owns(playlist)) "delete" else "soLeave"), color = GxDanger) }
                 },
                 dismissButton = { TextButton(onClick = { deleting = false }) { Text(tr("cancel")) } },
             )
@@ -763,7 +818,7 @@ fun SearchScreen(state: AppState) {
 // ───── Player ─────
 
 @Composable
-fun MiniPlayer(state: AppState) {
+fun MiniPlayer(state: AppState, insets: Boolean = true) {
     val player = state.player
     val item = player.current ?: return
     var progress by remember { mutableFloatStateOf(0f) }
@@ -778,10 +833,10 @@ fun MiniPlayer(state: AppState) {
     val openPlayer = { if (state.stack.getOrNull(state.stack.size - 2) == Screen.Player) state.back() else state.open(Screen.Player) }
     val store = state.store
     val look = if (store.miniFloating) {
-        Modifier.background(GxBg).navigationBarsPadding().padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
+        Modifier.background(GxBg).then(if (insets) Modifier.navigationBarsPadding() else Modifier).padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
             .clip(RoundedCornerShape(16.dp)).background(if (store.miniTinted) GxLimeDark else GxCard)
     } else {
-        Modifier.background(if (store.miniTinted) GxLimeDark else GxPanel).navigationBarsPadding()
+        Modifier.background(if (store.miniTinted) GxLimeDark else GxPanel).then(if (insets) Modifier.navigationBarsPadding() else Modifier)
     }
     Column(Modifier.fillMaxWidth().then(look).onSwipe(up = { openPlayer() })) {
         if (!store.miniFloating) MiniBar(store.barStyle, progress, player.isPlaying)
@@ -848,6 +903,7 @@ fun PlayerScreen(state: AppState) {
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(top = 2.dp).clickable {
                             state.homeTab = 6
+                            state.section = 1
                             state.stack.retainAll { it == Screen.Home }
                         },
                     )
@@ -902,6 +958,7 @@ fun PlayerScreen(state: AppState) {
                         )
                     }
                 }
+                QualityLine(state, song)
                 if (song != null && !song.online) {
                     Text(
                         albumLabel(song.album),
@@ -923,6 +980,9 @@ fun PlayerScreen(state: AppState) {
                     }
                 }
             }
+            if (item != null) IconButton(onClick = {
+                shareSong(state, song, titleOf(meta, item), song?.artist ?: meta.artist?.toString() ?: "", meta.artworkUri ?: item.mediaMetadata.artworkUri)
+            }) { Icon(Icons.Filled.Share, contentDescription = tr("fyShare"), tint = GxText) }
             if (song != null) {
                 val favorite = state.store.isFavorite(song)
                 IconButton(onClick = { state.toggleFavorite(song) }) {
@@ -1271,7 +1331,7 @@ fun OnlineSettings(state: AppState) {
             }
         })
     }
-    SettingRow(tr("radio"), tr("radioHint"), onClick = { state.homeTab = 5; state.back() }, trailing = {
+    SettingRow(tr("radio"), tr("radioHint"), onClick = { state.homeTab = 5; state.section = 1; state.back() }, trailing = {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = GxMuted)
     })
     if (dialog) ServerDialog(state, onDismiss = { dialog = false })

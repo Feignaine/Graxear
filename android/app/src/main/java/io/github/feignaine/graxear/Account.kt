@@ -155,6 +155,9 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
     }
 
     /** A signed-in call; a lost session signs out here too. */
+    fun call(method: String, path: String, body: JSONObject?, done: (JSONObject) -> Unit, failed: ((Exception) -> Unit)? = null) =
+        request(method, path, body, done, failed)
+
     private fun request(method: String, path: String, body: JSONObject?, done: (JSONObject) -> Unit, failed: ((Exception) -> Unit)? = null) {
         val used = token
         scope.launch {
@@ -242,6 +245,7 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
         me = null
         view = null
         forgetSync()
+        app.social.forget()
         following = emptyList()
         followers = emptyList()
         friendsLoaded = false
@@ -467,7 +471,7 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
             syncAgain = true
             return done?.invoke(false) ?: Unit
         }
-        val body = LibrarySync.request(app.store.playlists, app.store.favorites, LibrarySync.mine(snapshot, handle),
+        val body = LibrarySync.request(app.store.playlists.filter { !it.collab }, app.store.favorites, LibrarySync.mine(snapshot, handle),
             System.currentTimeMillis(), ::songForPath)
         val recent = JSONArray(app.recentYouTube.map(::songJson))
         val history = tasteSongs()
@@ -512,14 +516,15 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
     }
 
     private fun applySync(reply: JSONObject, who: String) {
-        val applied = LibrarySync.apply(reply, app.store.playlists, app.store.favorites, who, ::resolve)
+        val collabs = app.store.playlists.filter { it.collab }
+        val applied = LibrarySync.apply(reply, app.store.playlists.filter { !it.collab }, app.store.favorites, who, ::resolve)
         if (app.recentYouTube.isEmpty()) {
             val recent = reply.optJSONArray("recent") ?: JSONArray()
             app.restoreRecent((0 until recent.length()).mapNotNull { recent.optJSONObject(it) }
                 .mapNotNull { AccountApi.wanted(it, app::songByPath).found }.filter { it.online })
         }
-        if (applied.playlists != app.store.playlists || applied.favorites != app.store.favorites)
-            app.store.replaceLibrary(applied.playlists, applied.favorites)
+        if (applied.playlists + collabs != app.store.playlists || applied.favorites != app.store.favorites)
+            app.store.replaceLibrary(applied.playlists + collabs, applied.favorites)
         snapshot = applied.snapshot
         writeSnapshot()
     }
@@ -531,6 +536,7 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
         val names = app.store.playlists.map { it.name.lowercase() }.toSet()
         val favoritesBefore = app.store.favorites
         lastBackup = null
+        app.social.pull()
         app.toast(app.t("prRestoring"))
         backup(false) { ok ->
             if (ok) app.toast(app.t("prRestored").format(app.store.playlists.count { it.name.lowercase() !in names },

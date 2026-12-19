@@ -105,7 +105,31 @@ fun MyProfileHeader(state: AppState) {
         }
         if (photo != null) TextButton(onClick = { account.removePhoto() }) { Text(tr("prPhotoRemove"), color = GxMuted) }
     }
-    if (me != null) SwitchLine(tr("prShowFollows"), me.optBoolean("showFollows", true)) { account.setShowFollows(it) }
+    if (me != null) {
+        SwitchLine(tr("prShowFollows"), me.optBoolean("showFollows", true)) { account.setShowFollows(it) }
+        SwitchLine(tr("soShareActivity"), state.social.sharesActivity) { state.social.setShowActivity(it) }
+        Text(tr("soShareActivityInfo"), color = GxMuted, fontSize = 12.5.sp)
+        TopArtists(me.optJSONObject("stats"))
+    }
+}
+
+/** Top artists of the month on a profile. */
+@Composable
+fun TopArtists(stats: JSONObject?) {
+    val artists = stats?.optJSONArray("topArtists") ?: return
+    if (artists.length() == 0) return
+    Text(tr("soTopMonth"), color = GxMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 2.dp))
+    val minutes = stats.optInt("minutes")
+    if (minutes > 0) Text(trf("soMonthMinutes", String.format(java.util.Locale.getDefault(), "%,d", minutes)), color = GxMuted, fontSize = 12.5.sp)
+    for (i in 0 until minOf(5, artists.length())) {
+        val artist = artists.optJSONObject(i) ?: continue
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("${i + 1}", color = if (i == 0) GxLime else GxMuted, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(end = 12.dp))
+            Text(artist.optString("name"), color = GxText, fontSize = 14.5.sp, fontWeight = if (i == 0) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(trf("soPlays", artist.optInt("plays")), color = GxMuted, fontSize = 12.sp)
+        }
+    }
 }
 
 /** Below the profile fields: playlists shown on the profile, and the backup. */
@@ -114,7 +138,7 @@ fun MyProfileLibrary(state: AppState) {
     val account = state.account
     Text(tr("prShownPlaylists"), color = GxMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
     Text(tr("prShownInfo"), color = GxMuted, fontSize = 13.sp)
-    state.store.playlists.forEach { playlist ->
+    state.store.playlists.filter { !it.collab }.forEach { playlist ->
         SwitchLine(playlist.name, playlist.shown) {
             state.store.setPlaylistShown(playlist.id, it)
             account.backup(false)
@@ -179,6 +203,7 @@ private fun OtherProfile(state: AppState, data: JSONObject) {
                     }
                 }
             }
+            TopArtists(data.optJSONObject("stats"))
             Text(tr("prPlaylists"), color = GxMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 22.dp, bottom = 6.dp))
             if (playlists.isEmpty()) Text(tr("prNoPlaylists"), color = GxMuted, fontSize = 13.sp)
         }

@@ -45,6 +45,7 @@ sealed interface Screen {
     data class AlbumPage(val albumId: Long) : Screen
     data class ArtistPage(val name: String) : Screen
     data class PlaylistPage(val id: String) : Screen
+    data object Recap : Screen
 }
 
 /** Everything the screens share: library, settings, player and navigation. Survives screen rotation. */
@@ -54,6 +55,10 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     /** Listening together with friends (see [JamSession]). */
     val jam = JamSession(this, scope)
     val account by lazy { AccountSession(this, scope, context.noBackupFilesDir) }
+    /** Plays counted here (for Home, mixes and Recap), and what mutuals see. */
+    val plays = PlayLog(context.filesDir, scope)
+    val social by lazy { Social(this, scope) }
+    private val listening = Listening(this)
 
     private var allSongs: List<Song> = emptyList()
     private var serverSongs: List<Song> = emptyList()
@@ -67,6 +72,8 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
 
     val stack = mutableStateListOf<Screen>(Screen.Home)
     var homeTab by mutableIntStateOf(0)
+    /** The bar at the bottom: 0 Home, 1 Library, 2 Friends. */
+    var section by mutableIntStateOf(0)
 
     /** Songs waiting for the "Add to playlist" / "New playlist" dialogs. */
     var playlistRequest by mutableStateOf<List<Song>?>(null)
@@ -169,8 +176,25 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         scope.launch {
             kotlinx.coroutines.delay(8000)
             while (true) {
-                if (onScreen) account.backup(false)
+                if (onScreen) {
+                    account.backup(false)
+                    social.pull()
+                }
                 kotlinx.coroutines.delay(60_000)
+            }
+        }
+        // Listening time is counted once a second while a song plays.
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(1000)
+                listening.tick()
+            }
+        }
+        // Changes to playlists made together go to the account right away.
+        scope.launch {
+            snapshotFlow { store.playlists.filter { it.collab } }.collectLatest {
+                kotlinx.coroutines.delay(1500)
+                social.pushAll()
             }
         }
         // Blends follow what you listen to: taste is shared at most once a day, quietly.
