@@ -50,13 +50,16 @@ class YouTubeTest {
         val id = YouTube.idOf(first)!!
         try {
             stream(id)
-        } catch (e: org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException) {
-            // YouTube refuses to play for data-center addresses such as GitHub's; phones are not affected.
-            println("SKIPPED streaming: " + e.message)
-        } catch (e: org.schabi.newpipe.extractor.exceptions.ParsingException) {
-            // The same refusal can also come as a web page ("Got HTML document") instead of a message.
-            if (e.message?.contains("HTML", ignoreCase = true) != true) throw e
-            println("SKIPPED streaming: " + e.message)
+        } catch (e: Exception) {
+            // YouTube refuses to play for data-center addresses such as GitHub's (both ways); phones are not affected.
+            // The refusal can also come as a web page ("Got HTML document") instead of a message.
+            val all = listOf(e) + e.suppressed
+            val refused = all.any {
+                it is org.schabi.newpipe.extractor.exceptions.SignInConfirmNotBotException || YouTubeVision.isBlocked(it) ||
+                    it.message?.contains("HTML", ignoreCase = true) == true
+            }
+            if (!refused) throw e
+            println("SKIPPED streaming: " + all.joinToString { it.message ?: it.toString() })
         }
 
         val radio = YouTube.radio(first)
@@ -69,11 +72,14 @@ class YouTubeTest {
             val url = YouTube.audioUrl(id, limit)
             println("Stream ($limit kbps): " + url.substringBefore("?") + " itag=" + Regex("itag=(\\d+)").find(url)?.groupValues?.get(1))
             val connection = URL("$url&rn=1").openConnection() as HttpURLConnection
-            connection.requestMethod = "POST"
             YouTube.streamHeaders(url).forEach { (k, v) -> connection.setRequestProperty(k, v) }
             connection.setRequestProperty("Range", "bytes=0-199999")
-            connection.doOutput = true
-            connection.outputStream.use { it.write(YouTube.StreamBody) }
+            // Links of YouTube's visionOS client are plain GET requests; NewPipe's are POST requests with a body.
+            if (!YouTube.usesGet(url)) {
+                connection.requestMethod = "POST"
+                connection.doOutput = true
+                connection.outputStream.use { it.write(YouTube.StreamBody) }
+            }
             val code = connection.responseCode
             val bytes = connection.inputStream.use { it.readBytes() }.size
             println("HTTP $code, ${connection.contentType}, $bytes bytes")

@@ -193,6 +193,9 @@ object YouTube {
     /** Links made by [YouTubeVision]: fetched with its User-Agent and a plain GET. */
     private val visionLinks: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** True for a link that is fetched with a plain GET request (made by [YouTubeVision]). */
+    fun usesGet(url: String) = url.substringBefore("&range=").substringBefore("&rn=") in visionLinks
+
     /** A way YouTube refused lately goes second for a while, so songs start without waiting. */
     @Volatile
     private var newPipeBlockedUntil = 0L
