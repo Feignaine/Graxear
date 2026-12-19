@@ -3466,7 +3466,7 @@ internal sealed partial class PlayerWindow : Window
     private Border artistPanel;
     private Grid libraryContent;
     private Border viewSwitch;
-    private StackPanel playlistActions;
+    private WrapPanel playlistActions;
     private StackPanel offlineActions;
     private Button playlistDownloadButton;
     private Button offlineRemoveAllButton;
@@ -4269,7 +4269,7 @@ internal sealed partial class PlayerWindow : Window
         librarySummary.Margin = new Thickness(0, 3, 0, 0);
         librarySummary.TextTrimming = TextTrimming.CharacterEllipsis;
         titleStack.Children.Add(librarySummary);
-        playlistActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+        playlistActions = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, -8), Visibility = Visibility.Collapsed };
         playlistPlayButton = MakeButton("", "#AFA2EC", "#1B1730", new Thickness(14, 7, 14, 7));
         playlistPlayButton.FontWeight = FontWeights.SemiBold;
         playlistPlayButton.Click += delegate { if (currentPlaylist != null) PlayPlaylist(currentPlaylist, false); };
@@ -4285,10 +4285,11 @@ internal sealed partial class PlayerWindow : Window
         playlistDownloadButton.Click += delegate { if (currentPlaylist != null) SaveOffline(ResolvePlaylist(currentPlaylist)); };
         foreach (Button action in new[] { playlistPlayButton, playlistShuffleButton, playlistDownloadButton, playlistRenameButton, playlistExportButton, playlistDeleteButton })
         {
-            action.Margin = new Thickness(0, 0, 8, 0);
+            action.Margin = new Thickness(0, 0, 8, 8);
             playlistActions.Children.Add(action);
         }
         titleStack.Children.Add(playlistActions);
+        BuildCollabHeader(playlistActions, titleStack);
         offlineActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
         offlineRemoveAllButton = MakeButton("", "#211F29", "#F0A3A3", new Thickness(14, 7, 14, 7));
         offlineRemoveAllButton.Click += delegate { RemoveAllOffline(); };
@@ -6013,7 +6014,9 @@ internal sealed partial class PlayerWindow : Window
             count.Margin = new Thickness(8, 0, 0, 0);
             DockPanel.SetDock(count, Dock.Right);
             row.Children.Add(count);
-            TextBlock name = new TextBlock { Text = "≡    " + playlist.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            TextBlock name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            name.Inlines.Add(PlaylistGlyph(playlist));
+            name.Inlines.Add(new System.Windows.Documents.Run(playlist.Name));
             row.Children.Add(name);
             button.Content = row;
             button.Click += delegate { OpenPlaylist(captured); };
@@ -6145,6 +6148,7 @@ internal sealed partial class PlayerWindow : Window
         {
             playlist.Name = UniquePlaylistName(name, playlist);
             SaveState();
+            if (IsCollab(playlist)) CollabRenamed(playlist);
             ApplyPageLanguage();
             RebuildPlaylistButtons();
         });
@@ -6155,6 +6159,7 @@ internal sealed partial class PlayerWindow : Window
         ShowDialog(T("deletePlaylistTitle"), String.Format(T("deletePlaylistMessage"), playlist.Name), null, T("dialogDelete"), true, delegate
         {
             playlists.Remove(playlist);
+            if (IsCollab(playlist)) CollabRemoved(playlist);
             SaveState();
             if (currentPlaylist == playlist) SetLibraryMode("Library");
             else RebuildPlaylistButtons();
@@ -6928,6 +6933,7 @@ internal sealed partial class PlayerWindow : Window
         pageTitle.Text = playlistMode ? currentPlaylist.Name : libraryMode == "Favorites" ? T("favoritesPage") : IsOfflineMode ? TO("offPage") : T("libraryPage");
         eyebrow.Text = playlistMode ? T("playlistEyebrow") : libraryMode == "Favorites" ? T("favoritesEyebrow") : IsOfflineMode ? TO("offEyebrow") : T("collection");
         playlistActions.Visibility = playlistMode ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCollabHeader();
         offlineActions.Visibility = IsOfflineMode ? Visibility.Visible : Visibility.Collapsed;
         playlistDownloadButton.Content = TO("offMenuSavePlaylist");
         offlineRemoveAllButton.Content = TO("offRemoveAll");

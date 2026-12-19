@@ -408,6 +408,7 @@ internal sealed partial class PlayerWindow
         accountMe = null;
         accountView = null;
         ForgetSync();
+        ForgetCollabs();
         accountTasteShared = DateTime.MinValue;
         SaveState();
         UpdateAccountPage();

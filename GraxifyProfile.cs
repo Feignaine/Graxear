@@ -237,6 +237,7 @@ internal sealed partial class PlayerWindow
             accountSide.Children.Add(CountsRow(accountHandle, Web.Int(accountMe, "followers"), Web.Int(accountMe, "followingCount")));
             bool show = Web.Text(accountMe, "showFollows") == "True";
             accountSide.Children.Add(SwitchRow(TP("prShowFollows"), show, delegate { SetShowFollows(!show); }));
+            AddActivitySwitch();
         }
     }
 
@@ -257,7 +258,7 @@ internal sealed partial class PlayerWindow
     {
         accountSide.Children.Add(Heading(TP("prShownPlaylists")));
         accountSide.Children.Add(Faint(TP("prShownInfo")));
-        foreach (PlaylistData playlist in playlists)
+        foreach (PlaylistData playlist in playlists.Where(p => !IsCollab(p)))
         {
             PlaylistData captured = playlist;
             accountSide.Children.Add(SwitchRow(playlist.Name, playlist.Public, delegate
@@ -396,6 +397,7 @@ internal sealed partial class PlayerWindow
         text.Children.Add(buttons);
         head.Children.Add(text);
         accountLeft.Children.Add(head);
+        AddStats(accountLeft, Web.Child(profile, "stats"));
 
         accountLeft.Children.Add(Heading(TP("prPlaylists")));
         List<object> shown = Web.Items(Web.Child(profile, "playlists")).ToList();
@@ -607,9 +609,10 @@ internal sealed partial class PlayerWindow
     private void BackupSoon()
     {
         if (!SignedIn || restoringBackup) return;
+        PushCollabsSoon();
         Dictionary<string, object> snapshot = SyncSnapshot();
         long now = NowMs();
-        foreach (PlaylistData playlist in playlists)
+        foreach (PlaylistData playlist in playlists.Where(p => !IsCollab(p)))
         {
             object known = SnapshotPlaylist(snapshot, playlist.Id);
             if (playlist.ChangedAt == 0 && (known == null || Web.Text(known, "state") != PlaylistState(playlist))) playlist.ChangedAt = now;
@@ -621,6 +624,7 @@ internal sealed partial class PlayerWindow
     private void SyncTick()
     {
         if (SignedIn && !restoringBackup && !backupTimer.IsEnabled) BackupLibrary(false);
+        PullCollabs();
     }
 
     // Syncs. now = true: asked for (a message when done), and also when nothing changed here.
@@ -653,7 +657,7 @@ internal sealed partial class PlayerWindow
         long stamp = NowMs();
         List<object> changed = new List<object>();
         HashSet<string> here = new HashSet<string>();
-        foreach (PlaylistData playlist in playlists)
+        foreach (PlaylistData playlist in playlists.Where(p => !IsCollab(p)))
         {
             here.Add(playlist.Id);
             object known = SnapshotPlaylist(snapshot, playlist.Id);
@@ -785,6 +789,7 @@ internal sealed partial class PlayerWindow
                 if (track != null && IsKeptPath(track.Path) && !recentYouTube.Contains(track)) recentYouTube.Add(track);
             }
         }
+        next.AddRange(playlists.Where(IsCollab));
         playlists.Clear();
         playlists.AddRange(next);
         favorites.Clear();
@@ -810,6 +815,7 @@ internal sealed partial class PlayerWindow
         HashSet<string> namesBefore = new HashSet<string>(playlists.Select(p => p.Name ?? ""), StringComparer.CurrentCultureIgnoreCase);
         HashSet<string> favoritesBefore = new HashSet<string>(favorites, StringComparer.OrdinalIgnoreCase);
         lastSyncExtra = null;
+        PullCollabs();
         ShowMessage(TP("prRestoring"));
         BackupLibrary(false, delegate(bool ok)
         {

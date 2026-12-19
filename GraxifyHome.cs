@@ -206,6 +206,7 @@ internal sealed partial class PlayerWindow
             if (step > 0 && step < 5) listenSeconds += step;
         }
         listenTick = now;
+        SocialTick();
     }
 
     private void FlushListening()
@@ -331,6 +332,7 @@ internal sealed partial class PlayerWindow
         }
 
         homeStack.Children.Add(QuickTiles(log));
+        AddFriendsShelf();
 
         List<Track> recent = RecentForHome(log);
         if (recent.Count > 0) AddShelf(TH("recent"), recent.Select(TrackCard));
