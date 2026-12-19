@@ -6195,7 +6195,7 @@ internal sealed partial class PlayerWindow : Window
     {
         Dictionary<string, string> en = new Dictionary<string, string>
         {
-            { "windowTitle", "Graxify · Music player" }, { "brandSubtitle", "HI-FI LOCAL AUDIO" },
+            { "windowTitle", "Graxify · Music player" }, { "brandSubtitle", "TUNE IN, ZONE OUT" },
             { "sidebarHeading", "LIBRARY" }, { "library", "♫    All music" }, { "favorites", "♡    Favorites" },
             { "queueHeading", "QUEUE" }, { "queueEmpty", "Empty. Right-click songs and choose Play next or Add to queue." },
             { "queueMore", "+ {0} more" }, { "clearQueue", "✕  Clear queue" },
@@ -6350,7 +6350,7 @@ internal sealed partial class PlayerWindow : Window
         };
         Dictionary<string, string> id = new Dictionary<string, string>
         {
-            { "windowTitle", "Graxify · Pemutar musik" }, { "brandSubtitle", "AUDIO LOKAL HI-FI" },
+            { "windowTitle", "Graxify · Pemutar musik" }, { "brandSubtitle", "TUNE IN, ZONE OUT" },
             { "sidebarHeading", "PUSTAKA" }, { "library", "♫    Semua musik" }, { "favorites", "♡    Favorit" },
             { "queueHeading", "ANTREAN" }, { "queueEmpty", "Kosong. Klik kanan lagu lalu pilih Putar berikutnya atau Tambahkan ke antrean." },
             { "queueMore", "+ {0} lagi" }, { "clearQueue", "✕  Kosongkan antrean" },
