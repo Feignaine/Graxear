@@ -331,7 +331,7 @@ internal sealed partial class PlayerWindow
 
     private Button MakeOfflineButton()
     {
-        offlineButton = MakeButton("", "Transparent", "#DDDBE5", new Thickness(12, 9, 12, 9));
+        offlineButton = MakeButton("", "Transparent", "#DEDDE3", new Thickness(12, 9, 12, 9));
         offlineButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         offlineButton.Click += delegate { SetLibraryMode("Downloads"); };
         return offlineButton;
@@ -341,8 +341,8 @@ internal sealed partial class PlayerWindow
     {
         if (offlineButton == null) return;
         offlineButton.Content = TO("offNav");
-        offlineButton.Background = MakeBrush(IsOfflineMode ? "#2A2140" : "Transparent");
-        offlineButton.Foreground = MakeBrush(IsOfflineMode ? "#D5C6FC" : "#DDDBE5");
+        offlineButton.Background = MakeBrush(IsOfflineMode ? "#26223A" : "Transparent");
+        offlineButton.Foreground = MakeBrush(IsOfflineMode ? "#D4CCF5" : "#DEDDE3");
         if (menuOffline != null) menuOffline.Header = TO("offMenuSave");
     }
 

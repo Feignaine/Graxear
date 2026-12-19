@@ -3087,10 +3087,10 @@ internal static class Theme
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='Thumb'>
-          <Border x:Name='Bar' Background='#38324F' CornerRadius='4' Margin='2'/>
+          <Border x:Name='Bar' Background='#3C3948' CornerRadius='4' Margin='2'/>
           <ControlTemplate.Triggers>
-            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bar' Property='Background' Value='#5C586C'/></Trigger>
-            <Trigger Property='IsDragging' Value='True'><Setter TargetName='Bar' Property='Background' Value='#B69AF8'/></Trigger>
+            <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bar' Property='Background' Value='#5F5D67'/></Trigger>
+            <Trigger Property='IsDragging' Value='True'><Setter TargetName='Bar' Property='Background' Value='#AFA2EC'/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -3142,17 +3142,17 @@ internal static class Theme
       <Setter.Value>
         <ControlTemplate TargetType='Slider'>
           <Grid Background='Transparent' MinHeight='18'>
-            <Border Height='4' CornerRadius='2' Background='#312C45' VerticalAlignment='Center'/>
+            <Border Height='4' CornerRadius='2' Background='#35323F' VerticalAlignment='Center'/>
             <Track x:Name='PART_Track' VerticalAlignment='Center'>
-              <Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge' Style='{StaticResource PlainRepeat}' Background='#B69AF8' Height='4'/></Track.DecreaseRepeatButton>
+              <Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge' Style='{StaticResource PlainRepeat}' Background='#AFA2EC' Height='4'/></Track.DecreaseRepeatButton>
               <Track.IncreaseRepeatButton><RepeatButton Command='Slider.IncreaseLarge' Style='{StaticResource PlainRepeat}' Background='Transparent' Height='18'/></Track.IncreaseRepeatButton>
               <Track.Thumb>
                 <Thumb Width='14' Height='14'>
                   <Thumb.Template>
                     <ControlTemplate TargetType='Thumb'>
-                      <Ellipse x:Name='Dot' Fill='#F2F1F5'/>
+                      <Ellipse x:Name='Dot' Fill='#F2F2F4'/>
                       <ControlTemplate.Triggers>
-                        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Dot' Property='Fill' Value='#B69AF8'/></Trigger>
+                        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Dot' Property='Fill' Value='#AFA2EC'/></Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
                   </Thumb.Template>
@@ -3172,8 +3172,8 @@ internal static class Theme
       <Setter.Value>
         <ControlTemplate TargetType='Slider'>
           <Grid Background='Transparent' Width='26'>
-            <Border Width='4' CornerRadius='2' Background='#312C45' HorizontalAlignment='Center' Margin='0,6'/>
-            <Border Width='12' Height='1' Background='#5C586C' HorizontalAlignment='Center' VerticalAlignment='Center'/>
+            <Border Width='4' CornerRadius='2' Background='#35323F' HorizontalAlignment='Center' Margin='0,6'/>
+            <Border Width='12' Height='1' Background='#5F5D67' HorizontalAlignment='Center' VerticalAlignment='Center'/>
             <Track x:Name='PART_Track' Orientation='Vertical'>
               <Track.DecreaseRepeatButton><RepeatButton Command='Slider.DecreaseLarge' Style='{StaticResource PlainRepeat}' Background='Transparent'/></Track.DecreaseRepeatButton>
               <Track.IncreaseRepeatButton><RepeatButton Command='Slider.IncreaseLarge' Style='{StaticResource PlainRepeat}' Background='Transparent'/></Track.IncreaseRepeatButton>
@@ -3181,10 +3181,10 @@ internal static class Theme
                 <Thumb Width='24' Height='12'>
                   <Thumb.Template>
                     <ControlTemplate TargetType='Thumb'>
-                      <Border x:Name='Knob' Background='#F2F1F5' CornerRadius='6'/>
+                      <Border x:Name='Knob' Background='#F2F2F4' CornerRadius='6'/>
                       <ControlTemplate.Triggers>
-                        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Knob' Property='Background' Value='#B69AF8'/></Trigger>
-                        <Trigger Property='IsDragging' Value='True'><Setter TargetName='Knob' Property='Background' Value='#B69AF8'/></Trigger>
+                        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Knob' Property='Background' Value='#AFA2EC'/></Trigger>
+                        <Trigger Property='IsDragging' Value='True'><Setter TargetName='Knob' Property='Background' Value='#AFA2EC'/></Trigger>
                       </ControlTemplate.Triggers>
                     </ControlTemplate>
                   </Thumb.Template>
@@ -3198,13 +3198,13 @@ internal static class Theme
   </Style>
 
   <Style TargetType='ContextMenu'>
-    <Setter Property='Foreground' Value='#E8E7ED'/>
+    <Setter Property='Foreground' Value='#E9E9EC'/>
     <Setter Property='FontFamily' Value='Segoe UI'/>
     <Setter Property='FontSize' Value='12.5'/>
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='ContextMenu'>
-          <Border Background='#1E192F' BorderBrush='#322D47' BorderThickness='1' CornerRadius='6' Padding='4' MinWidth='190'>
+          <Border Background='#211F29' BorderBrush='#363440' BorderThickness='1' CornerRadius='6' Padding='4' MinWidth='190'>
             <ItemsPresenter/>
           </Border>
         </ControlTemplate>
@@ -3213,28 +3213,28 @@ internal static class Theme
   </Style>
 
   <Style TargetType='MenuItem'>
-    <Setter Property='Foreground' Value='#E8E7ED'/>
+    <Setter Property='Foreground' Value='#E9E9EC'/>
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='MenuItem'>
           <Grid>
             <Border x:Name='Row' Background='Transparent' CornerRadius='4' Padding='12,7,12,7'>
               <DockPanel>
-                <TextBlock x:Name='Arrow' DockPanel.Dock='Right' Text='&#x203A;' FontSize='15' Margin='14,-4,0,-3' Foreground='#9B98AA' Visibility='Collapsed'/>
+                <TextBlock x:Name='Arrow' DockPanel.Dock='Right' Text='&#x203A;' FontSize='15' Margin='14,-4,0,-3' Foreground='#9E9CA6' Visibility='Collapsed'/>
                 <ContentPresenter ContentSource='Header' RecognizesAccessKey='True' Margin='0,0,16,0'/>
               </DockPanel>
             </Border>
             <Popup x:Name='PART_Popup' Placement='Right' HorizontalOffset='6' VerticalOffset='-5' AllowsTransparency='True' Focusable='False'
                    IsOpen='{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}'>
-              <Border Background='#1E192F' BorderBrush='#322D47' BorderThickness='1' CornerRadius='6' Padding='4' MinWidth='180'>
+              <Border Background='#211F29' BorderBrush='#363440' BorderThickness='1' CornerRadius='6' Padding='4' MinWidth='180'>
                 <StackPanel IsItemsHost='True' KeyboardNavigation.DirectionalNavigation='Cycle'/>
               </Border>
             </Popup>
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property='HasItems' Value='True'><Setter TargetName='Arrow' Property='Visibility' Value='Visible'/></Trigger>
-            <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Row' Property='Background' Value='#352A52'/></Trigger>
-            <Trigger Property='IsEnabled' Value='False'><Setter Property='Foreground' Value='#605C71'/></Trigger>
+            <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='Row' Property='Background' Value='#312B47'/></Trigger>
+            <Trigger Property='IsEnabled' Value='False'><Setter Property='Foreground' Value='#63616C'/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
       </Setter.Value>
@@ -3245,21 +3245,21 @@ internal static class Theme
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='Separator'>
-          <Border Height='1' Background='#322D47' Margin='8,4'/>
+          <Border Height='1' Background='#363440' Margin='8,4'/>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
   </Style>
 
   <Style TargetType='ToolTip'>
-    <Setter Property='Foreground' Value='#DDDBE5'/>
+    <Setter Property='Foreground' Value='#DEDDE3'/>
     <Setter Property='FontFamily' Value='Segoe UI'/>
     <Setter Property='FontSize' Value='11.5'/>
     <Setter Property='MaxWidth' Value='340'/>
     <Setter Property='Template'>
       <Setter.Value>
         <ControlTemplate TargetType='ToolTip'>
-          <Border Background='#1E192F' BorderBrush='#322D47' BorderThickness='1' CornerRadius='5' Padding='9,6'>
+          <Border Background='#211F29' BorderBrush='#363440' BorderThickness='1' CornerRadius='5' Padding='9,6'>
             <ContentPresenter>
               <ContentPresenter.Resources>
                 <Style TargetType='TextBlock'><Setter Property='TextWrapping' Value='Wrap'/></Style>
@@ -3284,35 +3284,35 @@ internal static class Theme
     <Border x:Name='Root' Width='{DynamicResource TileSize}' Margin='0,0,16,22' Background='Transparent' Cursor='Hand' ToolTip='{Binding Tooltip}'>
       <StackPanel>
         <Grid Height='{DynamicResource TileSize}'>
-          <Border CornerRadius='6' Background='#1E192F'>
-            <TextBlock Text='&#x266B;' FontSize='38' Foreground='#3C3654' HorizontalAlignment='Center' VerticalAlignment='Center'/>
+          <Border CornerRadius='6' Background='#211F29'>
+            <TextBlock Text='&#x266B;' FontSize='38' Foreground='#403D4C' HorizontalAlignment='Center' VerticalAlignment='Center'/>
           </Border>
           <Border CornerRadius='6'>
             <Border.Background><ImageBrush ImageSource='{Binding Cover}' Stretch='UniformToFill'/></Border.Background>
           </Border>
-          <Border CornerRadius='6' BorderBrush='#B69AF8' BorderThickness='3' Visibility='{Binding NowPlayingVisibility}'/>
-          <Border CornerRadius='4' Background='#D0100D19' Padding='6,1,6,2' Margin='7' HorizontalAlignment='Left' VerticalAlignment='Top' Visibility='{Binding YearVisibility}'>
-            <TextBlock Text='{Binding YearText}' Foreground='#F2F1F5' FontSize='11' FontWeight='SemiBold'/>
+          <Border CornerRadius='6' BorderBrush='#AFA2EC' BorderThickness='3' Visibility='{Binding NowPlayingVisibility}'/>
+          <Border CornerRadius='4' Background='#D0121016' Padding='6,1,6,2' Margin='7' HorizontalAlignment='Left' VerticalAlignment='Top' Visibility='{Binding YearVisibility}'>
+            <TextBlock Text='{Binding YearText}' Foreground='#F2F2F4' FontSize='11' FontWeight='SemiBold'/>
           </Border>
-          <Border CornerRadius='4' Background='#B69AF8' Padding='6,2,6,2' Margin='7' HorizontalAlignment='Right' VerticalAlignment='Top' Visibility='{Binding SingleVisibility}'>
-            <TextBlock Text='SINGLE' Foreground='#1A1330' FontSize='9' FontWeight='Bold'/>
+          <Border CornerRadius='4' Background='#AFA2EC' Padding='6,2,6,2' Margin='7' HorizontalAlignment='Right' VerticalAlignment='Top' Visibility='{Binding SingleVisibility}'>
+            <TextBlock Text='SINGLE' Foreground='#1B1730' FontSize='9' FontWeight='Bold'/>
           </Border>
           <Button x:Name='PlayOverlay' Width='44' Height='44' Margin='8' HorizontalAlignment='Right' VerticalAlignment='Bottom' Visibility='Hidden' Cursor='Hand' ToolTip='{Binding PlayTip}' AutomationProperties.Name='{Binding PlayTip}' Focusable='False'>
             <Button.Template>
               <ControlTemplate TargetType='Button'>
-                <Border x:Name='Disc' Background='#B69AF8' CornerRadius='22'>
+                <Border x:Name='Disc' Background='#AFA2EC' CornerRadius='22'>
                   <Border.Effect><DropShadowEffect BlurRadius='12' ShadowDepth='2' Opacity='0.55'/></Border.Effect>
-                  <TextBlock Text='&#x25B6;' FontSize='16' Foreground='#1A1330' HorizontalAlignment='Center' VerticalAlignment='Center' Margin='3,0,0,1'/>
+                  <TextBlock Text='&#x25B6;' FontSize='16' Foreground='#1B1730' HorizontalAlignment='Center' VerticalAlignment='Center' Margin='3,0,0,1'/>
                 </Border>
                 <ControlTemplate.Triggers>
-                  <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Disc' Property='Background' Value='#C4AEF9'/></Trigger>
+                  <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Disc' Property='Background' Value='#C2B7F2'/></Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate>
             </Button.Template>
           </Button>
         </Grid>
-        <TextBlock Text='{Binding Artist}' FontSize='13' FontWeight='SemiBold' Foreground='#EEEDF2' TextWrapping='Wrap' TextTrimming='CharacterEllipsis' MaxHeight='36' Margin='1,8,0,0'/>
-        <TextBlock Text='{Binding Title}' FontSize='12' Foreground='#9B98AA' TextWrapping='Wrap' TextTrimming='CharacterEllipsis' MaxHeight='34' Margin='1,2,0,0'/>
+        <TextBlock Text='{Binding Artist}' FontSize='13' FontWeight='SemiBold' Foreground='#EFEEF1' TextWrapping='Wrap' TextTrimming='CharacterEllipsis' MaxHeight='36' Margin='1,8,0,0'/>
+        <TextBlock Text='{Binding Title}' FontSize='12' Foreground='#9E9CA6' TextWrapping='Wrap' TextTrimming='CharacterEllipsis' MaxHeight='34' Margin='1,2,0,0'/>
       </StackPanel>
     </Border>
     <DataTemplate.Triggers>
@@ -3328,14 +3328,14 @@ internal static class Theme
         <ColumnDefinition Width='40'/>
         <ColumnDefinition Width='*'/>
       </Grid.ColumnDefinitions>
-      <Ellipse Width='38' Height='38' Fill='#27213E'/>
-      <TextBlock Text='{Binding Initial}' FontSize='15' FontWeight='SemiBold' Foreground='#9B98AA' HorizontalAlignment='Center' VerticalAlignment='Center'/>
+      <Ellipse Width='38' Height='38' Fill='#2B2837'/>
+      <TextBlock Text='{Binding Initial}' FontSize='15' FontWeight='SemiBold' Foreground='#9E9CA6' HorizontalAlignment='Center' VerticalAlignment='Center'/>
       <Ellipse Width='38' Height='38'>
         <Ellipse.Fill><ImageBrush ImageSource='{Binding Avatar}' Stretch='UniformToFill'/></Ellipse.Fill>
       </Ellipse>
       <StackPanel Grid.Column='1' VerticalAlignment='Center' Margin='10,0,2,0'>
         <TextBlock Text='{Binding Name}' FontSize='13' TextTrimming='CharacterEllipsis' ToolTip='{Binding Name}'/>
-        <TextBlock Text='{Binding Detail}' FontSize='10.5' Foreground='#7E7991' TextTrimming='CharacterEllipsis' Margin='0,2,0,0'/>
+        <TextBlock Text='{Binding Detail}' FontSize='10.5' Foreground='#827F8B' TextTrimming='CharacterEllipsis' Margin='0,2,0,0'/>
       </StackPanel>
     </Grid>
   </DataTemplate>
@@ -3389,8 +3389,8 @@ internal static class GraxifyApp
 internal sealed partial class PlayerWindow : Window
 {
     private static readonly string[] AudioExtensions = { ".flac", ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".wma" };
-    private static readonly Brush PanelBrush = MakeBrush("#171424");
-    private static readonly Brush AccentBrush = MakeBrush("#B69AF8");
+    private static readonly Brush PanelBrush = MakeBrush("#1A1820");
+    private static readonly Brush AccentBrush = MakeBrush("#AFA2EC");
     private static readonly Dictionary<string, Dictionary<string, string>> Texts = CreateTexts();
 
     private readonly string dataDirectory = AppInfo.DataDirectory;
@@ -3697,8 +3697,8 @@ internal sealed partial class PlayerWindow : Window
         MinHeight = Math.Min(600, workArea.Height);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (workArea.Width < 1400 || workArea.Height < 820) WindowState = WindowState.Maximized;
-        Background = MakeBrush("#100D19");
-        Foreground = MakeBrush("#E8E7ED");
+        Background = MakeBrush("#121016");
+        Foreground = MakeBrush("#E9E9EC");
         FontFamily = new FontFamily("Segoe UI");
         AllowDrop = true;
 
@@ -3808,7 +3808,7 @@ internal sealed partial class PlayerWindow : Window
         button.Cursor = Cursors.Hand;
         button.FocusVisualStyle = null;
         button.Margin = new Thickness(0, 0, 0, 5);
-        button.Template = MakeFlatTemplate(typeof(Button), "#26213C");
+        button.Template = MakeFlatTemplate(typeof(Button), "#2A2835");
         return button;
     }
 
@@ -3858,7 +3858,7 @@ internal sealed partial class PlayerWindow : Window
         ListBox list = new ListBox
         {
             Background = PanelBrush,
-            Foreground = MakeBrush("#C8C5D5"),
+            Foreground = MakeBrush("#CAC9D1"),
             BorderThickness = new Thickness(0),
             FontSize = 12
         };
@@ -3868,15 +3868,152 @@ internal sealed partial class PlayerWindow : Window
         item.Setters.Add(new Setter(Control.BackgroundProperty, Brushes.Transparent));
         item.Setters.Add(new Setter(FrameworkElement.CursorProperty, Cursors.Hand));
         Trigger hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Control.BackgroundProperty, MakeBrush("#211C35")));
+        hover.Setters.Add(new Setter(Control.BackgroundProperty, MakeBrush("#25222F")));
         item.Triggers.Add(hover);
         Trigger selected = new Trigger { Property = ListBoxItem.IsSelectedProperty, Value = true };
-        selected.Setters.Add(new Setter(Control.BackgroundProperty, MakeBrush("#352A52")));
-        selected.Setters.Add(new Setter(Control.ForegroundProperty, MakeBrush("#E1D6FC")));
+        selected.Setters.Add(new Setter(Control.BackgroundProperty, MakeBrush("#312B47")));
+        selected.Setters.Add(new Setter(Control.ForegroundProperty, MakeBrush("#DFD9F7")));
         item.Triggers.Add(selected);
         list.ItemContainerStyle = item;
         return list;
     }
+
+    // ───── Title bar ─────
+    // Graxify draws its own dark title bar instead of Windows' white one. Dragging, double-click to maximize,
+    // snapping, the system menu (Alt+Space) and resizing from the edges all still work like a normal window.
+
+    private const double TitleBarHeight = 32;
+    private TextBlock maximizeGlyph;
+
+    private UIElement BuildTitleBar(UIElement body)
+    {
+        System.Windows.Shell.WindowChrome chrome = new System.Windows.Shell.WindowChrome
+        {
+            CaptionHeight = TitleBarHeight,
+            ResizeBorderThickness = new Thickness(6),
+            GlassFrameThickness = new Thickness(0, 0, 0, 1),
+            CornerRadius = new CornerRadius(0),
+            UseAeroCaptionButtons = false
+        };
+        System.Windows.Shell.WindowChrome.SetWindowChrome(this, chrome);
+
+        Grid frame = new Grid();
+        frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(TitleBarHeight) });
+        frame.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+
+        StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        Button minimize = MakeCaptionButton("\uE921", false);
+        minimize.Click += delegate { WindowState = WindowState.Minimized; };
+        Button maximize = MakeCaptionButton("\uE922", false);
+        maximizeGlyph = (TextBlock)maximize.Content;
+        maximize.Click += delegate { WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; };
+        Button close = MakeCaptionButton("\uE8BB", true);
+        close.Click += delegate { Close(); };
+        buttons.Children.Add(minimize);
+        buttons.Children.Add(maximize);
+        buttons.Children.Add(close);
+        frame.Children.Add(buttons);
+
+        Grid.SetRow(body, 1);
+        frame.Children.Add(body);
+
+        StateChanged += delegate { UpdateTitleBarState(); };
+        Activated += delegate { buttons.Opacity = 1; };
+        Deactivated += delegate { buttons.Opacity = 0.55; };
+        SourceInitialized += delegate
+        {
+            IntPtr handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            System.Windows.Interop.HwndSource source = System.Windows.Interop.HwndSource.FromHwnd(handle);
+            if (source != null) source.AddHook(TitleBarHook);
+        };
+        UpdateTitleBarState();
+        return frame;
+    }
+
+    private void UpdateTitleBarState()
+    {
+        if (maximizeGlyph != null) maximizeGlyph.Text = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+    }
+
+    private Button MakeCaptionButton(string glyph, bool isClose)
+    {
+        Brush idle = Brushes.Transparent;
+        Brush hover = MakeBrush(isClose ? "#C42B1C" : "#25222D");
+        Brush pressed = MakeBrush(isClose ? "#9E2418" : "#302C39");
+        TextBlock text = new TextBlock
+        {
+            Text = glyph,
+            FontFamily = new FontFamily("Segoe MDL2 Assets"),
+            FontSize = 10,
+            Foreground = MakeBrush("#CAC9D1"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
+        border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+        FrameworkElementFactory presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        border.AppendChild(presenter);
+        ControlTemplate template = new ControlTemplate(typeof(Button)) { VisualTree = border };
+        Button button = new Button
+        {
+            Content = text,
+            Width = 46,
+            Height = TitleBarHeight,
+            Background = idle,
+            Template = template,
+            Focusable = false,
+            IsTabStop = false
+        };
+        button.MouseEnter += delegate { button.Background = hover; if (isClose) text.Foreground = Brushes.White; };
+        button.MouseLeave += delegate { button.Background = idle; text.Foreground = MakeBrush("#CAC9D1"); };
+        button.PreviewMouseLeftButtonDown += delegate { button.Background = pressed; };
+        button.PreviewMouseLeftButtonUp += delegate { button.Background = button.IsMouseOver ? hover : idle; };
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(button, true);
+        return button;
+    }
+
+    // Without a Windows title bar, a maximized window would hang a few pixels off every screen edge and
+    // cover the taskbar. This keeps it exactly inside the work area of the screen it is on.
+    private IntPtr TitleBarHook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_GETMINMAXINFO = 0x0024;
+        if (message != WM_GETMINMAXINFO) return IntPtr.Zero;
+        IntPtr monitor = MonitorFromWindow(hwnd, 2);
+        if (monitor == IntPtr.Zero) return IntPtr.Zero;
+        MonitorInfo info = new MonitorInfo();
+        info.Size = Marshal.SizeOf(typeof(MonitorInfo));
+        if (!GetMonitorInfo(monitor, ref info)) return IntPtr.Zero;
+        MinMaxInfo limits = (MinMaxInfo)Marshal.PtrToStructure(lParam, typeof(MinMaxInfo));
+        limits.MaxPositionX = info.WorkLeft - info.MonitorLeft;
+        limits.MaxPositionY = info.WorkTop - info.MonitorTop;
+        limits.MaxSizeX = info.WorkRight - info.WorkLeft;
+        limits.MaxSizeY = info.WorkBottom - info.WorkTop;
+        Marshal.StructureToPtr(limits, lParam, false);
+        return IntPtr.Zero;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public int ReservedX, ReservedY, MaxSizeX, MaxSizeY, MaxPositionX, MaxPositionY, MinTrackX, MinTrackY, MaxTrackX, MaxTrackY;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public int MonitorLeft, MonitorTop, MonitorRight, MonitorBottom;
+        public int WorkLeft, WorkTop, WorkRight, WorkBottom;
+        public int Flags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
     // ───── Layout ─────
 
@@ -3888,7 +4025,7 @@ internal sealed partial class PlayerWindow : Window
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(210) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(280) });
-        Content = root;
+        Content = BuildTitleBar(root);
 
         BuildSidebar(root);
         BuildLibrary(root);
@@ -3905,7 +4042,7 @@ internal sealed partial class PlayerWindow : Window
     {
         Border sidebar = new Border
         {
-            Background = MakeBrush("#151222"),
+            Background = MakeBrush("#18161E"),
             Padding = new Thickness(18, 22, 18, 18)
         };
         Grid.SetRow(sidebar, 0);
@@ -3918,7 +4055,7 @@ internal sealed partial class PlayerWindow : Window
         DockPanel.SetDock(top, Dock.Top);
 
         DockPanel brandRow = new DockPanel { Margin = new Thickness(0, 0, 0, 24) };
-        settingsButton = MakeButton("⚙", "#1E192F", "#ACA7BF", new Thickness(7, 2, 7, 3));
+        settingsButton = MakeButton("⚙", "#211F29", "#B0ADB9", new Thickness(7, 2, 7, 3));
         settingsButton.FontSize = 15;
         settingsButton.Margin = new Thickness(4, 0, 0, 0);
         settingsButton.VerticalAlignment = VerticalAlignment.Center;
@@ -3951,27 +4088,27 @@ internal sealed partial class PlayerWindow : Window
                 CornerRadius = new CornerRadius(9),
                 Background = AccentBrush,
                 Margin = new Thickness(0, 0, 10, 0),
-                Child = MakeText("♫", 20, "#1A1330", FontWeights.Bold)
+                Child = MakeText("♫", 20, "#1B1730", FontWeights.Bold)
             };
             ((TextBlock)brandIcon.Child).HorizontalAlignment = HorizontalAlignment.Center;
             ((TextBlock)brandIcon.Child).VerticalAlignment = VerticalAlignment.Center;
             brand.Children.Add(brandIcon);
         }
         StackPanel brandText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        brandText.Children.Add(MakeText("GRAXIFY", 15, "#F2F2F5", FontWeights.Bold));
-        brandSubtitle = MakeText("", 9, "#7C7790", null);
+        brandText.Children.Add(MakeText("GRAXIFY", 15, "#F3F3F4", FontWeights.Bold));
+        brandSubtitle = MakeText("", 9, "#807D8A", null);
         brandText.Children.Add(brandSubtitle);
         brand.Children.Add(brandText);
         top.Children.Add(brandRow);
 
-        sidebarHeading = MakeText("", 10, "#726D85", FontWeights.Bold);
+        sidebarHeading = MakeText("", 10, "#76737F", FontWeights.Bold);
         sidebarHeading.Margin = new Thickness(4, 0, 0, 10);
         top.Children.Add(sidebarHeading);
-        libraryButton = MakeButton("", "#2A2140", "#D5C6FC", new Thickness(12, 9, 12, 9));
+        libraryButton = MakeButton("", "#26223A", "#D4CCF5", new Thickness(12, 9, 12, 9));
         libraryButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         libraryButton.Click += delegate { SetLibraryMode("Library"); };
         top.Children.Add(libraryButton);
-        favoritesButton = MakeButton("", "Transparent", "#DDDBE5", new Thickness(12, 9, 12, 9));
+        favoritesButton = MakeButton("", "Transparent", "#DEDDE3", new Thickness(12, 9, 12, 9));
         favoritesButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         favoritesButton.Click += delegate { SetLibraryMode("Favorites"); };
         favoritesButton.DragOver += delegate(object sender, DragEventArgs args)
@@ -3991,7 +4128,7 @@ internal sealed partial class PlayerWindow : Window
         };
         top.Children.Add(favoritesButton);
         top.Children.Add(MakeOfflineButton());
-        radioButton = MakeButton("", "Transparent", "#DDDBE5", new Thickness(12, 9, 12, 9));
+        radioButton = MakeButton("", "Transparent", "#DEDDE3", new Thickness(12, 9, 12, 9));
         radioButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         radioButton.Click += delegate { SetLibraryMode("Radio"); };
         top.Children.Add(MakeYouTubeButton());
@@ -4001,11 +4138,11 @@ internal sealed partial class PlayerWindow : Window
 
         // Playlists: heading with a + button, then a scrolling list that fills the free space.
         Grid playlistHeader = new Grid { Margin = new Thickness(0, 18, 0, 6) };
-        playlistHeading = MakeText("", 10, "#726D85", FontWeights.Bold);
+        playlistHeading = MakeText("", 10, "#76737F", FontWeights.Bold);
         playlistHeading.Margin = new Thickness(4, 0, 0, 0);
         playlistHeading.VerticalAlignment = VerticalAlignment.Center;
         playlistHeader.Children.Add(playlistHeading);
-        newPlaylistButton = MakeButton("+", "Transparent", "#B69AF8", new Thickness(9, 0, 9, 2));
+        newPlaylistButton = MakeButton("+", "Transparent", "#AFA2EC", new Thickness(9, 0, 9, 2));
         newPlaylistButton.FontSize = 17;
         newPlaylistButton.Margin = new Thickness(0);
         newPlaylistButton.HorizontalAlignment = HorizontalAlignment.Right;
@@ -4048,8 +4185,8 @@ internal sealed partial class PlayerWindow : Window
         // The audio shortcuts step aside when the window is too short for them and the playlists (they are in Settings too).
         StackPanel audioBlock = new StackPanel();
         bottom.Children.Add(audioBlock);
-        audioBlock.Children.Add(new Border { Height = 1, Background = MakeBrush("#27213E"), Margin = new Thickness(0, 0, 0, 12) });
-        audioHeading = MakeText("", 10, "#726D85", FontWeights.Bold);
+        audioBlock.Children.Add(new Border { Height = 1, Background = MakeBrush("#2B2837"), Margin = new Thickness(0, 0, 0, 12) });
+        audioHeading = MakeText("", 10, "#76737F", FontWeights.Bold);
         audioHeading.Margin = new Thickness(4, 0, 0, 8);
         audioBlock.Children.Add(audioHeading);
         outputButton = MakeSettingButton();
@@ -4083,7 +4220,7 @@ internal sealed partial class PlayerWindow : Window
         dock.SizeChanged += fit;
         top.SizeChanged += fit;
 
-        folderButton = MakeButton("", "#B69AF8", "#1A1330", new Thickness(12, 10, 12, 10));
+        folderButton = MakeButton("", "#AFA2EC", "#1B1730", new Thickness(12, 10, 12, 10));
         folderButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         folderButton.FontWeight = FontWeights.SemiBold;
         folderButton.Margin = new Thickness(0, 14, 0, 0);
@@ -4093,7 +4230,7 @@ internal sealed partial class PlayerWindow : Window
 
     private Button MakeSettingButton()
     {
-        Button button = MakeButton("", "#1E192F", "#C8C5D5", new Thickness(10, 7, 10, 7));
+        Button button = MakeButton("", "#211F29", "#CAC9D1", new Thickness(10, 7, 10, 7));
         button.HorizontalContentAlignment = HorizontalAlignment.Left;
         button.FontSize = 11;
         button.Margin = new Thickness(0, 0, 0, 4);
@@ -4117,29 +4254,29 @@ internal sealed partial class PlayerWindow : Window
         Grid.SetRow(header, 0);
         main.Children.Add(header);
         StackPanel titleStack = new StackPanel();
-        eyebrow = MakeText("", 10, "#9D82EA", FontWeights.Bold);
+        eyebrow = MakeText("", 10, "#9A8CD8", FontWeights.Bold);
         eyebrow.Margin = new Thickness(0, 0, 0, 5);
         titleStack.Children.Add(eyebrow);
-        pageTitle = MakeText("", 26, "#F2F1F5", FontWeights.SemiBold);
+        pageTitle = MakeText("", 26, "#F2F2F4", FontWeights.SemiBold);
         pageTitle.TextTrimming = TextTrimming.CharacterEllipsis;
         titleStack.Children.Add(pageTitle);
-        librarySummary = MakeText("", 12, "#868198", null);
+        librarySummary = MakeText("", 12, "#898792", null);
         librarySummary.Margin = new Thickness(0, 3, 0, 0);
         librarySummary.TextTrimming = TextTrimming.CharacterEllipsis;
         titleStack.Children.Add(librarySummary);
         playlistActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
-        playlistPlayButton = MakeButton("", "#B69AF8", "#1A1330", new Thickness(14, 7, 14, 7));
+        playlistPlayButton = MakeButton("", "#AFA2EC", "#1B1730", new Thickness(14, 7, 14, 7));
         playlistPlayButton.FontWeight = FontWeights.SemiBold;
         playlistPlayButton.Click += delegate { if (currentPlaylist != null) PlayPlaylist(currentPlaylist, false); };
-        playlistShuffleButton = MakeButton("", "#1E192F", "#DDDBE5", new Thickness(14, 7, 14, 7));
+        playlistShuffleButton = MakeButton("", "#211F29", "#DEDDE3", new Thickness(14, 7, 14, 7));
         playlistShuffleButton.Click += delegate { if (currentPlaylist != null) PlayPlaylist(currentPlaylist, true); };
-        playlistRenameButton = MakeButton("", "#1E192F", "#DDDBE5", new Thickness(14, 7, 14, 7));
+        playlistRenameButton = MakeButton("", "#211F29", "#DEDDE3", new Thickness(14, 7, 14, 7));
         playlistRenameButton.Click += delegate { if (currentPlaylist != null) RenamePlaylist(currentPlaylist); };
-        playlistExportButton = MakeButton("", "#1E192F", "#DDDBE5", new Thickness(14, 7, 14, 7));
+        playlistExportButton = MakeButton("", "#211F29", "#DEDDE3", new Thickness(14, 7, 14, 7));
         playlistExportButton.Click += delegate { if (currentPlaylist != null) ExportPlaylist(currentPlaylist); };
-        playlistDeleteButton = MakeButton("", "#1E192F", "#F0A3A3", new Thickness(14, 7, 14, 7));
+        playlistDeleteButton = MakeButton("", "#211F29", "#F0A3A3", new Thickness(14, 7, 14, 7));
         playlistDeleteButton.Click += delegate { if (currentPlaylist != null) DeletePlaylist(currentPlaylist); };
-        playlistDownloadButton = MakeButton("", "#1E192F", "#DDDBE5", new Thickness(14, 7, 14, 7));
+        playlistDownloadButton = MakeButton("", "#211F29", "#DEDDE3", new Thickness(14, 7, 14, 7));
         playlistDownloadButton.Click += delegate { if (currentPlaylist != null) SaveOffline(ResolvePlaylist(currentPlaylist)); };
         foreach (Button action in new[] { playlistPlayButton, playlistShuffleButton, playlistDownloadButton, playlistRenameButton, playlistExportButton, playlistDeleteButton })
         {
@@ -4148,7 +4285,7 @@ internal sealed partial class PlayerWindow : Window
         }
         titleStack.Children.Add(playlistActions);
         offlineActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
-        offlineRemoveAllButton = MakeButton("", "#1E192F", "#F0A3A3", new Thickness(14, 7, 14, 7));
+        offlineRemoveAllButton = MakeButton("", "#211F29", "#F0A3A3", new Thickness(14, 7, 14, 7));
         offlineRemoveAllButton.Click += delegate { RemoveAllOffline(); };
         offlineActions.Children.Add(offlineRemoveAllButton);
         titleStack.Children.Add(offlineActions);
@@ -4156,12 +4293,12 @@ internal sealed partial class PlayerWindow : Window
 
         StackPanel headerActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 0, 0, 0) };
         Grid.SetColumn(headerActions, 1);
-        viewSwitch = new Border { Background = MakeBrush("#1E192F"), CornerRadius = new CornerRadius(7), Padding = new Thickness(3), Margin = new Thickness(0, 0, 8, 0) };
+        viewSwitch = new Border { Background = MakeBrush("#211F29"), CornerRadius = new CornerRadius(7), Padding = new Thickness(3), Margin = new Thickness(0, 0, 8, 0) };
         StackPanel viewButtons = new StackPanel { Orientation = Orientation.Horizontal };
-        albumViewButton = MakeButton("", "Transparent", "#C8C5D5", new Thickness(11, 6, 11, 6));
+        albumViewButton = MakeButton("", "Transparent", "#CAC9D1", new Thickness(11, 6, 11, 6));
         albumViewButton.Margin = new Thickness(0);
         albumViewButton.Click += delegate { SetViewMode("albums"); };
-        trackViewButton = MakeButton("", "Transparent", "#C8C5D5", new Thickness(11, 6, 11, 6));
+        trackViewButton = MakeButton("", "Transparent", "#CAC9D1", new Thickness(11, 6, 11, 6));
         trackViewButton.Margin = new Thickness(0);
         trackViewButton.Click += delegate { SetViewMode("tracks"); };
         viewButtons.Children.Add(albumViewButton);
@@ -4171,14 +4308,14 @@ internal sealed partial class PlayerWindow : Window
         Grid searchGrid = new Grid { Width = 210, Height = 36 };
         searchBox = new TextBox
         {
-            Background = MakeBrush("#1E192F"),
-            Foreground = MakeBrush("#E8E7ED"),
+            Background = MakeBrush("#211F29"),
+            Foreground = MakeBrush("#E9E9EC"),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(12, 8, 12, 8),
             CaretBrush = AccentBrush,
             VerticalContentAlignment = VerticalAlignment.Center
         };
-        searchHint = MakeText("", 12, "#746F88", null);
+        searchHint = MakeText("", 12, "#787582", null);
         searchHint.Margin = new Thickness(14, 0, 0, 0);
         searchHint.VerticalAlignment = VerticalAlignment.Center;
         searchHint.IsHitTestVisible = false;
@@ -4209,7 +4346,7 @@ internal sealed partial class PlayerWindow : Window
 
         artistPanel = new Border { Background = PanelBrush, CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 10, 2, 4) };
         DockPanel artistDock = new DockPanel();
-        artistHeading = MakeText("", 10, "#7E7991", FontWeights.Bold);
+        artistHeading = MakeText("", 10, "#827F8B", FontWeights.Bold);
         artistHeading.Margin = new Thickness(10, 0, 0, 6);
         DockPanel.SetDock(artistHeading, Dock.Top);
         artistDock.Children.Add(artistHeading);
@@ -4240,10 +4377,10 @@ internal sealed partial class PlayerWindow : Window
         Grid sectionHeader = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         Grid.SetRow(sectionHeader, 1);
         right.Children.Add(sectionHeader);
-        tracksHeading = MakeText("", 10, "#7E7991", FontWeights.Bold);
+        tracksHeading = MakeText("", 10, "#827F8B", FontWeights.Bold);
         tracksHeading.VerticalAlignment = VerticalAlignment.Center;
         sectionHeader.Children.Add(tracksHeading);
-        trackCount = MakeText("0", 11, "#7E7991", null);
+        trackCount = MakeText("0", 11, "#827F8B", null);
         trackCount.HorizontalAlignment = HorizontalAlignment.Right;
         sectionHeader.Children.Add(trackCount);
 
@@ -4267,9 +4404,9 @@ internal sealed partial class PlayerWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             MaxWidth = 350
         };
-        emptyTitle = MakeText("", 18, "#E8E7ED", FontWeights.SemiBold);
+        emptyTitle = MakeText("", 18, "#E9E9EC", FontWeights.SemiBold);
         emptyTitle.TextAlignment = TextAlignment.Center;
-        emptyHint = MakeText("", 12, "#928EA3", null);
+        emptyHint = MakeText("", 12, "#95939E", null);
         emptyHint.TextAlignment = TextAlignment.Center;
         emptyHint.TextWrapping = TextWrapping.Wrap;
         emptyHint.Margin = new Thickness(0, 8, 0, 0);
@@ -4278,7 +4415,7 @@ internal sealed partial class PlayerWindow : Window
         emptyState.Child = emptyPanel;
         body.Children.Add(emptyState);
 
-        statusText = MakeText("", 10, "#69657B", null);
+        statusText = MakeText("", 10, "#6C6A76", null);
         statusText.Margin = new Thickness(0, 8, 0, 0);
         statusText.TextTrimming = TextTrimming.CharacterEllipsis;
         Grid.SetRow(statusText, 2);
@@ -4294,37 +4431,37 @@ internal sealed partial class PlayerWindow : Window
         Grid.SetRow(albumHeader, 0);
         host.Children.Add(albumHeader);
 
-        albumHeaderCover = new Border { Width = 136, Height = 136, CornerRadius = new CornerRadius(8), Background = MakeBrush("#1E192F") };
+        albumHeaderCover = new Border { Width = 136, Height = 136, CornerRadius = new CornerRadius(8), Background = MakeBrush("#211F29") };
         albumHeader.Children.Add(albumHeaderCover);
 
         StackPanel info = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(info, 1);
         albumHeader.Children.Add(info);
-        albumHeaderKind = MakeText("", 10, "#9D82EA", FontWeights.Bold);
+        albumHeaderKind = MakeText("", 10, "#9A8CD8", FontWeights.Bold);
         info.Children.Add(albumHeaderKind);
-        albumHeaderTitle = MakeText("", 22, "#F2F1F5", FontWeights.SemiBold);
+        albumHeaderTitle = MakeText("", 22, "#F2F2F4", FontWeights.SemiBold);
         albumHeaderTitle.TextWrapping = TextWrapping.Wrap;
         albumHeaderTitle.TextTrimming = TextTrimming.CharacterEllipsis;
         albumHeaderTitle.MaxHeight = 60;
         albumHeaderTitle.Margin = new Thickness(0, 4, 0, 0);
         info.Children.Add(albumHeaderTitle);
-        albumHeaderArtist = MakeText("", 13, "#B7B3C8", null);
+        albumHeaderArtist = MakeText("", 13, "#BAB8C3", null);
         albumHeaderArtist.TextTrimming = TextTrimming.CharacterEllipsis;
         albumHeaderArtist.Margin = new Thickness(0, 3, 0, 0);
         info.Children.Add(albumHeaderArtist);
-        albumHeaderDetail = MakeText("", 11.5, "#7E7991", null);
+        albumHeaderDetail = MakeText("", 11.5, "#827F8B", null);
         albumHeaderDetail.Margin = new Thickness(0, 3, 0, 0);
         info.Children.Add(albumHeaderDetail);
 
         WrapPanel actions = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
-        albumPlayButton = MakeButton("", "#B69AF8", "#1A1330", new Thickness(14, 7, 14, 7));
+        albumPlayButton = MakeButton("", "#AFA2EC", "#1B1730", new Thickness(14, 7, 14, 7));
         albumPlayButton.FontWeight = FontWeights.SemiBold;
         albumPlayButton.Margin = new Thickness(0, 0, 8, 0);
         albumPlayButton.Click += delegate { AlbumItem album = OpenAlbumItem(); if (album != null) PlayAlbum(album, false); };
-        albumShuffleButton = MakeButton("", "#221D35", "#DDDBE5", new Thickness(14, 7, 14, 7));
+        albumShuffleButton = MakeButton("", "#25232F", "#DEDDE3", new Thickness(14, 7, 14, 7));
         albumShuffleButton.Margin = new Thickness(0, 0, 8, 0);
         albumShuffleButton.Click += delegate { AlbumItem album = OpenAlbumItem(); if (album != null) PlayAlbum(album, true); };
-        albumBackButton = MakeButton("", "#221D35", "#DDDBE5", new Thickness(14, 7, 14, 7));
+        albumBackButton = MakeButton("", "#25232F", "#DEDDE3", new Thickness(14, 7, 14, 7));
         albumBackButton.Margin = new Thickness(0);
         albumBackButton.Click += delegate { CloseAlbum(); };
         actions.Children.Add(albumPlayButton);
@@ -4489,7 +4626,7 @@ internal sealed partial class PlayerWindow : Window
             Background = PanelBrush,
             RowBackground = PanelBrush,
             AlternatingRowBackground = PanelBrush,
-            Foreground = MakeBrush("#DDDBE5"),
+            Foreground = MakeBrush("#DEDDE3"),
             BorderThickness = new Thickness(0),
             RowHeaderWidth = 0,
             SelectionMode = DataGridSelectionMode.Extended,
@@ -4511,7 +4648,7 @@ internal sealed partial class PlayerWindow : Window
 
         trackGrid.RowStyle = new Style(typeof(DataGridRow));
         trackGrid.RowStyle.Setters.Add(new Setter(Control.BackgroundProperty, PanelBrush));
-        trackGrid.RowStyle.Setters.Add(new Setter(Control.ForegroundProperty, MakeBrush("#DDDBE5")));
+        trackGrid.RowStyle.Setters.Add(new Setter(Control.ForegroundProperty, MakeBrush("#DEDDE3")));
         trackGrid.RowStyle.Setters.Add(new Setter(FrameworkElement.HeightProperty, 36.0));
         trackGrid.RowStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
         DataTrigger playing = new DataTrigger { Binding = new Binding("IsNowPlaying"), Value = true };
@@ -4519,10 +4656,10 @@ internal sealed partial class PlayerWindow : Window
         playing.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
         trackGrid.RowStyle.Triggers.Add(playing);
         Trigger hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Control.BackgroundProperty, MakeBrush("#211C35")));
+        hover.Setters.Add(new Setter(Control.BackgroundProperty, MakeBrush("#25222F")));
         trackGrid.RowStyle.Triggers.Add(hover);
         Trigger selected = new Trigger { Property = DataGridRow.IsSelectedProperty, Value = true };
-        selected.Setters.Add(new Setter(Control.BackgroundProperty, MakeBrush("#352A52")));
+        selected.Setters.Add(new Setter(Control.BackgroundProperty, MakeBrush("#312B47")));
         trackGrid.RowStyle.Triggers.Add(selected);
 
         Style cellStyle = new Style(typeof(DataGridCell));
@@ -4534,10 +4671,10 @@ internal sealed partial class PlayerWindow : Window
         trackGrid.CellStyle = cellStyle;
 
         Style headerStyle = new Style(typeof(DataGridColumnHeader));
-        headerStyle.Setters.Add(new Setter(Control.ForegroundProperty, MakeBrush("#817D94")));
+        headerStyle.Setters.Add(new Setter(Control.ForegroundProperty, MakeBrush("#85838E")));
         headerStyle.Setters.Add(new Setter(Control.BackgroundProperty, PanelBrush));
         headerStyle.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0, 0, 0, 1)));
-        headerStyle.Setters.Add(new Setter(Control.BorderBrushProperty, MakeBrush("#27213E")));
+        headerStyle.Setters.Add(new Setter(Control.BorderBrushProperty, MakeBrush("#2B2837")));
         headerStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(10, 10, 10, 10)));
         headerStyle.Setters.Add(new Setter(Control.FontSizeProperty, 10.5));
         headerStyle.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.SemiBold));
@@ -4723,7 +4860,7 @@ internal sealed partial class PlayerWindow : Window
 
     private void BuildNowPlaying(Grid root)
     {
-        Border panel = new Border { Background = MakeBrush("#151222"), Padding = new Thickness(20, 22, 20, 16) };
+        Border panel = new Border { Background = MakeBrush("#18161E"), Padding = new Thickness(20, 22, 20, 16) };
         Grid.SetRow(panel, 0);
         Grid.SetColumn(panel, 2);
         root.Children.Add(panel);
@@ -4732,7 +4869,7 @@ internal sealed partial class PlayerWindow : Window
         StackPanel stack = new StackPanel();
         scroller.Content = stack;
 
-        nowPlayingHeading = MakeText("", 10, "#9D82EA", FontWeights.Bold);
+        nowPlayingHeading = MakeText("", 10, "#9A8CD8", FontWeights.Bold);
         stack.Children.Add(nowPlayingHeading);
         Border art = new Border
         {
@@ -4743,8 +4880,8 @@ internal sealed partial class PlayerWindow : Window
             HorizontalAlignment = HorizontalAlignment.Left,
             ClipToBounds = true,
             Background = new LinearGradientBrush(
-                (Color)ColorConverter.ConvertFromString("#243566"),
-                (Color)ColorConverter.ConvertFromString("#4A2E6A"),
+                (Color)ColorConverter.ConvertFromString("#2A3050"),
+                (Color)ColorConverter.ConvertFromString("#37304D"),
                 35)
         };
         Grid artGrid = new Grid();
@@ -4752,11 +4889,11 @@ internal sealed partial class PlayerWindow : Window
         coverPlaceholder.Children.Add(new Ellipse { Width = 175, Height = 175, Stroke = MakeBrush("#70FFFFFF"), StrokeThickness = 1 });
         coverPlaceholder.Children.Add(new Ellipse { Width = 120, Height = 120, Stroke = MakeBrush("#50FFFFFF"), StrokeThickness = 1 });
         coverPlaceholder.Children.Add(new Ellipse { Width = 64, Height = 64, Fill = MakeBrush("#28FFFFFF") });
-        TextBlock musicNote = MakeText("♫", 42, "#ECE5FD", null);
+        TextBlock musicNote = MakeText("♫", 42, "#EBE8FA", null);
         musicNote.HorizontalAlignment = HorizontalAlignment.Center;
         musicNote.VerticalAlignment = VerticalAlignment.Center;
         coverPlaceholder.Children.Add(musicNote);
-        albumArtLabel = MakeText("", 9, "#C2BAD8", FontWeights.Bold);
+        albumArtLabel = MakeText("", 9, "#BFBAD0", FontWeights.Bold);
         albumArtLabel.HorizontalAlignment = HorizontalAlignment.Center;
         albumArtLabel.VerticalAlignment = VerticalAlignment.Bottom;
         albumArtLabel.Margin = new Thickness(0, 0, 0, 18);
@@ -4768,58 +4905,58 @@ internal sealed partial class PlayerWindow : Window
         art.Child = artGrid;
         stack.Children.Add(art);
 
-        nowTitle = MakeText("", 19, "#F1F0F4", FontWeights.SemiBold);
+        nowTitle = MakeText("", 19, "#F2F1F3", FontWeights.SemiBold);
         nowTitle.TextWrapping = TextWrapping.Wrap;
         nowTitle.MaxHeight = 54;
         stack.Children.Add(nowTitle);
-        nowArtist = MakeText("", 12, "#A3A0B1", null);
+        nowArtist = MakeText("", 12, "#A6A4AD", null);
         nowArtist.Margin = new Thickness(0, 5, 0, 0);
         nowArtist.TextTrimming = TextTrimming.CharacterEllipsis;
         stack.Children.Add(nowArtist);
-        nowAlbum = MakeText("", 11, "#706B83", null);
+        nowAlbum = MakeText("", 11, "#73717D", null);
         nowAlbum.Margin = new Thickness(0, 3, 0, 0);
         nowAlbum.TextTrimming = TextTrimming.CharacterEllipsis;
         stack.Children.Add(nowAlbum);
 
         StackPanel techPanel = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
-        techText = MakeText("", 10.5, "#B69AF8", FontWeights.SemiBold);
+        techText = MakeText("", 10.5, "#AFA2EC", FontWeights.SemiBold);
         techText.TextWrapping = TextWrapping.Wrap;
         techPanel.Children.Add(techText);
-        outputText = MakeText("", 10.5, "#8B879C", null);
+        outputText = MakeText("", 10.5, "#8E8C97", null);
         outputText.Margin = new Thickness(0, 4, 0, 0);
         outputText.TextWrapping = TextWrapping.Wrap;
         techPanel.Children.Add(outputText);
-        gainText = MakeText("", 10.5, "#8B879C", null);
+        gainText = MakeText("", 10.5, "#8E8C97", null);
         gainText.Margin = new Thickness(0, 3, 0, 0);
         techPanel.Children.Add(gainText);
         stack.Children.Add(techPanel);
 
-        favoriteButton = MakeButton("", "Transparent", "#ACA7BF", new Thickness(0, 6, 0, 6));
+        favoriteButton = MakeButton("", "Transparent", "#B0ADB9", new Thickness(0, 6, 0, 6));
         favoriteButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         favoriteButton.Margin = new Thickness(0, 10, 0, 0);
         favoriteButton.Click += ToggleFavorite;
         stack.Children.Add(favoriteButton);
 
-        stack.Children.Add(new Border { Height = 1, Background = MakeBrush("#27213E"), Margin = new Thickness(0, 10, 0, 14) });
-        upNextHeading = MakeText("", 10, "#817D94", FontWeights.Bold);
+        stack.Children.Add(new Border { Height = 1, Background = MakeBrush("#2B2837"), Margin = new Thickness(0, 10, 0, 14) });
+        upNextHeading = MakeText("", 10, "#85838E", FontWeights.Bold);
         stack.Children.Add(upNextHeading);
-        nextTitle = MakeText("", 12, "#ACA7BF", null);
+        nextTitle = MakeText("", 12, "#B0ADB9", null);
         nextTitle.Margin = new Thickness(0, 10, 0, 0);
         nextTitle.TextTrimming = TextTrimming.CharacterEllipsis;
         stack.Children.Add(nextTitle);
-        nextArtist = MakeText("", 11, "#726D85", null);
+        nextArtist = MakeText("", 11, "#76737F", null);
         nextArtist.Margin = new Thickness(0, 3, 0, 0);
         nextArtist.TextTrimming = TextTrimming.CharacterEllipsis;
         stack.Children.Add(nextArtist);
 
-        queueHeading = MakeText("", 10, "#817D94", FontWeights.Bold);
+        queueHeading = MakeText("", 10, "#85838E", FontWeights.Bold);
         queueHeading.Margin = new Thickness(0, 22, 0, 8);
         stack.Children.Add(queueHeading);
-        queueText = MakeText("", 11, "#8B879C", null);
+        queueText = MakeText("", 11, "#8E8C97", null);
         queueText.TextWrapping = TextWrapping.Wrap;
         queueText.LineHeight = 18;
         stack.Children.Add(queueText);
-        clearQueueButton = MakeButton("", "Transparent", "#9B97AA", new Thickness(0, 4, 4, 4));
+        clearQueueButton = MakeButton("", "Transparent", "#9E9CA5", new Thickness(0, 4, 4, 4));
         clearQueueButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         clearQueueButton.FontSize = 11;
         clearQueueButton.Margin = new Thickness(0, 4, 0, 0);
@@ -4835,8 +4972,8 @@ internal sealed partial class PlayerWindow : Window
     {
         Border transport = new Border
         {
-            Background = MakeBrush("#191527"),
-            BorderBrush = MakeBrush("#26203C"),
+            Background = MakeBrush("#1B1A22"),
+            BorderBrush = MakeBrush("#2A2735"),
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(22, 12, 22, 12)
         };
@@ -4851,12 +4988,12 @@ internal sealed partial class PlayerWindow : Window
         Grid seekRow = new Grid();
         Grid.SetRow(seekRow, 0);
         layout.Children.Add(seekRow);
-        elapsedText = MakeText("0:00", 10, "#928EA3", null);
+        elapsedText = MakeText("0:00", 10, "#95939E", null);
         elapsedText.VerticalAlignment = VerticalAlignment.Center;
         seekRow.Children.Add(elapsedText);
         seekSlider = new Slider { Minimum = 0, Maximum = 1, Value = 0, Margin = new Thickness(48, 0, 48, 0), Height = 18, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true };
         seekRow.Children.Add(seekSlider);
-        durationText = MakeText("0:00", 10, "#928EA3", null);
+        durationText = MakeText("0:00", 10, "#95939E", null);
         durationText.HorizontalAlignment = HorizontalAlignment.Right;
         durationText.VerticalAlignment = VerticalAlignment.Center;
         seekRow.Children.Add(durationText);
@@ -4881,12 +5018,12 @@ internal sealed partial class PlayerWindow : Window
             Width = 42,
             Height = 42,
             CornerRadius = new CornerRadius(6),
-            Background = MakeBrush("#2F2649"),
+            Background = MakeBrush("#2B2640"),
             Margin = new Thickness(0, 0, 10, 0),
             ClipToBounds = true
         };
         Grid smallGrid = new Grid();
-        miniPlaceholder = MakeText("♫", 19, "#C4AEF9", null);
+        miniPlaceholder = MakeText("♫", 19, "#C2B7F2", null);
         miniPlaceholder.HorizontalAlignment = HorizontalAlignment.Center;
         miniPlaceholder.VerticalAlignment = VerticalAlignment.Center;
         smallGrid.Children.Add(miniPlaceholder);
@@ -4896,10 +5033,10 @@ internal sealed partial class PlayerWindow : Window
         smallArt.Child = smallGrid;
         trackInfo.Children.Add(smallArt);
         StackPanel miniStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        miniTitle = MakeText("", 12, "#E6E4EC", FontWeights.SemiBold);
+        miniTitle = MakeText("", 12, "#E7E6EA", FontWeights.SemiBold);
         miniTitle.MaxWidth = 260;
         miniTitle.TextTrimming = TextTrimming.CharacterEllipsis;
-        miniArtist = MakeText("", 10, "#868198", null);
+        miniArtist = MakeText("", 10, "#898792", null);
         miniArtist.MaxWidth = 260;
         miniArtist.TextTrimming = TextTrimming.CharacterEllipsis;
         miniArtist.Margin = new Thickness(0, 3, 0, 0);
@@ -4911,7 +5048,7 @@ internal sealed partial class PlayerWindow : Window
         StackPanel playback = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(playback, 1);
         controls.Children.Add(playback);
-        shuffleButton = MakeButton("⤮", "Transparent", "#868198", new Thickness(10, 5, 10, 5));
+        shuffleButton = MakeButton("⤮", "Transparent", "#898792", new Thickness(10, 5, 10, 5));
         shuffleButton.FontSize = 18;
         shuffleButton.Click += delegate
         {
@@ -4922,11 +5059,11 @@ internal sealed partial class PlayerWindow : Window
             UpdateNext();
         };
         playback.Children.Add(shuffleButton);
-        previousButton = MakeButton("⏮", "Transparent", "#DDDBE5", new Thickness(12, 7, 12, 7));
+        previousButton = MakeButton("⏮", "Transparent", "#DEDDE3", new Thickness(12, 7, 12, 7));
         previousButton.FontSize = 15;
         previousButton.Click += delegate { PlayPrevious(); };
         playback.Children.Add(previousButton);
-        playButton = MakeButton("▶", "#B69AF8", "#1A1330", new Thickness(0));
+        playButton = MakeButton("▶", "#AFA2EC", "#1B1730", new Thickness(0));
         playButton.Width = 44;
         playButton.Height = 44;
         playButton.FontSize = 17;
@@ -4935,11 +5072,11 @@ internal sealed partial class PlayerWindow : Window
         playButton.Template = MakeRoundTemplate();
         playButton.Click += delegate { TogglePlayback(); };
         playback.Children.Add(playButton);
-        nextButton = MakeButton("⏭", "Transparent", "#DDDBE5", new Thickness(12, 7, 12, 7));
+        nextButton = MakeButton("⏭", "Transparent", "#DEDDE3", new Thickness(12, 7, 12, 7));
         nextButton.FontSize = 15;
         nextButton.Click += delegate { PlayNextManual(); };
         playback.Children.Add(nextButton);
-        repeatButton = MakeButton("↻", "Transparent", "#868198", new Thickness(10, 5, 10, 5));
+        repeatButton = MakeButton("↻", "Transparent", "#898792", new Thickness(10, 5, 10, 5));
         repeatButton.FontSize = 18;
         repeatButton.Click += delegate
         {
@@ -4957,13 +5094,13 @@ internal sealed partial class PlayerWindow : Window
         };
         Grid.SetColumn(volumeStack, 2);
         controls.Children.Add(volumeStack);
-        eqButton = MakeButton("EQ", "#1E192F", "#ACA7BF", new Thickness(11, 6, 11, 6));
+        eqButton = MakeButton("EQ", "#211F29", "#B0ADB9", new Thickness(11, 6, 11, 6));
         eqButton.FontSize = 10.5;
         eqButton.FontWeight = FontWeights.Bold;
         eqButton.Margin = new Thickness(0, 0, 18, 0);
         eqButton.VerticalAlignment = VerticalAlignment.Center;
         eqButton.Click += delegate { ToggleEqualizerPanel(); };
-        lyricsButton = MakeButton("", "#1E192F", "#ACA7BF", new Thickness(11, 6, 11, 6));
+        lyricsButton = MakeButton("", "#211F29", "#B0ADB9", new Thickness(11, 6, 11, 6));
         lyricsButton.FontSize = 10.5;
         lyricsButton.FontWeight = FontWeights.Bold;
         lyricsButton.Margin = new Thickness(0, 0, 8, 0);
@@ -4972,13 +5109,13 @@ internal sealed partial class PlayerWindow : Window
         volumeStack.Children.Add(MakeSleepButton());
         volumeStack.Children.Add(lyricsButton);
         volumeStack.Children.Add(eqButton);
-        volumeLabel = MakeText("", 9, "#7E7991", FontWeights.Bold);
+        volumeLabel = MakeText("", 9, "#827F8B", FontWeights.Bold);
         volumeLabel.VerticalAlignment = VerticalAlignment.Center;
         volumeLabel.Margin = new Thickness(0, 0, 7, 0);
         volumeStack.Children.Add(volumeLabel);
         volumeSlider = new Slider { Width = 110, Minimum = 0, Maximum = 1, Value = 0.75, VerticalAlignment = VerticalAlignment.Center, IsMoveToPointEnabled = true };
         volumeStack.Children.Add(volumeSlider);
-        volumeText = MakeText("75%", 10, "#928EA3", null);
+        volumeText = MakeText("75%", 10, "#95939E", null);
         volumeText.Width = 36;
         volumeText.TextAlignment = TextAlignment.Right;
         volumeText.VerticalAlignment = VerticalAlignment.Center;
@@ -5015,8 +5152,8 @@ internal sealed partial class PlayerWindow : Window
     {
         eqPanel = new Border
         {
-            Background = MakeBrush("#1C182C"),
-            BorderBrush = MakeBrush("#322D47"),
+            Background = MakeBrush("#1F1D27"),
+            BorderBrush = MakeBrush("#363440"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(20, 16, 20, 16),
@@ -5037,21 +5174,21 @@ internal sealed partial class PlayerWindow : Window
         DockPanel header = new DockPanel();
         StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         DockPanel.SetDock(actions, Dock.Right);
-        eqToggleButton = MakeButton("", "#2A2140", "#D5C6FC", new Thickness(11, 6, 11, 6));
+        eqToggleButton = MakeButton("", "#26223A", "#D4CCF5", new Thickness(11, 6, 11, 6));
         eqToggleButton.Click += delegate
         {
             eqEnabled = !eqEnabled;
             ApplyEqualizer();
         };
-        eqPresetButton = MakeButton("", "#26213C", "#DDDBE5", new Thickness(11, 6, 11, 6));
+        eqPresetButton = MakeButton("", "#2A2835", "#DEDDE3", new Thickness(11, 6, 11, 6));
         eqPresetButton.Click += delegate { ShowPresetMenu(); };
-        eqResetButton = MakeButton("", "#26213C", "#ACA7BF", new Thickness(11, 6, 11, 6));
+        eqResetButton = MakeButton("", "#2A2835", "#B0ADB9", new Thickness(11, 6, 11, 6));
         eqResetButton.Click += delegate
         {
             eqPreamp = 0;
             SetEqPreset("flat", false);
         };
-        eqCloseButton = MakeButton("✕", "Transparent", "#ACA7BF", new Thickness(9, 5, 9, 5));
+        eqCloseButton = MakeButton("✕", "Transparent", "#B0ADB9", new Thickness(9, 5, 9, 5));
         eqCloseButton.Click += delegate { eqPanel.Visibility = Visibility.Collapsed; UpdateEqualizerControls(); };
         foreach (Button action in new[] { eqToggleButton, eqPresetButton, eqResetButton, eqCloseButton })
         {
@@ -5061,8 +5198,8 @@ internal sealed partial class PlayerWindow : Window
         }
         header.Children.Add(actions);
         StackPanel titles = new StackPanel { Margin = new Thickness(0, 0, 24, 0) };
-        eqHeading = MakeText("", 11, "#9D82EA", FontWeights.Bold);
-        eqHint = MakeText("", 10.5, "#726D85", null);
+        eqHeading = MakeText("", 11, "#9A8CD8", FontWeights.Bold);
+        eqHint = MakeText("", 10.5, "#76737F", null);
         eqHint.Margin = new Thickness(0, 4, 0, 0);
         titles.Children.Add(eqHeading);
         titles.Children.Add(eqHint);
@@ -5082,7 +5219,7 @@ internal sealed partial class PlayerWindow : Window
         VerticalAlignment[] places = { VerticalAlignment.Top, VerticalAlignment.Center, VerticalAlignment.Bottom };
         for (int i = 0; i < marks.Length; i++)
         {
-            TextBlock mark = MakeText(marks[i], 9.5, "#605C71", null);
+            TextBlock mark = MakeText(marks[i], 9.5, "#63616C", null);
             mark.HorizontalAlignment = HorizontalAlignment.Right;
             mark.VerticalAlignment = places[i];
             mark.Margin = new Thickness(0, i == 0 ? -1 : 0, 0, i == 2 ? -1 : 0);
@@ -5101,7 +5238,7 @@ internal sealed partial class PlayerWindow : Window
             ApplyEqualizer();
         };
 
-        Border divider = new Border { Width = 1, Background = MakeBrush("#27213E"), Margin = new Thickness(9, 22, 9, 26) };
+        Border divider = new Border { Width = 1, Background = MakeBrush("#2B2837"), Margin = new Thickness(9, 22, 9, 26) };
         Grid.SetColumn(divider, 2);
         eqBands.Children.Add(divider);
 
@@ -5126,7 +5263,7 @@ internal sealed partial class PlayerWindow : Window
     private StackPanel MakeEqColumn(string label, out Slider slider, out TextBlock valueText, out TextBlock labelText)
     {
         StackPanel column = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-        valueText = MakeText("0", 10, "#C8C5D5", FontWeights.SemiBold);
+        valueText = MakeText("0", 10, "#CAC9D1", FontWeights.SemiBold);
         valueText.Height = 22;
         valueText.HorizontalAlignment = HorizontalAlignment.Center;
         column.Children.Add(valueText);
@@ -5155,7 +5292,7 @@ internal sealed partial class PlayerWindow : Window
             args.Handled = true;
         };
         column.Children.Add(bandSlider);
-        labelText = MakeText(label, 10, "#868198", null);
+        labelText = MakeText(label, 10, "#898792", null);
         labelText.HorizontalAlignment = HorizontalAlignment.Center;
         labelText.Margin = new Thickness(0, 8, 0, 0);
         column.Children.Add(labelText);
@@ -5214,20 +5351,20 @@ internal sealed partial class PlayerWindow : Window
         }
         updatingEq = false;
         eqToggleButton.Content = T(eqEnabled ? "eqOn" : "eqOff");
-        eqToggleButton.Background = MakeBrush(eqEnabled ? "#2A2140" : "#26213C");
-        eqToggleButton.Foreground = MakeBrush(eqEnabled ? "#D5C6FC" : "#ACA7BF");
+        eqToggleButton.Background = MakeBrush(eqEnabled ? "#26223A" : "#2A2835");
+        eqToggleButton.Foreground = MakeBrush(eqEnabled ? "#D4CCF5" : "#B0ADB9");
         eqPresetButton.Content = String.Format(T("eqPresetLabel"), T("preset." + eqPreset));
         eqBands.Opacity = eqEnabled ? 1 : 0.5;
         bool shaping = engine.Equalizer.IsActive;
         bool open = eqPanel.Visibility == Visibility.Visible;
-        eqButton.Background = MakeBrush(shaping ? "#2A2140" : open ? "#26213C" : "#1E192F");
-        eqButton.Foreground = MakeBrush(shaping ? "#D5C6FC" : "#ACA7BF");
+        eqButton.Background = MakeBrush(shaping ? "#26223A" : open ? "#2A2835" : "#211F29");
+        eqButton.Foreground = MakeBrush(shaping ? "#D4CCF5" : "#B0ADB9");
     }
 
     private static void SetDbText(TextBlock text, double value)
     {
         text.Text = value == 0 ? "0" : value.ToString("+0.0;−0.0", CultureInfo.InvariantCulture);
-        text.Foreground = MakeBrush(value == 0 ? "#7E7991" : "#D5C6FC");
+        text.Foreground = MakeBrush(value == 0 ? "#827F8B" : "#D4CCF5");
     }
 
     private static double ClampDb(double value)
@@ -5273,8 +5410,8 @@ internal sealed partial class PlayerWindow : Window
         {
             MaxWidth = 720,
             Margin = new Thickness(40, 26, 40, 26),
-            Background = MakeBrush("#1C182C"),
-            BorderBrush = MakeBrush("#322D47"),
+            Background = MakeBrush("#1F1D27"),
+            BorderBrush = MakeBrush("#363440"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             VerticalAlignment = VerticalAlignment.Center,
@@ -5286,17 +5423,17 @@ internal sealed partial class PlayerWindow : Window
 
         DockPanel header = new DockPanel { Margin = new Thickness(24, 16, 14, 12) };
         DockPanel.SetDock(header, Dock.Top);
-        settingsCloseButton = MakeButton("✕", "Transparent", "#ACA7BF", new Thickness(10, 5, 10, 5));
+        settingsCloseButton = MakeButton("✕", "Transparent", "#B0ADB9", new Thickness(10, 5, 10, 5));
         settingsCloseButton.FontSize = 13;
         settingsCloseButton.Margin = new Thickness(0);
         settingsCloseButton.Click += delegate { CloseSettings(); };
         DockPanel.SetDock(settingsCloseButton, Dock.Right);
         header.Children.Add(settingsCloseButton);
-        settingsTitle = MakeText("", 18, "#F2F1F5", FontWeights.SemiBold);
+        settingsTitle = MakeText("", 18, "#F2F2F4", FontWeights.SemiBold);
         settingsTitle.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(settingsTitle);
         dock.Children.Add(header);
-        Border line = new Border { Height = 1, Background = MakeBrush("#27213E") };
+        Border line = new Border { Height = 1, Background = MakeBrush("#2B2837") };
         DockPanel.SetDock(line, Dock.Top);
         dock.Children.Add(line);
 
@@ -5365,8 +5502,8 @@ internal sealed partial class PlayerWindow : Window
                 MakeActionGroup(open, remove));
         }
         Button add = MakeSettingsAction(T("settingsAddFolder"), false);
-        add.Background = MakeBrush("#B69AF8");
-        add.Foreground = MakeBrush("#1A1330");
+        add.Background = MakeBrush("#AFA2EC");
+        add.Foreground = MakeBrush("#1B1730");
         add.FontWeight = FontWeights.SemiBold;
         add.Click += delegate { ChooseMusicFolder(); };
         Button rescan = MakeSettingsAction(T("settingsRescan"), false);
@@ -5457,14 +5594,14 @@ internal sealed partial class PlayerWindow : Window
 
     private void AddSettingsHeading(string text)
     {
-        TextBlock heading = MakeText(text, 10, "#726D85", FontWeights.Bold);
+        TextBlock heading = MakeText(text, 10, "#76737F", FontWeights.Bold);
         heading.Margin = new Thickness(2, settingsContent.Children.Count == 0 ? 16 : 22, 0, 8);
         settingsContent.Children.Add(heading);
     }
 
     private void AddSettingsNote(string text)
     {
-        TextBlock note = MakeText(text, 12, "#8B879C", null);
+        TextBlock note = MakeText(text, 12, "#8E8C97", null);
         note.TextWrapping = TextWrapping.Wrap;
         note.Margin = new Thickness(2, 0, 0, 8);
         settingsContent.Children.Add(note);
@@ -5475,7 +5612,7 @@ internal sealed partial class PlayerWindow : Window
     {
         Border box = new Border
         {
-            Background = MakeBrush("#221D36"),
+            Background = MakeBrush("#262330"),
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(14, 10, 12, 10),
             Margin = new Thickness(0, 0, 0, 6)
@@ -5485,13 +5622,13 @@ internal sealed partial class PlayerWindow : Window
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         box.Child = row;
         StackPanel text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        TextBlock name = MakeText(label, 13, "#E8E7ED", null);
+        TextBlock name = MakeText(label, 13, "#E9E9EC", null);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         if (label.Length > 40) name.ToolTip = label;
         text.Children.Add(name);
         if (!String.IsNullOrEmpty(description))
         {
-            TextBlock detail = MakeText(description, 11, "#8B879C", null);
+            TextBlock detail = MakeText(description, 11, "#8E8C97", null);
             detail.TextWrapping = TextWrapping.Wrap;
             detail.Margin = new Thickness(0, 3, 0, 0);
             text.Children.Add(detail);
@@ -5520,7 +5657,7 @@ internal sealed partial class PlayerWindow : Window
         {
             int index = i;
             bool chosen = i == selected;
-            Button option = MakeButton(labels[i], chosen ? "#2A2140" : "#2C283E", chosen ? "#D5C6FC" : "#ACA7BF", new Thickness(11, 6, 11, 6));
+            Button option = MakeButton(labels[i], chosen ? "#26223A" : "#302E39", chosen ? "#D4CCF5" : "#B0ADB9", new Thickness(11, 6, 11, 6));
             option.FontSize = 12;
             option.Margin = new Thickness(i == 0 ? 0 : 4, 0, 0, 0);
             if (chosen) option.FontWeight = FontWeights.SemiBold;
@@ -5538,7 +5675,7 @@ internal sealed partial class PlayerWindow : Window
             Width = 42,
             Height = 24,
             Padding = new Thickness(3),
-            Background = MakeBrush(on ? "#B69AF8" : "#38324E"),
+            Background = MakeBrush(on ? "#AFA2EC" : "#3C3947"),
             BorderThickness = new Thickness(0),
             Cursor = Cursors.Hand,
             FocusVisualStyle = null,
@@ -5549,7 +5686,7 @@ internal sealed partial class PlayerWindow : Window
             {
                 Width = 18,
                 Height = 18,
-                Fill = MakeBrush(on ? "#1A1330" : "#D5D2DF"),
+                Fill = MakeBrush(on ? "#1B1730" : "#D7D5DC"),
                 HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left
             }
         };
@@ -5559,7 +5696,7 @@ internal sealed partial class PlayerWindow : Window
 
     private Button MakeSettingsAction(string text, bool danger)
     {
-        Button button = MakeButton(text, "#2C283E", danger ? "#F0A0A0" : "#DDDBE5", new Thickness(12, 6, 12, 6));
+        Button button = MakeButton(text, "#302E39", danger ? "#F0A0A0" : "#DEDDE3", new Thickness(12, 6, 12, 6));
         button.FontSize = 12;
         button.Margin = new Thickness(0);
         return button;
@@ -5693,8 +5830,8 @@ internal sealed partial class PlayerWindow : Window
         Border card = new Border
         {
             Width = 400,
-            Background = MakeBrush("#1C182C"),
-            BorderBrush = MakeBrush("#322D47"),
+            Background = MakeBrush("#1F1D27"),
+            BorderBrush = MakeBrush("#363440"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(22, 20, 22, 18),
@@ -5705,17 +5842,17 @@ internal sealed partial class PlayerWindow : Window
         dialogLayer.Children.Add(card);
         StackPanel stack = new StackPanel();
         card.Child = stack;
-        dialogTitle = MakeText("", 16, "#F2F1F5", FontWeights.SemiBold);
+        dialogTitle = MakeText("", 16, "#F2F2F4", FontWeights.SemiBold);
         dialogTitle.TextWrapping = TextWrapping.Wrap;
         stack.Children.Add(dialogTitle);
-        dialogMessage = MakeText("", 12, "#A3A0B1", null);
+        dialogMessage = MakeText("", 12, "#A6A4AD", null);
         dialogMessage.TextWrapping = TextWrapping.Wrap;
         dialogMessage.Margin = new Thickness(0, 8, 0, 0);
         stack.Children.Add(dialogMessage);
         dialogInput = new TextBox
         {
-            Background = MakeBrush("#26213C"),
-            Foreground = MakeBrush("#E8E7ED"),
+            Background = MakeBrush("#2A2835"),
+            Foreground = MakeBrush("#E9E9EC"),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(10, 8, 10, 8),
             CaretBrush = AccentBrush,
@@ -5726,10 +5863,10 @@ internal sealed partial class PlayerWindow : Window
         dialogInput.TextChanged += delegate { UpdateDialogButton(); };
         stack.Children.Add(dialogInput);
         StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
-        dialogCancelButton = MakeButton("", "#26213C", "#DDDBE5", new Thickness(16, 8, 16, 8));
+        dialogCancelButton = MakeButton("", "#2A2835", "#DEDDE3", new Thickness(16, 8, 16, 8));
         dialogCancelButton.Margin = new Thickness(0);
         dialogCancelButton.Click += delegate { CloseDialog(); };
-        dialogConfirmButton = MakeButton("", "#B69AF8", "#1A1330", new Thickness(16, 8, 16, 8));
+        dialogConfirmButton = MakeButton("", "#AFA2EC", "#1B1730", new Thickness(16, 8, 16, 8));
         dialogConfirmButton.FontWeight = FontWeights.SemiBold;
         dialogConfirmButton.Margin = new Thickness(8, 0, 0, 0);
         dialogConfirmButton.Click += delegate { ConfirmDialog(); };
@@ -5756,8 +5893,8 @@ internal sealed partial class PlayerWindow : Window
         dialogInput.Text = input ?? "";
         dialogCancelButton.Content = T("dialogCancel");
         dialogConfirmButton.Content = confirmText;
-        dialogConfirmButton.Background = MakeBrush(danger ? "#E06C6C" : "#B69AF8");
-        dialogConfirmButton.Foreground = MakeBrush(danger ? "#1A0D0D" : "#1A1330");
+        dialogConfirmButton.Background = MakeBrush(danger ? "#E06C6C" : "#AFA2EC");
+        dialogConfirmButton.Foreground = MakeBrush(danger ? "#1A0D0D" : "#1B1730");
         dialogAction = action;
         dialogLayer.Visibility = Visibility.Visible;
         UpdateDialogButton();
@@ -5831,12 +5968,12 @@ internal sealed partial class PlayerWindow : Window
         playlistPanel.Children.Clear();
         if (playlists.Count == 0)
         {
-            TextBlock hint = MakeText(T("noPlaylistsHint"), 11, "#69657B", null);
+            TextBlock hint = MakeText(T("noPlaylistsHint"), 11, "#6C6A76", null);
             hint.TextWrapping = TextWrapping.Wrap;
             hint.LineHeight = 17;
             hint.Margin = new Thickness(4, 0, 4, 0);
             playlistPanel.Children.Add(hint);
-            Button create = MakeButton("+  " + T("menuNewPlaylist"), "#1E192F", "#B69AF8", new Thickness(10, 7, 10, 7));
+            Button create = MakeButton("+  " + T("menuNewPlaylist"), "#211F29", "#AFA2EC", new Thickness(10, 7, 10, 7));
             create.HorizontalContentAlignment = HorizontalAlignment.Left;
             create.FontSize = 12;
             create.Margin = new Thickness(0, 8, 0, 0);
@@ -5848,14 +5985,14 @@ internal sealed partial class PlayerWindow : Window
         {
             PlaylistData captured = playlist;
             bool active = IsPlaylistMode() && currentPlaylist == playlist;
-            string background = active ? "#2A2140" : "Transparent";
-            Button button = MakeButton("", background, active ? "#D5C6FC" : "#DDDBE5", new Thickness(12, 8, 10, 8));
+            string background = active ? "#26223A" : "Transparent";
+            Button button = MakeButton("", background, active ? "#D4CCF5" : "#DEDDE3", new Thickness(12, 8, 10, 8));
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.Margin = new Thickness(0, 0, 0, 3);
             button.ToolTip = playlist.Name;
             System.Windows.Automation.AutomationProperties.SetName(button, "Playlist: " + playlist.Name);
             DockPanel row = new DockPanel();
-            TextBlock count = MakeText(playlist.Paths.Count.ToString(CultureInfo.InvariantCulture), 10.5, active ? "#9D82EA" : "#706B83", null);
+            TextBlock count = MakeText(playlist.Paths.Count.ToString(CultureInfo.InvariantCulture), 10.5, active ? "#9A8CD8" : "#73717D", null);
             count.VerticalAlignment = VerticalAlignment.Center;
             count.Margin = new Thickness(8, 0, 0, 0);
             DockPanel.SetDock(count, Dock.Right);
@@ -5869,7 +6006,7 @@ internal sealed partial class PlayerWindow : Window
             {
                 bool accepts = GetDraggedTracks(args) != null || args.Data.GetDataPresent(DataFormats.FileDrop);
                 args.Effects = accepts ? DragDropEffects.Copy : DragDropEffects.None;
-                if (accepts) button.Background = MakeBrush("#352A52");
+                if (accepts) button.Background = MakeBrush("#312B47");
                 args.Handled = true;
             };
             button.DragLeave += delegate { button.Background = MakeBrush(background); };
@@ -6783,10 +6920,10 @@ internal sealed partial class PlayerWindow : Window
         artistColumn.Width = new GridLength(playlistMode ? 0 : 210);
         artistGapColumn.Width = new GridLength(playlistMode ? 0 : 14);
         trackGrid.ToolTip = T(playlistMode ? "playlistTrackTip" : "trackTip");
-        libraryButton.Background = MakeBrush(libraryMode == "Library" ? "#2A2140" : "Transparent");
-        libraryButton.Foreground = MakeBrush(libraryMode == "Library" ? "#D5C6FC" : "#DDDBE5");
-        favoritesButton.Background = MakeBrush(libraryMode == "Favorites" ? "#2A2140" : "Transparent");
-        favoritesButton.Foreground = MakeBrush(libraryMode == "Favorites" ? "#D5C6FC" : "#DDDBE5");
+        libraryButton.Background = MakeBrush(libraryMode == "Library" ? "#26223A" : "Transparent");
+        libraryButton.Foreground = MakeBrush(libraryMode == "Library" ? "#D4CCF5" : "#DEDDE3");
+        favoritesButton.Background = MakeBrush(libraryMode == "Favorites" ? "#26223A" : "Transparent");
+        favoritesButton.Foreground = MakeBrush(libraryMode == "Favorites" ? "#D4CCF5" : "#DEDDE3");
         UpdateRadioPage();
         UpdateYouTubePage();
         UpdateJamPage();
@@ -6799,7 +6936,7 @@ internal sealed partial class PlayerWindow : Window
         outputButton.Content = T(exclusiveOutput ? "outputExclusive" : "outputShared");
         gainButton.Content = T(replayGainMode == "off" ? "gainOff" : replayGainMode == "album" ? "gainAlbum" : "gainTrack");
         gaplessButton.Content = T(gapless ? "gaplessOn" : "gaplessOff");
-        outputButton.Foreground = MakeBrush(exclusiveOutput ? "#D5C6FC" : "#C8C5D5");
+        outputButton.Foreground = MakeBrush(exclusiveOutput ? "#D4CCF5" : "#CAC9D1");
         UpdateDiscordButton();
         RefreshSettings();
     }
@@ -6992,7 +7129,7 @@ internal sealed partial class PlayerWindow : Window
         else if (status == DiscordPresence.StatusRejected) key = "discordRejected";
         else key = "discordWaiting";
         discordButton.Content = T(key);
-        discordButton.Foreground = MakeBrush(key == "discordOn" ? "#D5C6FC" : key == "discordRejected" ? "#F0A0A0" : "#C8C5D5");
+        discordButton.Foreground = MakeBrush(key == "discordOn" ? "#D4CCF5" : key == "discordRejected" ? "#F0A0A0" : "#CAC9D1");
         discordButton.ToolTip = T("discordTip");
     }
 
@@ -7371,10 +7508,10 @@ internal sealed partial class PlayerWindow : Window
             ShowAlbumHeaderCover(openAlbum.Cover);
         }
 
-        albumViewButton.Background = MakeBrush(viewMode == "albums" ? "#352A52" : "Transparent");
-        albumViewButton.Foreground = MakeBrush(viewMode == "albums" ? "#D5C6FC" : "#ACA7BF");
-        trackViewButton.Background = MakeBrush(viewMode == "tracks" ? "#352A52" : "Transparent");
-        trackViewButton.Foreground = MakeBrush(viewMode == "tracks" ? "#D5C6FC" : "#ACA7BF");
+        albumViewButton.Background = MakeBrush(viewMode == "albums" ? "#312B47" : "Transparent");
+        albumViewButton.Foreground = MakeBrush(viewMode == "albums" ? "#D4CCF5" : "#B0ADB9");
+        trackViewButton.Background = MakeBrush(viewMode == "tracks" ? "#312B47" : "Transparent");
+        trackViewButton.Foreground = MakeBrush(viewMode == "tracks" ? "#D4CCF5" : "#B0ADB9");
 
         int shownCount = showGrid ? shownAlbums.Count : visibleTracks.Count;
         tracksHeading.Text = T(showGrid ? "albumsHeading" : "tracksHeading");
@@ -7418,7 +7555,7 @@ internal sealed partial class PlayerWindow : Window
     private void ShowAlbumHeaderCover(ImageSource cover)
     {
         albumHeaderCover.Background = cover == null
-            ? MakeBrush("#1E192F")
+            ? MakeBrush("#211F29")
             : (Brush)new ImageBrush(cover) { Stretch = Stretch.UniformToFill };
     }
 
@@ -7654,7 +7791,7 @@ internal sealed partial class PlayerWindow : Window
         if (queue.Count == 0)
         {
             queueText.Text = T("queueEmpty");
-            queueText.Foreground = MakeBrush("#69657B");
+            queueText.Foreground = MakeBrush("#6C6A76");
             clearQueueButton.Visibility = Visibility.Collapsed;
             return;
         }
@@ -7667,7 +7804,7 @@ internal sealed partial class PlayerWindow : Window
         }
         if (queue.Count > shown) builder.Append('\n').Append(String.Format(T("queueMore"), queue.Count - shown));
         queueText.Text = builder.ToString();
-        queueText.Foreground = MakeBrush("#B7B3C8");
+        queueText.Foreground = MakeBrush("#BAB8C3");
         clearQueueButton.Visibility = Visibility.Visible;
     }
 
@@ -8347,7 +8484,7 @@ internal sealed partial class PlayerWindow : Window
 
     private void SetToggleColor(Button button, bool active)
     {
-        button.Foreground = active ? AccentBrush : MakeBrush("#868198");
+        button.Foreground = active ? AccentBrush : MakeBrush("#898792");
     }
 
     private void UpdatePlaybackProgress(object sender, EventArgs args)

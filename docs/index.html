@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Graxify — Tune in, zone out.</title>
 <meta name="description" content="Pemutar musik gratis dan open source: lagu di perangkatmu, YouTube Music, lirik sinkron, Jam bareng teman, dan sinkron antar perangkat.">
-<meta name="theme-color" content="#0d0a1a">
+<meta name="theme-color" content="#0e0c16">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Graxify">
 <meta property="og:description" content="Tune in, zone out. A free, clean music player for Windows, Android &amp; Linux.">
@@ -21,9 +21,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   :root {
-    --bg:#0d0a1a; --panel:#130f1f; --card:#15111f; --line:#221C33; --line2:#2d2540;
-    --text:#efebf8; --muted:#a39cc0; --dim:#766d91;
-    --accent:#b69af8; --accent2:#9d7cf5; --on-accent:#1a1330;
+    --bg:#0e0c16; --panel:#15131b; --card:#16141b; --line:#25222D; --line2:#302c39;
+    --text:#efebf8; --muted:#a29eb6; --dim:#77728a;
+    --accent:#afa2ec; --accent2:#9a8cd8; --on-accent:#1b1730;
   }
   * { box-sizing:border-box; }
   html { scroll-behavior:smooth; }
@@ -37,7 +37,7 @@
 
   /* A single soft glow behind the top of the page, the colour of the logo. */
   .glow { position:absolute; inset:0 0 auto 0; height:720px; pointer-events:none; z-index:-1;
-    background:radial-gradient(600px 380px at 50% 0%, rgba(157,124,245,.20), transparent 70%); }
+    background:radial-gradient(600px 380px at 50% 0%, rgba(154,140,216,.20), transparent 70%); }
 
   nav { display:flex; align-items:center; justify-content:space-between; padding:22px 0; }
   .brand { display:flex; align-items:center; gap:10px; font-weight:650; font-size:18px; letter-spacing:.2px; }
@@ -46,15 +46,15 @@
   .links a:hover { color:var(--text); }
 
   .hero { text-align:center; padding:64px 0 64px; }
-  .hero .logo { display:block; margin:0 auto 30px; width:112px; height:112px; border-radius:26px; filter:drop-shadow(0 16px 44px rgba(157,124,245,.32)); }
+  .hero .logo { display:block; margin:0 auto 30px; width:112px; height:112px; border-radius:26px; filter:drop-shadow(0 16px 44px rgba(154,140,216,.32)); }
   h1 { font-size:clamp(46px,8vw,80px); line-height:1.02; margin:0; font-weight:700; letter-spacing:-1.8px; }
   h1 span { background:linear-gradient(100deg,#a65af8 0%,#e3b4fa 48%,#a8f2f8 100%); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .tagline { margin:12px 0 0; font-size:clamp(18px,2.6vw,22px); color:#dccbfb; font-weight:500; letter-spacing:.2px; }
+  .tagline { margin:12px 0 0; font-size:clamp(18px,2.6vw,22px); color:#d8d2f2; font-weight:500; letter-spacing:.2px; }
   .lead { max-width:520px; margin:14px auto 0; color:var(--muted); font-size:16px; }
   .cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:32px; }
   .btn { display:inline-flex; align-items:center; gap:8px; padding:12px 22px; border-radius:12px; font-weight:600; font-size:15px; transition:background .15s, border-color .15s, transform .15s; }
-  .btn-main { background:linear-gradient(100deg,#b69af8,#93a6fc); color:var(--on-accent); }
-  .btn-main:hover { background:#c6b2f8; transform:translateY(-1px); }
+  .btn-main { background:var(--accent); color:var(--on-accent); }
+  .btn-main:hover { background:#c2b7f2; transform:translateY(-1px); }
   .btn-ghost { border:1px solid var(--line2); color:var(--text); }
   .btn-ghost:hover { border-color:var(--accent); }
   .btn small { opacity:.65; font-weight:500; }
@@ -68,7 +68,7 @@
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:14px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:22px; transition:border-color .2s; }
   .card:hover { border-color:var(--line2); }
-  .card .ico { width:36px; height:36px; border-radius:10px; display:grid; place-items:center; background:rgba(157,124,245,.12); color:var(--accent); font-size:17px; }
+  .card .ico { width:36px; height:36px; border-radius:10px; display:grid; place-items:center; background:rgba(154,140,216,.12); color:var(--accent); font-size:17px; }
   .card h3 { font-size:16px; margin:14px 0 6px; }
   .card p { margin:0; color:var(--muted); font-size:14px; }
 

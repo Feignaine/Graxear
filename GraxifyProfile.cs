@@ -94,10 +94,10 @@ internal sealed partial class PlayerWindow
     private FrameworkElement Avatar(string handle, string name, object photo, double size)
     {
         Grid box = new Grid { Width = size, Height = size };
-        Ellipse circle = new Ellipse { Fill = MakeBrush("#2A2140") };
+        Ellipse circle = new Ellipse { Fill = MakeBrush("#26223A") };
         box.Children.Add(circle);
         string letter = String.IsNullOrWhiteSpace(name) ? "?" : name.Trim().Substring(0, 1).ToUpper(CultureInfo.CurrentCulture);
-        TextBlock initial = MakeText(letter, size * 0.42, "#D5C6FC", FontWeights.Bold);
+        TextBlock initial = MakeText(letter, size * 0.42, "#D4CCF5", FontWeights.Bold);
         initial.HorizontalAlignment = HorizontalAlignment.Center;
         initial.VerticalAlignment = VerticalAlignment.Center;
         box.Children.Add(initial);
@@ -188,7 +188,7 @@ internal sealed partial class PlayerWindow
 
     private Button SwitchButton(bool on, Action toggle)
     {
-        Button button = MakeButton(TP(on ? "prOn" : "prOff"), on ? "#B69AF8" : "#2A2140", on ? "#1A1330" : "#ACA7BF", new Thickness(12, 4, 12, 4));
+        Button button = MakeButton(TP(on ? "prOn" : "prOff"), on ? "#AFA2EC" : "#26223A", on ? "#1B1730" : "#B0ADB9", new Thickness(12, 4, 12, 4));
         button.FontWeight = FontWeights.SemiBold;
         button.MinWidth = 58;
         button.Click += delegate { toggle(); };
@@ -200,7 +200,7 @@ internal sealed partial class PlayerWindow
         Grid row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        TextBlock label = MakeText(text, 12.5, "#DDDBE5", null);
+        TextBlock label = MakeText(text, 12.5, "#DEDDE3", null);
         label.TextWrapping = TextWrapping.Wrap;
         label.VerticalAlignment = VerticalAlignment.Center;
         label.Margin = new Thickness(0, 0, 8, 0);
@@ -218,13 +218,13 @@ internal sealed partial class PlayerWindow
         StackPanel top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 10) };
         top.Children.Add(Avatar(accountHandle, accountName, photo, 72));
         StackPanel actions = new StackPanel { Margin = new Thickness(12, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        Button change = MakeButton(TP("prPhoto"), "#2A2140", "#D5C6FC", new Thickness(12, 5, 12, 5));
+        Button change = MakeButton(TP("prPhoto"), "#26223A", "#D4CCF5", new Thickness(12, 5, 12, 5));
         change.HorizontalAlignment = HorizontalAlignment.Left;
         change.Click += delegate { ChooseProfilePhoto(); };
         actions.Children.Add(change);
         if (photo != null)
         {
-            Button remove = MakeButton(TP("prPhotoRemove"), "Transparent", "#ACA7BF", new Thickness(12, 5, 12, 5));
+            Button remove = MakeButton(TP("prPhotoRemove"), "Transparent", "#B0ADB9", new Thickness(12, 5, 12, 5));
             remove.HorizontalAlignment = HorizontalAlignment.Left;
             remove.Margin = new Thickness(0, 4, 0, 0);
             remove.Click += delegate { AccountCall("DELETE", "/me/photo", null, delegate(object reply) { LoadMe(); }, null); };
@@ -243,9 +243,9 @@ internal sealed partial class PlayerWindow
     private StackPanel CountsRow(string handle, int followers, int following)
     {
         StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 6) };
-        Button a = MakeButton(String.Format(TP("prFollowers"), followers), "Transparent", "#DDDBE5", new Thickness(0, 2, 12, 2));
+        Button a = MakeButton(String.Format(TP("prFollowers"), followers), "Transparent", "#DEDDE3", new Thickness(0, 2, 12, 2));
         a.Click += delegate { OpenFollowList(handle, "followers"); };
-        Button b = MakeButton(String.Format(TP("prFollowing"), following), "Transparent", "#DDDBE5", new Thickness(0, 2, 0, 2));
+        Button b = MakeButton(String.Format(TP("prFollowing"), following), "Transparent", "#DEDDE3", new Thickness(0, 2, 0, 2));
         b.Click += delegate { OpenFollowList(handle, "following"); };
         row.Children.Add(a);
         row.Children.Add(b);
@@ -275,7 +275,7 @@ internal sealed partial class PlayerWindow
         accountSide.Children.Add(Faint(when > 0
             ? String.Format(TP("prBackedUp"), new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(when).ToLocalTime().ToString("g", CultureInfo.CurrentCulture))
             : TP("prNotBackedUp")));
-        Button now = MakeButton(TP("prBackupNow"), "#2A2140", "#D5C6FC", new Thickness(14, 6, 14, 6));
+        Button now = MakeButton(TP("prBackupNow"), "#26223A", "#D4CCF5", new Thickness(14, 6, 14, 6));
         now.HorizontalAlignment = HorizontalAlignment.Left;
         now.Click += delegate { BackupLibrary(true); };
         accountSide.Children.Add(now);
@@ -327,7 +327,7 @@ internal sealed partial class PlayerWindow
     private bool RenderAccountView()
     {
         if (accountView == null) return false;
-        Button back = MakeButton(TP("prBack"), "Transparent", "#D5C6FC", new Thickness(0, 2, 12, 2));
+        Button back = MakeButton(TP("prBack"), "Transparent", "#D4CCF5", new Thickness(0, 2, 12, 2));
         back.HorizontalAlignment = HorizontalAlignment.Left;
         back.Click += delegate { CloseAccountView(); };
         accountLeft.Children.Add(back);
@@ -359,10 +359,10 @@ internal sealed partial class PlayerWindow
         head.Children.Add(Avatar(handle, name, Web.Child(profile, "photo"), 112));
         StackPanel text = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(text, 1);
-        TextBlock title = MakeText(name, 28, "#F2F2F5", FontWeights.Bold);
+        TextBlock title = MakeText(name, 28, "#F3F3F4", FontWeights.Bold);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         text.Children.Add(title);
-        text.Children.Add(MakeText("@" + handle, 13, "#817D94", null));
+        text.Children.Add(MakeText("@" + handle, 13, "#85838E", null));
         if (Web.Child(profile, "followers") != null) text.Children.Add(CountsRow(handle, Web.Int(profile, "followers"), Web.Int(profile, "followingCount")));
         else text.Children.Add(Faint(TP("prFollowersHidden")));
         StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
@@ -373,8 +373,8 @@ internal sealed partial class PlayerWindow
         if (!self)
         {
             Button follow = following
-                ? MakeButton(TA("accUnfollow"), "#2A2140", "#DDDBE5", new Thickness(16, 7, 16, 7))
-                : MakeButton(TA(followsYou ? "accFollowBack" : "accFollow"), "#B69AF8", "#1A1330", new Thickness(16, 7, 16, 7));
+                ? MakeButton(TA("accUnfollow"), "#26223A", "#DEDDE3", new Thickness(16, 7, 16, 7))
+                : MakeButton(TA(followsYou ? "accFollowBack" : "accFollow"), "#AFA2EC", "#1B1730", new Thickness(16, 7, 16, 7));
             follow.FontWeight = FontWeights.SemiBold;
             follow.Click += delegate
             {
@@ -387,7 +387,7 @@ internal sealed partial class PlayerWindow
             buttons.Children.Add(follow);
             if (mutual)
             {
-                Button blend = MakeButton(TA("accBlend"), "#2A2140", "#D5C6FC", new Thickness(16, 7, 16, 7));
+                Button blend = MakeButton(TA("accBlend"), "#26223A", "#D4CCF5", new Thickness(16, 7, 16, 7));
                 blend.Margin = new Thickness(8, 0, 0, 0);
                 blend.Click += delegate { MakeBlend(handle); };
                 buttons.Children.Add(blend);
@@ -403,7 +403,7 @@ internal sealed partial class PlayerWindow
         foreach (object playlist in shown)
         {
             string id = Web.Text(playlist, "id");
-            Button row = MakeButton("", "Transparent", "#DDDBE5", new Thickness(8, 6, 8, 6));
+            Button row = MakeButton("", "Transparent", "#DEDDE3", new Thickness(8, 6, 8, 6));
             row.HorizontalContentAlignment = HorizontalAlignment.Left;
             StackPanel line = new StackPanel { Orientation = Orientation.Horizontal };
             string cover = Web.Text(playlist, "cover");
@@ -417,11 +417,11 @@ internal sealed partial class PlayerWindow
                 image.EndInit();
                 art = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(6), Background = new ImageBrush(image) { Stretch = Stretch.UniformToFill } };
             }
-            else art = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(6), Background = MakeBrush("#2A2140"), Child = MakeText("≡", 18, "#D5C6FC", null) };
+            else art = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(6), Background = MakeBrush("#26223A"), Child = MakeText("≡", 18, "#D4CCF5", null) };
             line.Children.Add(art);
             StackPanel words = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            words.Children.Add(MakeText(Web.Text(playlist, "name"), 13.5, "#E8E7ED", FontWeights.SemiBold));
-            words.Children.Add(MakeText(String.Format(TP("prSongs"), Web.Int(playlist, "count")), 11.5, "#817D94", null));
+            words.Children.Add(MakeText(Web.Text(playlist, "name"), 13.5, "#E9E9EC", FontWeights.SemiBold));
+            words.Children.Add(MakeText(String.Format(TP("prSongs"), Web.Int(playlist, "count")), 11.5, "#85838E", null));
             line.Children.Add(words);
             row.Content = line;
             row.Click += delegate { OpenSharedPlaylist(handle, id); };
@@ -433,12 +433,12 @@ internal sealed partial class PlayerWindow
     {
         string name = Web.Text(playlist, "name");
         string owner = Web.Text(Web.Child(playlist, "owner"), "handle");
-        TextBlock title = MakeText(name, 26, "#F2F2F5", FontWeights.Bold);
+        TextBlock title = MakeText(name, 26, "#F3F3F4", FontWeights.Bold);
         title.Margin = new Thickness(0, 6, 0, 0);
         accountLeft.Children.Add(title);
         List<object> songs = Web.Items(Web.Child(playlist, "songs")).ToList();
-        accountLeft.Children.Add(MakeText(String.Format(TP("prBy"), owner) + " · " + String.Format(TP("prSongs"), songs.Count), 12.5, "#817D94", null));
-        Button save = MakeButton(TP("prSave"), "#B69AF8", "#1A1330", new Thickness(16, 7, 16, 7));
+        accountLeft.Children.Add(MakeText(String.Format(TP("prBy"), owner) + " · " + String.Format(TP("prSongs"), songs.Count), 12.5, "#85838E", null));
+        Button save = MakeButton(TP("prSave"), "#AFA2EC", "#1B1730", new Thickness(16, 7, 16, 7));
         save.FontWeight = FontWeights.SemiBold;
         save.HorizontalAlignment = HorizontalAlignment.Left;
         save.Margin = new Thickness(0, 10, 0, 8);
@@ -451,11 +451,11 @@ internal sealed partial class PlayerWindow
             Grid row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(MakeText(number.ToString(CultureInfo.InvariantCulture), 12, "#726D85", null));
+            row.Children.Add(MakeText(number.ToString(CultureInfo.InvariantCulture), 12, "#76737F", null));
             StackPanel words = new StackPanel();
             Grid.SetColumn(words, 1);
-            words.Children.Add(MakeText(Web.Text(song, "title"), 13, "#E8E7ED", null));
-            words.Children.Add(MakeText(Web.Text(song, "artist"), 11.5, "#817D94", null));
+            words.Children.Add(MakeText(Web.Text(song, "title"), 13, "#E9E9EC", null));
+            words.Children.Add(MakeText(Web.Text(song, "artist"), 11.5, "#85838E", null));
             row.Children.Add(words);
             accountLeft.Children.Add(row);
         }

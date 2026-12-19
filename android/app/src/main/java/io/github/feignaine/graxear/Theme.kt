@@ -63,22 +63,22 @@ data class Palette(
 /** Graxify's own colours (the same as the Windows version). */
 private val GraxifyDark = Palette(
     dark = true,
-    bg = Color(0xFF100D19),
-    panel = Color(0xFF151222),
-    card = Color(0xFF1E192F),
-    cardHigh = Color(0xFF26213C),
-    accent = Color(0xFFB69AF8),
-    accentSoft = Color(0xFF2A2140),
-    accentText = Color(0xFFD5C6FC),
-    onAccent = Color(0xFF1A1330),
-    text = Color(0xFFE8E7ED),
-    muted = Color(0xFF8B879C),
-    faint = Color(0xFF463F63),
-    outline = Color(0xFF322D47),
-    outlineSoft = Color(0xFF27213E),
+    bg = Color(0xFF121016),
+    panel = Color(0xFF18161E),
+    card = Color(0xFF211F29),
+    cardHigh = Color(0xFF2A2835),
+    accent = Color(0xFFAFA2EC),
+    accentSoft = Color(0xFF26223A),
+    accentText = Color(0xFFD4CCF5),
+    onAccent = Color(0xFF1B1730),
+    text = Color(0xFFE9E9EC),
+    muted = Color(0xFF8E8C97),
+    faint = Color(0xFF4B485A),
+    outline = Color(0xFF363440),
+    outlineSoft = Color(0xFF2B2837),
 )
 
-val GraxifyTint = Tint(298f, 0.12f)
+val GraxifyTint = Tint(290f, 0.075f)
 
 val LocalPalette = staticCompositionLocalOf { GraxifyDark }
 /** The colour of the playing bar (it can differ from the theme) and what is readable on it. */

@@ -10,7 +10,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango  # noqa: E402
 from .library import VARIOUS, format_time  # noqa: E402
 from .texts import t, tf  # noqa: E402
 
-MUTED = "#9B98AA"
+MUTED = "#9E9CA6"
 _placeholders = {}
 
 

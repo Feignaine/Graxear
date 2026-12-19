@@ -416,7 +416,7 @@ internal sealed partial class PlayerWindow
     // Covers the library column; the sidebar, the now-playing panel and the transport stay as they are.
     private void BuildLyricsLayer(Grid root)
     {
-        lyricsLayer = new Grid { Visibility = Visibility.Collapsed, Background = MakeBrush("#110E1B"), ClipToBounds = true };
+        lyricsLayer = new Grid { Visibility = Visibility.Collapsed, Background = MakeBrush("#131118"), ClipToBounds = true };
         Grid.SetRow(lyricsLayer, 0);
         Grid.SetColumn(lyricsLayer, 1);
         root.Children.Add(lyricsLayer);
@@ -437,19 +437,19 @@ internal sealed partial class PlayerWindow
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         layout.Children.Add(header);
         StackPanel names = new StackPanel();
-        TextBlock heading = MakeText(TL("lyricsHeading"), 10, "#9D82EA", FontWeights.Bold);
+        TextBlock heading = MakeText(TL("lyricsHeading"), 10, "#9A8CD8", FontWeights.Bold);
         heading.Tag = "lyricsHeading";
         names.Children.Add(heading);
-        lyricsTitle = MakeText("", 20, "#F1F0F4", FontWeights.SemiBold);
+        lyricsTitle = MakeText("", 20, "#F2F1F3", FontWeights.SemiBold);
         lyricsTitle.Margin = new Thickness(0, 6, 0, 0);
         lyricsTitle.TextTrimming = TextTrimming.CharacterEllipsis;
         names.Children.Add(lyricsTitle);
-        lyricsArtist = MakeText("", 12, "#A3A0B1", null);
+        lyricsArtist = MakeText("", 12, "#A6A4AD", null);
         lyricsArtist.Margin = new Thickness(0, 3, 0, 0);
         lyricsArtist.TextTrimming = TextTrimming.CharacterEllipsis;
         names.Children.Add(lyricsArtist);
         header.Children.Add(names);
-        Button close = MakeButton(TL("lyricsClose"), "Transparent", "#ACA7BF", new Thickness(12, 6, 12, 6));
+        Button close = MakeButton(TL("lyricsClose"), "Transparent", "#B0ADB9", new Thickness(12, 6, 12, 6));
         close.FontSize = 15;
         close.VerticalAlignment = VerticalAlignment.Top;
         close.Click += delegate { ToggleLyrics(); };
@@ -470,7 +470,7 @@ internal sealed partial class PlayerWindow
         lyricsScroller.Content = lyricsLines;
         lyricsScroller.PreviewMouseWheel += delegate { lyricsUserScroll = DateTime.Now; };
         lyricsScroller.PreviewMouseDown += delegate { lyricsUserScroll = DateTime.Now; };
-        lyricsMessage = MakeText("", 14, "#8B879C", null);
+        lyricsMessage = MakeText("", 14, "#8E8C97", null);
         lyricsMessage.TextWrapping = TextWrapping.Wrap;
         lyricsMessage.TextAlignment = TextAlignment.Center;
         lyricsMessage.HorizontalAlignment = HorizontalAlignment.Center;
@@ -484,7 +484,7 @@ internal sealed partial class PlayerWindow
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetRow(footer, 2);
         layout.Children.Add(footer);
-        lyricsSource = MakeText("", 10.5, "#706B83", null);
+        lyricsSource = MakeText("", 10.5, "#73717D", null);
         lyricsSource.VerticalAlignment = VerticalAlignment.Center;
         lyricsSource.TextTrimming = TextTrimming.CharacterEllipsis;
         footer.Children.Add(lyricsSource);
@@ -492,7 +492,7 @@ internal sealed partial class PlayerWindow
         Grid.SetColumn(tools, 1);
         footer.Children.Add(tools);
         Button earlier = LyricsTool("lyricsEarlier", delegate { ShiftLyrics(-0.5); });
-        lyricsOffsetText = MakeText("", 10.5, "#8B879C", null);
+        lyricsOffsetText = MakeText("", 10.5, "#8E8C97", null);
         lyricsOffsetText.VerticalAlignment = VerticalAlignment.Center;
         lyricsOffsetText.Margin = new Thickness(6, 0, 6, 0);
         Button later = LyricsTool("lyricsLater", delegate { ShiftLyrics(0.5); });
@@ -507,7 +507,7 @@ internal sealed partial class PlayerWindow
 
     private Button LyricsTool(string key, Action click)
     {
-        Button button = MakeButton(TL(key), "#22FFFFFF", "#C8C5D5", new Thickness(10, 5, 10, 5));
+        Button button = MakeButton(TL(key), "#22FFFFFF", "#CAC9D1", new Thickness(10, 5, 10, 5));
         button.FontSize = 11;
         button.Margin = new Thickness(6, 0, 0, 0);
         button.Tag = key;
@@ -606,7 +606,7 @@ internal sealed partial class PlayerWindow
         foreach (LyricLine line in found.Lines)
         {
             TextBlock text = MakeText(line.Text.Length == 0 ? "♪" : line.Text, found.Synced ? 24 : 19,
-                found.Synced ? "#5F5B6F" : "#C8C5D5", found.Synced ? FontWeights.Bold : FontWeights.Normal);
+                found.Synced ? "#62606A" : "#CAC9D1", found.Synced ? FontWeights.Bold : FontWeights.Normal);
             text.TextWrapping = TextWrapping.Wrap;
             text.Margin = new Thickness(0, found.Synced ? 9 : 4, 0, found.Synced ? 9 : 4);
             text.Tag = line;
@@ -645,7 +645,7 @@ internal sealed partial class PlayerWindow
             {
                 TextBlock text = (TextBlock)lyricsLines.Children[i];
                 int line = i - 1;
-                text.Foreground = MakeBrush(line == index ? "#F6F3FE" : line < index ? "#7C7790" : "#5F5B6F");
+                text.Foreground = MakeBrush(line == index ? "#F5F4FB" : line < index ? "#807D8A" : "#62606A");
             }
             lyricsCurrent = index;
         }

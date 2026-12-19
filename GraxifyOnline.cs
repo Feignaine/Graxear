@@ -1245,8 +1245,8 @@ internal sealed class StationItem : INotifyPropertyChanged
     }
 
     public string Star { get { return saved ? "★" : "☆"; } }
-    public string StarColor { get { return saved ? "#B69AF8" : "#7E7991"; } }
-    public string NameColor { get { return playing ? "#B69AF8" : "#E8E7ED"; } }
+    public string StarColor { get { return saved ? "#AFA2EC" : "#827F8B"; } }
+    public string NameColor { get { return playing ? "#AFA2EC" : "#E9E9EC"; } }
 
     // Fetched the first time the row is actually on screen.
     public ImageSource Logo
@@ -1295,15 +1295,15 @@ internal sealed partial class PlayerWindow
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width='44'/><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/>
     </Grid.ColumnDefinitions>
-    <Border Width='42' Height='42' CornerRadius='6' Background='#27213E'>
-      <TextBlock Text='♫' FontSize='17' Foreground='#5E5A6E' HorizontalAlignment='Center' VerticalAlignment='Center'/>
+    <Border Width='42' Height='42' CornerRadius='6' Background='#2B2837'>
+      <TextBlock Text='♫' FontSize='17' Foreground='#615F69' HorizontalAlignment='Center' VerticalAlignment='Center'/>
     </Border>
     <Border Width='42' Height='42' CornerRadius='6'>
       <Border.Background><ImageBrush ImageSource='{Binding Logo}' Stretch='Uniform'/></Border.Background>
     </Border>
     <StackPanel Grid.Column='1' VerticalAlignment='Center' Margin='12,0,8,0'>
       <TextBlock Text='{Binding Name}' FontSize='13' Foreground='{Binding NameColor}' TextTrimming='CharacterEllipsis'/>
-      <TextBlock Text='{Binding Detail}' FontSize='10.5' Foreground='#7E7991' TextTrimming='CharacterEllipsis' Margin='0,3,0,0'/>
+      <TextBlock Text='{Binding Detail}' FontSize='10.5' Foreground='#827F8B' TextTrimming='CharacterEllipsis' Margin='0,3,0,0'/>
     </StackPanel>
     <Button Grid.Column='2' Content='{Binding Star}' Foreground='{Binding StarColor}' ToolTip='{Binding StarTip}' FontSize='18' Cursor='Hand' Focusable='False'>
       <Button.Template>
@@ -1545,8 +1545,8 @@ internal sealed partial class PlayerWindow
         if (server == null)
         {
             Button connect = MakeSettingsAction(T("connect"), false);
-            connect.Background = MakeBrush("#B69AF8");
-            connect.Foreground = MakeBrush("#1A1330");
+            connect.Background = MakeBrush("#AFA2EC");
+            connect.Foreground = MakeBrush("#1B1730");
             connect.FontWeight = FontWeights.SemiBold;
             connect.Click += delegate { ShowServerDialog(); };
             AddSettingsRow(T("musicServer"), T("musicServerHint"), connect);
@@ -1576,8 +1576,8 @@ internal sealed partial class PlayerWindow
         Border card = new Border
         {
             Width = 430,
-            Background = MakeBrush("#1C182C"),
-            BorderBrush = MakeBrush("#322D47"),
+            Background = MakeBrush("#1F1D27"),
+            BorderBrush = MakeBrush("#363440"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(22, 20, 22, 18),
@@ -1588,9 +1588,9 @@ internal sealed partial class PlayerWindow
         serverLayer.Children.Add(card);
         StackPanel stack = new StackPanel();
         card.Child = stack;
-        serverTitle = MakeText("", 16, "#F2F1F5", FontWeights.SemiBold);
+        serverTitle = MakeText("", 16, "#F2F2F4", FontWeights.SemiBold);
         stack.Children.Add(serverTitle);
-        serverHint = MakeText("", 12, "#A3A0B1", null);
+        serverHint = MakeText("", 12, "#A6A4AD", null);
         serverHint.TextWrapping = TextWrapping.Wrap;
         serverHint.Margin = new Thickness(0, 8, 0, 0);
         stack.Children.Add(serverHint);
@@ -1598,7 +1598,7 @@ internal sealed partial class PlayerWindow
         serverAddress = new TextBox();
         serverAddressLabel = AddServerField(stack, serverAddress);
         serverAddress.CaretBrush = AccentBrush;
-        TextBlock example = MakeText("http://192.168.1.10:4533", 10.5, "#706B83", null);
+        TextBlock example = MakeText("http://192.168.1.10:4533", 10.5, "#73717D", null);
         example.Margin = new Thickness(2, 4, 0, 0);
         stack.Children.Add(example);
         serverUser = new TextBox();
@@ -1616,10 +1616,10 @@ internal sealed partial class PlayerWindow
         serverMessage.Margin = new Thickness(0, 12, 0, 0);
         stack.Children.Add(serverMessage);
         StackPanel buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
-        serverCancelButton = MakeButton("", "#26213C", "#DDDBE5", new Thickness(16, 8, 16, 8));
+        serverCancelButton = MakeButton("", "#2A2835", "#DEDDE3", new Thickness(16, 8, 16, 8));
         serverCancelButton.Margin = new Thickness(0);
         serverCancelButton.Click += delegate { CloseServerDialog(); };
-        serverConnectButton = MakeButton("", "#B69AF8", "#1A1330", new Thickness(16, 8, 16, 8));
+        serverConnectButton = MakeButton("", "#AFA2EC", "#1B1730", new Thickness(16, 8, 16, 8));
         serverConnectButton.FontWeight = FontWeights.SemiBold;
         serverConnectButton.Margin = new Thickness(8, 0, 0, 0);
         serverConnectButton.Click += delegate { ConnectServer(); };
@@ -1630,11 +1630,11 @@ internal sealed partial class PlayerWindow
 
     private static TextBlock AddServerField(StackPanel stack, Control field)
     {
-        TextBlock label = MakeText("", 11, "#928EA3", null);
+        TextBlock label = MakeText("", 11, "#95939E", null);
         label.Margin = new Thickness(2, 12, 0, 5);
         stack.Children.Add(label);
-        field.Background = MakeBrush("#26213C");
-        field.Foreground = MakeBrush("#E8E7ED");
+        field.Background = MakeBrush("#2A2835");
+        field.Foreground = MakeBrush("#E9E9EC");
         field.BorderThickness = new Thickness(0);
         field.Padding = new Thickness(10, 8, 10, 8);
         field.FontSize = 13;
@@ -1680,7 +1680,7 @@ internal sealed partial class PlayerWindow
         ServerConfig config = ServerConfig.Create(serverAddress.Text, serverUser.Text, serverPassword.Password);
         int attempt = ++serverAttempt;
         SetActionEnabled(serverConnectButton, false);
-        serverMessage.Foreground = MakeBrush("#A3A0B1");
+        serverMessage.Foreground = MakeBrush("#A6A4AD");
         serverMessage.Text = T("connecting");
         RunInBackground(delegate
             {
@@ -1739,7 +1739,7 @@ internal sealed partial class PlayerWindow
         StackPanel note = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 380 };
         Grid.SetRow(note, 1);
         radioPanel.Children.Add(note);
-        radioNote = MakeText("", 13, "#928EA3", null);
+        radioNote = MakeText("", 13, "#95939E", null);
         radioNote.TextAlignment = TextAlignment.Center;
         radioNote.TextWrapping = TextWrapping.Wrap;
         note.Children.Add(radioNote);
@@ -1754,8 +1754,8 @@ internal sealed partial class PlayerWindow
     {
         bool radio = IsRadioMode;
         radioButton.Content = T("radioNav");
-        radioButton.Background = MakeBrush(radio ? "#2A2140" : "Transparent");
-        radioButton.Foreground = MakeBrush(radio ? "#D5C6FC" : "#DDDBE5");
+        radioButton.Background = MakeBrush(radio ? "#26223A" : "Transparent");
+        radioButton.Foreground = MakeBrush(radio ? "#D4CCF5" : "#DEDDE3");
         radioPanel.Visibility = radio ? Visibility.Visible : Visibility.Collapsed;
         libraryContent.Visibility = radio ? Visibility.Collapsed : Visibility.Visible;
         searchHint.Text = T(radio ? "radioSearch" : "searchHint");

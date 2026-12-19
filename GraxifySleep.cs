@@ -50,7 +50,7 @@ internal sealed partial class PlayerWindow
 
     private Button MakeSleepButton()
     {
-        sleepButton = MakeButton("☾", "#1E192F", "#ACA7BF", new Thickness(11, 4, 11, 6));
+        sleepButton = MakeButton("☾", "#211F29", "#B0ADB9", new Thickness(11, 4, 11, 6));
         sleepButton.FontSize = 13;
         sleepButton.Margin = new Thickness(0, 0, 8, 0);
         sleepButton.VerticalAlignment = VerticalAlignment.Center;
