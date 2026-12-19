@@ -853,6 +853,7 @@ fun PlayerScreen(state: AppState) {
                     )
                 }
             }
+            SleepTimerButton(state)
             IconButton(onClick = { state.open(Screen.Queue) }) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = tr("queue"), tint = GxText)
             }

@@ -16,6 +16,8 @@ object Keys {
     const val LANGUAGE = "language"
     const val SKIP_SILENCE = "skip_silence"
     const val PLAY_IN_CALLS = "play_in_calls"
+    /** Sleep timer: when to pause (epoch ms), -1 for "at the end of this song", 0 or missing for off. */
+    const val SLEEP_AT = "sleep_at"
     const val AUTOPLAY = "autoplay"
     const val JAM_MEMBER = "jam_member"
     const val JAM_NAME = "jam_name"
@@ -84,6 +86,19 @@ class Store(context: Context) {
         private set
     var playInCalls by mutableStateOf(prefs.getBoolean(Keys.PLAY_IN_CALLS, false))
         private set
+    /** The sleep timer, kept in the settings so the playback service sees it even when the app is closed. */
+    var sleepAt by mutableStateOf(prefs.getLong(Keys.SLEEP_AT, 0L))
+        private set
+
+    fun changeSleepAt(value: Long) {
+        sleepAt = value
+        prefs.edit().putLong(Keys.SLEEP_AT, value).apply()
+    }
+
+    /** The service turned the timer off after pausing. */
+    fun refreshSleepAt() {
+        sleepAt = prefs.getLong(Keys.SLEEP_AT, 0L)
+    }
     var minDurationSec by mutableIntStateOf(prefs.getInt(Keys.MIN_DURATION, 30))
         private set
     var favorites by mutableStateOf(prefs.getStringSet(Keys.FAVORITES, emptySet())?.toSet() ?: emptySet())

@@ -4802,6 +4802,7 @@ internal sealed partial class PlayerWindow : Window
         lyricsButton.Margin = new Thickness(0, 0, 8, 0);
         lyricsButton.VerticalAlignment = VerticalAlignment.Center;
         lyricsButton.Click += delegate { ToggleLyrics(); };
+        volumeStack.Children.Add(MakeSleepButton());
         volumeStack.Children.Add(lyricsButton);
         volumeStack.Children.Add(eqButton);
         volumeLabel = MakeText("", 9, "#7D878D", FontWeights.Bold);

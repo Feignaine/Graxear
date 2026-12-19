@@ -29,6 +29,9 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
+/** The sleep timer fades the music out over this long before pausing. */
+private const val SleepFadeMs = 15_000L
+
 /**
  * Plays music in the background, with controls in the notification, on the lock screen, on Bluetooth
  * devices and in Android Auto-style controllers. Settings come from the shared preferences the app writes.
@@ -60,6 +63,7 @@ class PlaybackService : MediaSessionService() {
             Keys.SKIP_SILENCE -> applySkipSilence()
             Keys.PLAY_IN_CALLS -> watchCalls()
             Keys.EQ_ENABLED, Keys.EQ_PRESET, Keys.EQ_LEVELS -> applyEqualizer()
+            Keys.SLEEP_AT -> applySleep()
         }
     }
 
@@ -91,6 +95,11 @@ class PlaybackService : MediaSessionService() {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 val lost = !playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
                 focusLostAt = if (lost) SystemClock.elapsedRealtime() else 0L
+                // The sleep timer's "end of this song" has paused the music: the timer is done.
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM &&
+                    prefs.getLong(Keys.SLEEP_AT, 0L) == -1L) {
+                    prefs.edit().putLong(Keys.SLEEP_AT, 0L).apply()
+                }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -163,6 +172,37 @@ class PlaybackService : MediaSessionService() {
         applySkipSilence()
         watchCalls()
         attachEqualizer(player.audioSessionId)
+        applySleep()
+    }
+
+    // ── Sleep timer ──
+    private val sleepCheck = object : Runnable {
+        override fun run() = applySleep()
+    }
+
+    /** Pauses at the chosen time, fading out over the last [SleepFadeMs]; or at the end of the current song. */
+    private fun applySleep() {
+        handler.removeCallbacks(sleepCheck)
+        val at = prefs.getLong(Keys.SLEEP_AT, 0L)
+        player.pauseAtEndOfMediaItems = at == -1L
+        if (at <= 0L) {
+            if (player.volume < 1f) player.volume = 1f
+            return
+        }
+        val left = at - System.currentTimeMillis()
+        if (left <= 0L) {
+            player.pause()
+            player.volume = 1f
+            prefs.edit().putLong(Keys.SLEEP_AT, 0L).apply()
+            return
+        }
+        if (left <= SleepFadeMs) {
+            player.volume = (left.toFloat() / SleepFadeMs).coerceIn(0.05f, 1f)
+            handler.postDelayed(sleepCheck, 250)
+        } else {
+            if (player.volume < 1f) player.volume = 1f
+            handler.postDelayed(sleepCheck, left - SleepFadeMs)
+        }
     }
 
     /** The current song first, then all others in random order. Otherwise songs "before" it would never play. */
