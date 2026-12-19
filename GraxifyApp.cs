@@ -2559,6 +2559,148 @@ internal sealed class DiscordPresence : IDisposable
     }
 }
 
+// Remembers the tags of every scanned file, so opening Graxify only reads files that are new or changed
+// instead of every song again. A file counts as unchanged while its size and last-write time stay the same.
+internal static class ScanCache
+{
+    private const string Header = "graxify-scan 1";
+    private static readonly object Gate = new object();
+    private static Dictionary<string, string[]> entries;
+    private static bool dirty;
+
+    private static string FilePath { get { return System.IO.Path.Combine(AppInfo.DataDirectory, "scan-cache.txt"); } }
+
+    private static void EnsureLoaded()
+    {
+        if (entries != null) return;
+        entries = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            if (!File.Exists(FilePath)) return;
+            using (StreamReader reader = new StreamReader(FilePath, Encoding.UTF8))
+            {
+                if (reader.ReadLine() != Header) return;
+                string line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    string[] parts = line.Split('\t');
+                    if (parts.Length != 25) continue;
+                    for (int i = 0; i < parts.Length; i++) parts[i] = Unescape(parts[i]);
+                    entries[parts[0]] = parts;
+                }
+            }
+        }
+        catch
+        {
+            entries.Clear();
+        }
+    }
+
+    public static Track Find(string path, long length, long ticks)
+    {
+        lock (Gate)
+        {
+            EnsureLoaded();
+            string[] p;
+            if (!entries.TryGetValue(path, out p)) return null;
+            if (p[1] != length.ToString(CultureInfo.InvariantCulture) || p[2] != ticks.ToString(CultureInfo.InvariantCulture)) return null;
+            try
+            {
+                Track track = new Track { Path = path };
+                track.Title = p[3]; track.Artist = p[4]; track.AlbumArtistTag = Null(p[5]); track.Album = p[6];
+                track.Genre = p[7]; track.Format = p[8];
+                track.Year = Int(p[9]); track.TrackNo = Int(p[10]); track.DiscNo = Int(p[11]);
+                track.SampleRate = Int(p[12]); track.Bits = Int(p[13]); track.Channels = Int(p[14]); track.Bitrate = Int(p[15]);
+                track.DurationSeconds = Dbl(p[16]); track.TrackGain = Dbl(p[17]); track.TrackPeak = Dbl(p[18]);
+                track.AlbumGain = Dbl(p[19]); track.AlbumPeak = Dbl(p[20]);
+                track.CoverOffset = Int64.Parse(p[21], CultureInfo.InvariantCulture); track.CoverLength = Int(p[22]);
+                track.ArtistMissing = p[23] == "1"; track.AlbumMissing = p[24] == "1";
+                return track;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+    }
+
+    public static void Store(Track t, long length, long ticks)
+    {
+        string[] p = new string[]
+        {
+            t.Path, length.ToString(CultureInfo.InvariantCulture), ticks.ToString(CultureInfo.InvariantCulture),
+            t.Title ?? "", t.Artist ?? "", t.AlbumArtistTag ?? "\u0000", t.Album ?? "", t.Genre ?? "", t.Format ?? "",
+            Str(t.Year), Str(t.TrackNo), Str(t.DiscNo), Str(t.SampleRate), Str(t.Bits), Str(t.Channels), Str(t.Bitrate),
+            Str(t.DurationSeconds), Str(t.TrackGain), Str(t.TrackPeak), Str(t.AlbumGain), Str(t.AlbumPeak),
+            t.CoverOffset.ToString(CultureInfo.InvariantCulture), Str(t.CoverLength),
+            t.ArtistMissing ? "1" : "0", t.AlbumMissing ? "1" : "0"
+        };
+        lock (Gate)
+        {
+            EnsureLoaded();
+            entries[t.Path] = p;
+            dirty = true;
+        }
+    }
+
+    // Drops songs that were under this folder but are gone now, then writes the cache if anything changed.
+    public static void Finish(string root, HashSet<string> seen)
+    {
+        lock (Gate)
+        {
+            EnsureLoaded();
+            string prefix = root.TrimEnd('\\') + "\\";
+            List<string> gone = entries.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !seen.Contains(k)).ToList();
+            foreach (string key in gone) entries.Remove(key);
+            if (gone.Count > 0) dirty = true;
+            if (!dirty) return;
+            try
+            {
+                string temp = FilePath + ".tmp";
+                using (StreamWriter writer = new StreamWriter(temp, false, new UTF8Encoding(false)))
+                {
+                    writer.WriteLine(Header);
+                    foreach (string[] p in entries.Values) writer.WriteLine(String.Join("\t", p.Select(Escape)));
+                }
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                File.Move(temp, FilePath);
+                dirty = false;
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    private static string Str(int value) { return value.ToString(CultureInfo.InvariantCulture); }
+    private static string Str(double value) { return value.ToString("R", CultureInfo.InvariantCulture); }
+    private static int Int(string text) { return Int32.Parse(text, CultureInfo.InvariantCulture); }
+    private static double Dbl(string text) { return Double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture); }
+    private static string Null(string text) { return text == "\u0000" ? null : text; }
+
+    private static string Escape(string text)
+    {
+        return text.Replace("\\", "\\\\").Replace("\t", "\\t").Replace("\r", "\\r").Replace("\n", "\\n");
+    }
+
+    private static string Unescape(string text)
+    {
+        if (text.IndexOf('\\') < 0) return text;
+        StringBuilder sb = new StringBuilder(text.Length);
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (c == '\\' && i + 1 < text.Length)
+            {
+                char n = text[++i];
+                sb.Append(n == 't' ? '\t' : n == 'r' ? '\r' : n == 'n' ? '\n' : n);
+            }
+            else sb.Append(c);
+        }
+        return sb.ToString();
+    }
+}
+
 // Finds album artwork on public music catalogues (iTunes, then Deezer), for songs that have no cover of
 // their own. Discord can only show https:// pictures. Only artist, album and title are sent; no account needed.
 internal static class OnlineCovers
@@ -3569,6 +3711,8 @@ internal sealed partial class PlayerWindow : Window
         timer.Tick += UpdatePlaybackProgress;
         Loaded += delegate
         {
+            PresentationSource screen = PresentationSource.FromVisual(this);
+            if (screen != null && screen.CompositionTarget != null) screenScale = (float)screen.CompositionTarget.TransformToDevice.M11;
             timer.Start();
             foreach (string folder in libraryFolders.ToArray()) ScanFolder(folder);
             StartServer();
@@ -7337,7 +7481,8 @@ internal sealed partial class PlayerWindow : Window
                 }
                 job = thumbQueue.Dequeue();
             }
-            ImageSource image = DecodeCover(TagReader.ReadCoverBytes(job.Value), 320);
+            // Pictures are decoded at the size they are shown (the largest tile, on this screen), not bigger.
+            ImageSource image = DecodeCover(TagReader.ReadCoverBytes(job.Value), PixelsFor(230));
             Dispatcher.BeginInvoke(new Action(delegate { ThumbLoaded(job.Key, image); }));
         }
     }
@@ -7354,6 +7499,28 @@ internal sealed partial class PlayerWindow : Window
         if (selectedAlbum != null && String.Equals(selectedAlbum, key, StringComparison.CurrentCultureIgnoreCase)) ShowAlbumHeaderCover(image);
     }
 
+    // A copy of the decoded pixels only. A BitmapImage keeps its whole source stream (an embedded cover can be several MB)
+    // for as long as the picture lives; the copy lets that go.
+    internal static BitmapSource Detached(BitmapSource source)
+    {
+        BitmapSource pixels = source.Format == PixelFormats.Bgra32 || source.Format == PixelFormats.Bgr32 || source.Format == PixelFormats.Pbgra32
+            ? source : new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        int stride = pixels.PixelWidth * 4;
+        byte[] buffer = new byte[stride * pixels.PixelHeight];
+        pixels.CopyPixels(buffer, stride, 0);
+        BitmapSource copy = BitmapSource.Create(pixels.PixelWidth, pixels.PixelHeight, 96, 96, pixels.Format, null, buffer, stride);
+        copy.Freeze();
+        return copy;
+    }
+
+    // Screen pixels per WPF unit (1.25 at 125 % scaling); read on the UI thread, used by the picture workers.
+    private volatile float screenScale = 1f;
+
+    private int PixelsFor(double units)
+    {
+        return (int)Math.Ceiling(units * Math.Max(1f, Math.Min(3f, screenScale)));
+    }
+
     private static BitmapSource DecodeCover(byte[] data, int width)
     {
         if (data == null) return null;
@@ -7366,8 +7533,7 @@ internal sealed partial class PlayerWindow : Window
             bitmap.DecodePixelWidth = width;
             bitmap.StreamSource = new MemoryStream(data);
             bitmap.EndInit();
-            bitmap.Freeze();
-            return bitmap;
+            return Detached(bitmap);
         }
         catch
         {
@@ -7526,11 +7692,10 @@ internal sealed partial class PlayerWindow : Window
                     BitmapImage bitmap = new BitmapImage();
                     bitmap.BeginInit();
                     bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                    bitmap.DecodePixelWidth = 520;
+                    bitmap.DecodePixelWidth = PixelsFor(260);
                     bitmap.StreamSource = new MemoryStream(data);
                     bitmap.EndInit();
-                    bitmap.Freeze();
-                    image = bitmap;
+                    image = Detached(bitmap);
                 }
                 catch
                 {
@@ -7794,6 +7959,7 @@ internal sealed partial class PlayerWindow : Window
         Type shellType = Type.GetTypeFromProgID("Shell.Application");
         dynamic shell = null;
         Stack<string> pending = new Stack<string>();
+        HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         pending.Push(root);
         try
         {
@@ -7812,6 +7978,23 @@ internal sealed partial class PlayerWindow : Window
                     {
                         string extension = System.IO.Path.GetExtension(file);
                         if (!AudioExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase)) continue;
+                        long length = 0, ticks = 0;
+                        try
+                        {
+                            FileInfo info = new FileInfo(file);
+                            length = info.Length;
+                            ticks = info.LastWriteTimeUtc.Ticks;
+                        }
+                        catch
+                        {
+                        }
+                        seen.Add(file);
+                        Track cached = ticks != 0 ? ScanCache.Find(file, length, ticks) : null;
+                        if (cached != null)
+                        {
+                            results.Add(cached);
+                            continue;
+                        }
                         Track track = new Track { Path = file, Format = extension.TrimStart('.').ToUpperInvariant() };
                         bool parsed = false;
                         if (String.Equals(extension, ".flac", StringComparison.OrdinalIgnoreCase))
@@ -7830,6 +8013,7 @@ internal sealed partial class PlayerWindow : Window
                             TagReader.ReadShell(shellFolder, file, track);
                         }
                         FinishTrack(track);
+                        if (ticks != 0) ScanCache.Store(track, length, ticks);
                         results.Add(track);
                     }
                 }
@@ -7848,6 +8032,7 @@ internal sealed partial class PlayerWindow : Window
         {
             if (shell != null && Marshal.IsComObject((object)shell)) Marshal.FinalReleaseComObject((object)shell);
         }
+        ScanCache.Finish(root, seen);
     }
 
     private static void FinishTrack(Track track)

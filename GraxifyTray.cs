@@ -150,6 +150,11 @@ internal sealed partial class PlayerWindow
 
     private void SetUpTray()
     {
+        // Minimized, nothing is drawn either: the memory goes back to Windows the same way.
+        StateChanged += delegate
+        {
+            if (WindowState == WindowState.Minimized) Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(ReleaseMemory));
+        };
         if (Application.Current != null)
             Application.Current.SessionEnding += delegate { reallyQuit = true; };
         System.ComponentModel.DependencyPropertyDescriptor.FromProperty(Window.TitleProperty, typeof(Window))
@@ -223,8 +228,9 @@ internal sealed partial class PlayerWindow
 
     private void ReleaseMemory()
     {
-        if (IsVisible) return;
+        if (IsVisible && WindowState != WindowState.Minimized) return;
         coverCache.Clear();
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();

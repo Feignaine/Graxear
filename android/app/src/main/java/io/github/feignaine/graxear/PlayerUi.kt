@@ -1,12 +1,6 @@
 package io.github.feignaine.graxear
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -171,11 +165,21 @@ private fun DrawScope.drawBar(style: String, fraction: Float, color: Color, trac
     }
 }
 
+/** The wave's movement, 30 times a second: smooth enough to the eye, and half the redrawing of every frame. */
 @Composable
 private fun wavePhase(moving: Boolean): Float {
-    if (!moving) return 0f
-    val transition = rememberInfiniteTransition(label = "wave")
-    val phase by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing), RepeatMode.Restart), label = "phase")
+    var phase by remember { mutableFloatStateOf(0f) }
+    androidx.compose.runtime.LaunchedEffect(moving) {
+        if (!moving) {
+            phase = 0f
+            return@LaunchedEffect
+        }
+        val start = System.nanoTime()
+        while (true) {
+            phase = ((System.nanoTime() - start) / 1_000_000L % 1800L) / 1800f
+            kotlinx.coroutines.delay(33)
+        }
+    }
     return phase
 }
 

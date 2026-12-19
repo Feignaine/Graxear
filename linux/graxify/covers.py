@@ -73,6 +73,8 @@ class CoverCache:
     """Each cover is read once from the music file, saved as a small JPEG in the cache folder, and kept in
     memory per displayed size. Callbacks run on the main thread."""
 
+    KEEP = 400
+
     def __init__(self, directory):
         self.directory = directory
         self.memory = {}
@@ -147,6 +149,10 @@ class CoverCache:
             self.missing.add(path)
         else:
             self.memory[key] = pixbuf
+            # A big library would otherwise keep every cover it ever showed; the oldest go first (shown again,
+            # they come back quickly from the small JPEGs on disk).
+            while len(self.memory) > self.KEEP:
+                del self.memory[next(iter(self.memory))]
         with self.lock:
             callbacks = self.waiting.pop(key, [])
         for callback in callbacks:
