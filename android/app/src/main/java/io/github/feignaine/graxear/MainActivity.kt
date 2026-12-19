@@ -20,9 +20,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         model.state.player.connect()
+        model.state.onScreen = true
     }
 
     override fun onStop() {
+        model.state.onScreen = false
         model.state.player.disconnect()
         super.onStop()
     }

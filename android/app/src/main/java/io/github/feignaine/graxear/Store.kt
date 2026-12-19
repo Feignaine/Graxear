@@ -51,7 +51,8 @@ object Keys {
 
 /** Songs are stored by file path, which stays the same when Android rescans the phone. */
 /** [shown]: the playlist is on the account's profile for others to see. */
-data class Playlist(val id: String, val name: String, val paths: List<String>, val shown: Boolean = false)
+/** [changedAt]: when it changed here and is not synced with the account yet (ms since 1970), else 0. */
+data class Playlist(val id: String, val name: String, val paths: List<String>, val shown: Boolean = false, val changedAt: Long = 0)
 
 data class EqInfo(val min: Int, val max: Int, val bandsHz: List<Int>, val presets: List<String>) {
     companion object {
@@ -332,30 +333,41 @@ class Store(context: Context) {
     fun setPlaylistShown(id: String, shown: Boolean) =
         savePlaylists(playlists.map { if (it.id == id) it.copy(shown = shown) else it })
 
-    /** A playlist that comes back from the account's backup, with its own id. */
-    fun restorePlaylist(id: String, name: String, paths: List<String>, shown: Boolean) {
-        val unique = if (playlists.any { it.id == id }) UUID.randomUUID().toString() else id
-        savePlaylists(playlists + Playlist(unique, name, paths.distinct(), shown))
-    }
-
     private fun loadPlaylists(): List<Playlist> = try {
         val array = JSONArray(prefs.getString(Keys.PLAYLISTS, "[]"))
         (0 until array.length()).map { i ->
             val item = array.getJSONObject(i)
             val paths = item.getJSONArray("paths")
-            Playlist(item.getString("id"), item.getString("name"), (0 until paths.length()).map { paths.getString(it) }, item.optBoolean("shown"))
+            Playlist(item.getString("id"), item.getString("name"), (0 until paths.length()).map { paths.getString(it) }, item.optBoolean("shown"),
+                item.optLong("changedAt"))
         }
     } catch (e: Exception) {
         emptyList()
     }
 
-    private fun savePlaylists(list: List<Playlist>) {
-        playlists = list
+    /** Saves the playlists; the ones that changed note when, for the sync with the account. */
+    private fun savePlaylists(list: List<Playlist>, stamp: Boolean = true) {
+        val before = playlists.associateBy { it.id }
+        val now = System.currentTimeMillis()
+        val stamped = if (!stamp) list else list.map { p ->
+            val old = before[p.id]
+            if (old == null || old.name != p.name || old.paths != p.paths || old.shown != p.shown) p.copy(changedAt = now) else p
+        }
+        playlists = stamped
         val array = JSONArray()
-        list.forEach { p ->
-            array.put(JSONObject().put("id", p.id).put("name", p.name).put("paths", JSONArray(p.paths)).put("shown", p.shown))
+        stamped.forEach { p ->
+            val item = JSONObject().put("id", p.id).put("name", p.name).put("paths", JSONArray(p.paths)).put("shown", p.shown)
+            if (p.changedAt > 0) item.put("changedAt", p.changedAt)
+            array.put(item)
         }
         prefs.edit().putString(Keys.PLAYLISTS, array.toString()).apply()
+    }
+
+    /** The library after a sync with the account. */
+    fun replaceLibrary(list: List<Playlist>, favoritePaths: Set<String>) {
+        savePlaylists(list, stamp = false)
+        favorites = favoritePaths
+        prefs.edit().putStringSet(Keys.FAVORITES, HashSet(favorites)).apply()
     }
 
     // ── Music server and radio ──

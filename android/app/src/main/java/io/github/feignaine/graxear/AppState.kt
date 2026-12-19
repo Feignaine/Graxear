@@ -157,12 +157,20 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
             Offline.init(context)
             savedPaths = Offline.saved()
         }
-        // The account keeps a backup of the library: a little after something changes, and once at the start.
+        // The library is synced with the account a little after something changes here.
         scope.launch {
             kotlinx.coroutines.delay(8000)
             snapshotFlow { Triple(store.playlists, store.favorites, recentYouTube) }.collectLatest {
                 kotlinx.coroutines.delay(20000)
                 account.backup(false)
+            }
+        }
+        // What changed on other devices comes here: when Graxify is opened, and every minute while it is on screen.
+        scope.launch {
+            kotlinx.coroutines.delay(8000)
+            while (true) {
+                if (onScreen) account.backup(false)
+                kotlinx.coroutines.delay(60_000)
             }
         }
         // Blends follow what you listen to: taste is shared at most once a day, quietly.
@@ -588,6 +596,13 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         keep(listOf(song))
         store.toggleFavorite(song)
     }
+
+    /** Graxify is on screen: the library is synced with the account now and then. */
+    var onScreen = false
+        set(value) {
+            if (value && !field) account.backup(false)
+            field = value
+        }
 
     /** Recently played YouTube songs from the account's backup, on a phone that has none yet. */
     fun restoreRecent(songs: List<Song>) {

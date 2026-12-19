@@ -102,7 +102,7 @@ object AccountApi {
  * Who is signed in, and the Friends tab's state. The session lives in the no-backup folder, so it is never
  * copied to a cloud backup.
  */
-class AccountSession(private val app: AppState, private val scope: CoroutineScope, folder: File) {
+class AccountSession(private val app: AppState, private val scope: CoroutineScope, private val folder: File) {
     private val file = File(folder, "account.json")
     var token by mutableStateOf<String?>(null)
     var handle by mutableStateOf("")
@@ -241,7 +241,7 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
         token = null
         me = null
         view = null
-        lastBackup = null
+        forgetSync()
         following = emptyList()
         followers = emptyList()
         friendsLoaded = false
@@ -428,7 +428,12 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
         }
     }
 
-    // ── Backup: playlists, favorites and listening history come back after signing in on a new device ──
+    // ── Sync: playlists and favorites stay the same on every device signed in to the account (see LibrarySync) ──
+
+    private val syncFile = File(folder, "sync.json")
+    private var snapshot: JSONObject? = try { if (syncFile.exists()) JSONObject(syncFile.readText()) else null } catch (e: Exception) { null }
+    private var syncBusy = false
+    private var syncAgain = false
 
     private fun songJson(song: Song): JSONObject {
         val item = JSONObject().put("title", song.title).put("artist", song.artist)
@@ -438,89 +443,98 @@ class AccountSession(private val app: AppState, private val scope: CoroutineScop
         return item
     }
 
-    private fun backupData(): JSONObject {
-        val playlists = JSONArray()
-        app.store.playlists.forEach { p ->
-            playlists.put(JSONObject().put("id", p.id).put("name", p.name).put("public", p.shown)
-                .put("songs", JSONArray(p.paths.mapNotNull { app.songByPath(it) }.map(::songJson))))
+    /** A song whose file is missing right now keeps its path, and its name lets it be found again elsewhere. */
+    private fun songForPath(path: String): JSONObject = app.songByPath(path)?.let(::songJson)
+        ?: JSONObject().put("title", path.substringAfterLast('/').substringBeforeLast('.')).put("artist", "").put("path", path)
+
+    private fun writeSnapshot() {
+        val text = snapshot?.toString()
+        scope.launch(Dispatchers.IO) {
+            try { if (text == null) syncFile.delete() else syncFile.writeText(text) } catch (e: Exception) { }
         }
-        return JSONObject().put("version", 1).put("app", "android").put("playlists", playlists)
-            .put("favorites", JSONArray(app.store.favorites.mapNotNull { app.songByPath(it) }.map(::songJson)))
-            .put("recent", JSONArray(app.recentYouTube.map(::songJson)))
-            .put("history", tasteSongs())
     }
 
-    /** Sends the library when it changed since the last time (or always, when [now]). */
-    fun backup(now: Boolean) {
-        if (!signedIn || restoring) return
-        val data = backupData()
-        val text = data.toString()
-        if (!now && text == lastBackup) return
-        request("PUT", "/me/backup", JSONObject().put("data", data), { reply ->
-            lastBackup = text
+    private fun forgetSync() {
+        snapshot = null
+        lastBackup = null
+        writeSnapshot()
+    }
+
+    /** Syncs now: sends what changed here, and takes what changed on other devices. [now]: asked for, with a message. */
+    fun backup(now: Boolean, done: ((Boolean) -> Unit)? = null) {
+        if (!signedIn || restoring) return done?.invoke(false) ?: Unit
+        if (syncBusy) {
+            syncAgain = true
+            return done?.invoke(false) ?: Unit
+        }
+        val body = LibrarySync.request(app.store.playlists, app.store.favorites, LibrarySync.mine(snapshot, handle),
+            System.currentTimeMillis(), ::songForPath)
+        val recent = JSONArray(app.recentYouTube.map(::songJson))
+        val history = tasteSongs()
+        val extra = recent.toString() + history.toString()
+        if (extra != lastBackup) body.put("recent", recent).put("history", history)
+        val playlistsBefore = app.store.playlists
+        val favoritesBefore = app.store.favorites
+        val who = handle
+        syncBusy = true
+        request("POST", "/me/sync", body, { reply ->
+            syncBusy = false
+            if (who != handle || !signedIn) return@request done?.invoke(false) ?: Unit
+            lastBackup = extra
             me?.let { me = JSONObject(it.toString()).put("backedUp", reply.optLong("updated")) }
+            if (app.store.playlists == playlistsBefore && app.store.favorites == favoritesBefore) applySync(reply, who)
+            else syncAgain = true
             if (now) app.toast(app.t("prBackupDone"))
-        }, { e -> if (now) app.toast(describeProfile(e)) })
+            done?.invoke(true)
+            if (syncAgain) {
+                syncAgain = false
+                backup(false)
+            }
+        }, { e ->
+            syncBusy = false
+            if (now) app.toast(describeProfile(e))
+            done?.invoke(false)
+        })
     }
 
-    /** After signing in: what the account keeps is added to what is on this phone, then the whole is kept. */
+    private fun resolve(song: JSONObject): String? {
+        val wanted = AccountApi.wanted(song, app::songByPath)
+        wanted.found?.let { found ->
+            app.keep(listOf(found))
+            return found.path
+        }
+        val title = PlaylistImport.simplify(wanted.title)
+        if (title.isEmpty()) return null
+        val artist = PlaylistImport.simplify(wanted.artist)
+        return app.library.songs.firstOrNull {
+            PlaylistImport.simplify(it.title) == title && (artist.isEmpty() || PlaylistImport.simplify(it.artist) == artist)
+        }?.path
+    }
+
+    private fun applySync(reply: JSONObject, who: String) {
+        val applied = LibrarySync.apply(reply, app.store.playlists, app.store.favorites, who, ::resolve)
+        if (app.recentYouTube.isEmpty()) {
+            val recent = reply.optJSONArray("recent") ?: JSONArray()
+            app.restoreRecent((0 until recent.length()).mapNotNull { recent.optJSONObject(it) }
+                .mapNotNull { AccountApi.wanted(it, app::songByPath).found }.filter { it.online })
+        }
+        if (applied.playlists != app.store.playlists || applied.favorites != app.store.favorites)
+            app.store.replaceLibrary(applied.playlists, applied.favorites)
+        snapshot = applied.snapshot
+        writeSnapshot()
+    }
+
+    /** After signing in: what is on this phone and what the account keeps are joined, then kept in sync. */
     fun restore() {
         if (!signedIn) return
-        restoring = true
-        request("GET", "/me/backup", null, { reply ->
-            val data = reply.optJSONObject("data")
-            if (data == null) {
-                restoring = false
-                backup(false)
-                return@request
-            }
-            app.toast(app.t("prRestoring"))
-            val known = app::songByPath
-            val favorites = data.optJSONArray("favorites") ?: JSONArray()
-            var favoritesBack = 0
-            val favoriteSongs = (0 until favorites.length()).mapNotNull { favorites.optJSONObject(it) }
-                .mapNotNull { AccountApi.wanted(it, known).found }
-            app.keep(favoriteSongs)
-            favoriteSongs.forEach { song ->
-                if (!app.store.isFavorite(song)) {
-                    app.store.toggleFavorite(song)
-                    favoritesBack++
-                }
-            }
-            if (app.recentYouTube.isEmpty()) {
-                val recent = data.optJSONArray("recent") ?: JSONArray()
-                app.restoreRecent((0 until recent.length()).mapNotNull { recent.optJSONObject(it) }
-                    .mapNotNull { AccountApi.wanted(it, known).found }.filter { it.youtube })
-            }
-            val lists = data.optJSONArray("playlists") ?: JSONArray()
-            val missing = mutableListOf<JSONObject>()
-            for (i in 0 until lists.length()) {
-                val playlist = lists.optJSONObject(i) ?: continue
-                val here = app.store.playlist(playlist.optString("id"))
-                    ?: app.store.playlists.firstOrNull { it.name.equals(playlist.optString("name"), ignoreCase = true) }
-                if (here == null) missing += playlist
-                else if (playlist.optBoolean("public") && !here.shown) app.store.setPlaylistShown(here.id, true)
-            }
-            scope.launch {
-                for (playlist in missing) {
-                    val songs = playlist.optJSONArray("songs") ?: JSONArray()
-                    val wanted = (0 until songs.length()).mapNotNull { songs.optJSONObject(it) }.map { AccountApi.wanted(it, known) }
-                    val found = if (wanted.all { it.found != null }) wanted.map { it.found } else withContext(Dispatchers.IO) {
-                        try {
-                            PlaylistImport.match(wanted, app.library.songs) { _, _ -> }
-                        } catch (e: Exception) {
-                            wanted.map { it.found }
-                        }
-                    }
-                    val songsBack = found.filterNotNull().distinctBy { it.path }
-                    app.keep(songsBack)
-                    app.store.restorePlaylist(playlist.optString("id").ifEmpty { java.util.UUID.randomUUID().toString() },
-                        playlist.optString("name"), songsBack.map { it.path }, playlist.optBoolean("public"))
-                }
-                restoring = false
-                app.toast(app.t("prRestored").format(missing.size, favoritesBack))
-                backup(false)
-            }
-        }, { restoring = false })
+        if (LibrarySync.mine(snapshot, handle) == null) snapshot = null
+        val names = app.store.playlists.map { it.name.lowercase() }.toSet()
+        val favoritesBefore = app.store.favorites
+        lastBackup = null
+        app.toast(app.t("prRestoring"))
+        backup(false) { ok ->
+            if (ok) app.toast(app.t("prRestored").format(app.store.playlists.count { it.name.lowercase() !in names },
+                app.store.favorites.count { it !in favoritesBefore }))
+        }
     }
 }
