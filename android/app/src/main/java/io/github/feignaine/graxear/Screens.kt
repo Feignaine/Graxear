@@ -1,6 +1,7 @@
 package io.github.feignaine.graxear
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -110,6 +111,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -182,6 +184,18 @@ fun GraxifyApp(state: AppState) {
             val playerOpen = state.stack.last() == Screen.Player
             val page = state.stack.last { it != Screen.Player }
             BackHandler(enabled = state.stack.size > 1) { state.back() }
+            // Back on the home page only hides the app, like other music players, so the lists
+            // keep where they were scrolled to when it comes back.
+            BackHandler(enabled = state.stack.size == 1) { (context as? Activity)?.moveTaskToBack(true) }
+            // Every page keeps its scroll position while another page is open on top of it.
+            val pages = rememberSaveableStateHolder()
+            val kept = remember { mutableSetOf<String>() }
+            kept += page.toString()
+            val stillOpen = state.stack.map { it.toString() }.toSet()
+            LaunchedEffect(stillOpen) {
+                // A page that was closed starts at the top again the next time it is opened.
+                kept.filter { it !in stillOpen }.forEach { pages.removeState(it); kept -= it }
+            }
             Box(Modifier.fillMaxSize()) {
                 Scaffold(
                     // Hidden from screen readers while the player covers it.
@@ -190,7 +204,7 @@ fun GraxifyApp(state: AppState) {
                     bottomBar = { if (state.player.current != null) MiniPlayer(state) },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
-                        when (page) {
+                        pages.SaveableStateProvider(page.toString()) { when (page) {
                             Screen.Home, Screen.Player -> HomeScreen(state)
                             Screen.Search -> SearchScreen(state)
                             Screen.Queue -> QueueScreen(state)
@@ -202,7 +216,7 @@ fun GraxifyApp(state: AppState) {
                             is Screen.AlbumPage -> AlbumScreen(state, page.albumId)
                             is Screen.ArtistPage -> ArtistScreen(state, page.name)
                             is Screen.PlaylistPage -> PlaylistScreen(state, page.id)
-                        }
+                        } }
                     }
                 }
                 // Closing slides the player down; opening another page from it just fades over.
@@ -243,6 +257,7 @@ fun PermissionScreen(asked: Boolean, onAllow: () -> Unit, onOnline: () -> Unit, 
 @Composable
 fun HomeScreen(state: AppState) {
     val scope = rememberCoroutineScope()
+    val tabStates = rememberSaveableStateHolder()
     Column(Modifier.fillMaxSize()) {
         TopBar("Graxify", state, back = false) {
             IconButton(onClick = { state.open(Screen.Search) }) { Icon(Icons.Filled.Search, contentDescription = tr("search")) }
@@ -262,7 +277,8 @@ fun HomeScreen(state: AppState) {
         }
         val library = state.library
         val collectionTab = state.homeTab < 3
-        when {
+        // Each tab keeps its own scroll position when switching tabs.
+        tabStates.SaveableStateProvider("tab" + state.homeTab) { when {
             state.homeTab == 4 -> YouTubeTab(state)
             state.homeTab == 5 -> RadioTab(state)
             state.homeTab == 6 -> JamTab(state)
@@ -300,7 +316,7 @@ fun HomeScreen(state: AppState) {
                 2 -> SongList(state, library.songsByTitle)
                 else -> PlaylistList(state)
             }
-        }
+        } }
     }
 }
 
