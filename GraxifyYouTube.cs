@@ -308,7 +308,7 @@ internal static class YouTubeMusic
 
     public static YouTubeSong Save(Track track)
     {
-        return new YouTubeSong { Id = track.IsAudius ? track.Path : IdOf(track), Title = track.Title, Artist = track.ArtistMissing ? "" : track.Artist,
+        return new YouTubeSong { Id = track.IsAudius || track.IsJamendo ? track.Path : IdOf(track), Title = track.Title, Artist = track.ArtistMissing ? "" : track.Artist,
             Album = track.AlbumMissing ? "" : track.Album, Year = track.Year, Seconds = track.DurationSeconds, Cover = track.CoverId };
     }
 
@@ -316,6 +316,8 @@ internal static class YouTubeMusic
     {
         if (song.Id.StartsWith(Track.AudiusPrefix, StringComparison.Ordinal))
             return Audius.Make(song.Id.Substring(Track.AudiusPrefix.Length), song.Title, song.Artist, song.Seconds, song.Cover);
+        if (song.Id.StartsWith(Track.JamendoPrefix, StringComparison.Ordinal))
+            return Jamendo.Make(song.Id.Substring(Track.JamendoPrefix.Length), song.Title, song.Artist, song.Album, song.Seconds, song.Cover);
         return Make(song.Id, song.Title, song.Artist, song.Album, song.Year, song.Seconds, song.Cover);
     }
 
@@ -628,7 +630,7 @@ internal sealed partial class PlayerWindow
     private void LoadYouTubeState()
     {
         autoplay = savedState.Autoplay ?? true;
-        onlineSource = savedState.OnlineSource == "audius" ? "audius" : "youtube";
+        onlineSource = savedState.OnlineSource == "audius" || savedState.OnlineSource == "jamendo" ? savedState.OnlineSource : "youtube";
         lyricsOnline = savedState.LyricsOnline ?? true;
         LoadJamState();
         LoadTrayState(savedState);
@@ -641,7 +643,7 @@ internal sealed partial class PlayerWindow
             foreach (string id in savedState.YouTubeRecent)
             {
                 Track track;
-                if (id != null && youTubeTracks.TryGetValue(id.StartsWith(Track.AudiusPrefix, StringComparison.Ordinal) ? id : Track.YouTubePrefix + id, out track) && !recentYouTube.Contains(track)) recentYouTube.Add(track);
+                if (id != null && youTubeTracks.TryGetValue(IsKeptPath(id) ? id : Track.YouTubePrefix + id, out track) && !recentYouTube.Contains(track)) recentYouTube.Add(track);
             }
         }
         youTubeTimer.Interval = TimeSpan.FromMilliseconds(500);
@@ -911,8 +913,8 @@ internal sealed partial class PlayerWindow
         youTubeList.ItemsSource = null;
         youTubeProblem = "loading";
         UpdateYouTubeNote();
-        bool audius = SearchesAudius;
-        RunInBackground(delegate { return audius ? Audius.Search(query) : YouTubeMusic.Search(query); },
+        string source = onlineSource;
+        RunInBackground(delegate { return source == "audius" ? Audius.Search(query) : source == "jamendo" ? Jamendo.Search(query) : YouTubeMusic.Search(query); },
             delegate(YouTubePage page)
             {
                 if (request != youTubeRequest) return;
@@ -985,7 +987,7 @@ internal sealed partial class PlayerWindow
             : youTubeItems.Count > 0 ? ""
             : T(searchBox.Text.Trim().Length == 0 && youTubeRadioSeed == null ? "ytNoRecent" : "noResultsTitle");
         youTubeRetryButton.Visibility = failed ? Visibility.Visible : Visibility.Collapsed;
-        if (IsYouTubeMode) librarySummary.Text = T(SearchesAudius ? "audiusCredit" : "ytCredit");
+        if (IsYouTubeMode) librarySummary.Text = T(onlineSource == "audius" ? "audiusCredit" : onlineSource == "jamendo" ? "jamendoCredit" : "ytCredit");
     }
 
     private void MarkPlayingYouTube()

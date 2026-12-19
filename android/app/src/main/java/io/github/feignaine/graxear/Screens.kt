@@ -893,7 +893,7 @@ fun PlayerScreen(state: AppState) {
                 }
                 if (song?.online == true) {
                     Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (song.audius) "▶ Audius" else "▶ YouTube Music", color = GxMuted, fontSize = 12.sp)
+                        Text(if (song.audius) "▶ Audius" else if (song.jamendo) "▶ Jamendo" else "▶ YouTube Music", color = GxMuted, fontSize = 12.sp)
                         Text(
                             "  ·  " + tr("songRadio"),
                             color = GxLimeText,
@@ -1471,7 +1471,7 @@ fun YouTubeTab(state: AppState) {
         item {
             // Where to search: YouTube Music, or Audius (free, full songs uploaded by the artists themselves).
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("youtube" to "YouTube Music", "audius" to "Audius").forEach { (key, name) ->
+                listOf("youtube" to "YouTube Music", "audius" to "Audius", "jamendo" to "Jamendo").forEach { (key, name) ->
                     FilterChip(
                         selected = state.onlineSource == key,
                         onClick = { state.changeOnlineSource(key) },
@@ -1515,6 +1515,6 @@ fun YouTubeTab(state: AppState) {
                 }
             }
         }
-        item { Hint(tr(if (state.onlineSource == "audius") "audiusCredit" else "ytCredit")) }
+        item { Hint(tr(when (state.onlineSource) { "audius" -> "audiusCredit"; "jamendo" -> "jamendoCredit"; else -> "ytCredit" })) }
     }
 }

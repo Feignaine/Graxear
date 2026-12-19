@@ -80,6 +80,7 @@ object AccountApi {
         val path = song.optString("path")
         val found = path.takeIf { it.isNotEmpty() }?.let(known)
             ?: path.takeIf { it.startsWith(AudiusPrefix) }?.let { Audius.song(it.removePrefix(AudiusPrefix), title, artist, (seconds * 1000).toLong(), null) }
+            ?: path.takeIf { it.startsWith(JamendoPrefix) }?.let { Jamendo.song(it.removePrefix(JamendoPrefix), title, artist, song.optString("album"), (seconds * 1000).toLong(), null) }
             ?: id?.let { YouTube.song(it, title, artist, (seconds * 1000).toLong(), "https://i.ytimg.com/vi/$it/hqdefault.jpg") }
         return WantedSong(title, artist, seconds, found)
     }

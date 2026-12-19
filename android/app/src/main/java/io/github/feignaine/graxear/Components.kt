@@ -183,7 +183,7 @@ fun SongRow(
         if (song.online) {
             Icon(
                 Icons.Filled.Public,
-                contentDescription = if (song.audius) "Audius" else "YouTube Music",
+                contentDescription = if (song.audius) "Audius" else if (song.jamendo) "Jamendo" else "YouTube Music",
                 tint = GxMuted,
                 modifier = Modifier.padding(start = 8.dp).size(14.dp),
             )

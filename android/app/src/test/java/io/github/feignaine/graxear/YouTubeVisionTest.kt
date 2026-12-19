@@ -40,3 +40,20 @@ class AudiusLiveTest {
         println("Audius: " + song.title + " by " + song.artist + ", stream OK")
     }
 }
+
+/** Against the real Jamendo API: set GRAXIFY_LIVE_YOUTUBE=1 too. */
+class JamendoLiveTest {
+    @Test
+    fun searchAndStream() {
+        org.junit.Assume.assumeTrue(System.getenv("GRAXIFY_LIVE_YOUTUBE") != null)
+        val songs = Jamendo.search("lofi")
+        assertTrue(songs.size >= 5)
+        val song = songs.first()
+        assertTrue(song.jamendo && song.title.isNotEmpty() && song.durationMs > 0)
+        val connection = URL(Jamendo.streamUrl(song.path.removePrefix(JamendoPrefix))).openConnection() as HttpURLConnection
+        connection.setRequestProperty("Range", "bytes=0-4095")
+        assertTrue(connection.responseCode in listOf(200, 206))
+        assertEquals(4096, connection.inputStream.use { it.readBytes() }.size)
+        println("Jamendo: " + song.title + " by " + song.artist + ", stream OK")
+    }
+}

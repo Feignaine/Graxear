@@ -294,7 +294,7 @@ object YouTube {
         val array = JSONArray()
         songs.forEach { s ->
             array.put(
-                JSONObject().put("id", idOf(s) ?: s.path).put("path", s.path).put("title", s.title).put("artist", s.artist)
+                JSONObject().put("id", idOf(s) ?: s.path).put("path", s.path).put("title", s.title).put("album", s.album).put("artist", s.artist)
                     .put("duration", s.durationMs).put("cover", s.coverId ?: "")
             )
         }
@@ -310,6 +310,10 @@ object YouTube {
             if (path.startsWith(AudiusPrefix)) {
                 return@mapNotNull Audius.song(path.removePrefix(AudiusPrefix), o.optString("title"), o.optString("artist"),
                     o.optLong("duration"), o.optString("cover").ifEmpty { null })
+            }
+            if (path.startsWith(JamendoPrefix)) {
+                return@mapNotNull Jamendo.song(path.removePrefix(JamendoPrefix), o.optString("title"), o.optString("artist"),
+                    o.optString("album"), o.optLong("duration"), o.optString("cover").ifEmpty { null })
             }
             song(id, o.optString("title"), o.optString("artist"), o.optLong("duration"), o.optString("cover").ifEmpty { null })
         }

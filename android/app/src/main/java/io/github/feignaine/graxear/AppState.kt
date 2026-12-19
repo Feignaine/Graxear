@@ -111,7 +111,7 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         private set
     var ytQuery by mutableStateOf("")
     /** Where the Online tab searches: YouTube Music, or Audius (free songs uploaded by the artists themselves). */
-    var onlineSource by mutableStateOf(if (store.prefs.getString("onlineSource", "youtube") == "audius") "audius" else "youtube")
+    var onlineSource by mutableStateOf(store.prefs.getString("onlineSource", "youtube").takeIf { it == "audius" || it == "jamendo" } ?: "youtube")
         private set
 
     fun changeOnlineSource(source: String) {
@@ -461,6 +461,10 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         // A YouTube song still in the player's queue from before the app was closed.
         val uri = item.requestMetadata.mediaUri ?: item.localConfiguration?.uri
         val meta = item.mediaMetadata
+        Jamendo.idOfStream(uri)?.let { jamendoId ->
+            return Jamendo.song(jamendoId, (meta.title ?: "").toString(), (meta.artist ?: "").toString(),
+                (meta.albumTitle ?: "").toString(), meta.durationMs ?: 0L, meta.artworkUri?.toString()).also { seenYouTube[id] = it }
+        }
         Audius.idOfStream(uri)?.let { audiusId ->
             return Audius.song(audiusId, (meta.title ?: "").toString(), (meta.artist ?: "").toString(),
                 meta.durationMs ?: 0L, meta.artworkUri?.toString()).also { seenYouTube[id] = it }
@@ -478,7 +482,7 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
     /** Favorite songs: from the library and from YouTube. */
     fun favoriteSongs(): List<Song> {
         val favorites = store.favorites
-        val youtube = favorites.filter { it.startsWith(YouTubePrefix) || it.startsWith(AudiusPrefix) }.mapNotNull { keptYouTube[it] }
+        val youtube = favorites.filter { it.startsWith(YouTubePrefix) || it.startsWith(AudiusPrefix) || it.startsWith(JamendoPrefix) }.mapNotNull { keptYouTube[it] }
         return (library.songsByTitle.filter { it.path in favorites } + youtube)
             .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, Song::title))
     }
@@ -628,7 +632,11 @@ class AppState(val context: Context, private val scope: CoroutineScope) {
         ytJob = scope.launch {
             try {
                 val results = withContext(Dispatchers.IO) {
-                    if (onlineSource == "audius") YouTubeResults(Audius.search(query), null, null) else YouTube.search(query)
+                    when (onlineSource) {
+                        "audius" -> YouTubeResults(Audius.search(query), null, null)
+                        "jamendo" -> YouTubeResults(Jamendo.search(query), null, null)
+                        else -> YouTube.search(query)
+                    }
                 }
                 seen(results.songs)
                 ytResults = results

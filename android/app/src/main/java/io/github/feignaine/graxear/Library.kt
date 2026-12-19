@@ -43,8 +43,11 @@ data class Song(
     /** True for a song streamed from Audius. */
     val audius: Boolean get() = path.startsWith(AudiusPrefix)
 
-    /** True for a song from an online catalog (YouTube Music or Audius), kept by the app rather than scanned. */
-    val online: Boolean get() = youtube || audius
+    /** True for a song streamed from Jamendo. */
+    val jamendo: Boolean get() = path.startsWith(JamendoPrefix)
+
+    /** True for a song from an online catalog (YouTube Music, Audius, Jamendo), kept by the app rather than scanned. */
+    val online: Boolean get() = youtube || audius || jamendo
 
     /** True for a file on this phone. */
     val local: Boolean get() = !remote && !online
@@ -57,6 +60,8 @@ data class Song(
             Uri.fromParts(YouTubeScheme, path.removePrefix(YouTubePrefix), null)
         } else if (audius) {
             Uri.parse(Audius.streamUrl(path.removePrefix(AudiusPrefix)))
+        } else if (jamendo) {
+            Uri.parse(Jamendo.streamUrl(path.removePrefix(JamendoPrefix)))
         } else if (remote) {
             Uri.parse(ServerLinks.config?.streamUrl(path.removePrefix(RemotePrefix), ServerLinks.maxBitRate) ?: "about:blank")
         } else {

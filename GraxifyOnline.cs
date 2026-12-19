@@ -311,7 +311,7 @@ internal static class OnlineArt
         if (track.IsRadio) return ReadLogo(track.LogoUrl);
         if (String.IsNullOrEmpty(track.CoverId)) return null;
         ServerConfig config = ServerConfig.Current;
-        if (track.IsYouTube || track.IsAudius) config = null;
+        if (track.IsYouTube || track.IsAudius || track.IsJamendo) config = null;
         else if (config == null) return null;
         string name;
         using (MD5 md5 = MD5.Create())
@@ -960,7 +960,8 @@ internal static class OnlineAudio
         // Saved for offline listening: plays from this PC, with or without internet.
         if (OfflineStore.Has(track.Path)) return OfflineStore.Open(segment);
         if (track.IsYouTube) return OpenYouTube(segment);
-        if (track.IsAudius) return OpenAudius(segment);
+        if (track.IsAudius) return OpenMp3(segment, Audius.StreamUrl(Audius.IdOf(track)));
+        if (track.IsJamendo) return OpenMp3(segment, Jamendo.StreamUrl(Jamendo.IdOf(track)));
         ServerConfig config = ServerConfig.Current;
         if (config == null) throw new InvalidOperationException("No music server is connected.");
         // The original file whenever Windows can play it; other formats are converted by the server.
@@ -994,10 +995,10 @@ internal static class OnlineAudio
         }
     }
 
-    // An Audius song: MP3 from the link Audius gives for streaming (it forwards to one of its servers).
-    private static TrackSegment OpenAudius(TrackSegment segment)
+    // An Audius or Jamendo song: MP3 from the link the service gives for streaming.
+    private static TrackSegment OpenMp3(TrackSegment segment, string url)
     {
-        StreamDownload download = new StreamDownload(Audius.StreamUrl(Audius.IdOf(segment.Track)));
+        StreamDownload download = new StreamDownload(url);
         try
         {
             MediaFoundationReader.MediaFoundationReaderSettings settings = new MediaFoundationReader.MediaFoundationReaderSettings();
@@ -1955,6 +1956,8 @@ internal static class OnlineTexts
         { "ytCredit", "Streaming from YouTube Music. Nothing is downloaded." },
         { "audiusCredit", "Songs from Audius, where artists share their music for free." },
         { "audiusTip", "Audius: free, full songs uploaded by the artists themselves" },
+        { "jamendoCredit", "Songs from Jamendo, free to listen under Creative Commons licences." },
+        { "jamendoTip", "Jamendo: free songs under Creative Commons licences" },
         { "ytSongRadio", "Song radio" }, { "ytRadioOf", "Song radio · {0}" }, { "ytRadioLoading", "Finding similar songs…" },
         { "ytRadioEmpty", "No similar songs found." }, { "ytCloseRadio", "Close radio" },
         { "ytFavorite", "Add to favorites" }, { "ytUnfavorite", "Remove from favorites" },
@@ -2002,6 +2005,8 @@ internal static class OnlineTexts
         { "ytCredit", "Streaming dari YouTube Music. Tidak ada yang diunduh." },
         { "audiusCredit", "Lagu dari Audius, tempat artis membagikan musiknya gratis." },
         { "audiusTip", "Audius: lagu penuh gratis yang diunggah sendiri oleh artisnya" },
+        { "jamendoCredit", "Lagu dari Jamendo, gratis didengar dengan lisensi Creative Commons." },
+        { "jamendoTip", "Jamendo: lagu gratis dengan lisensi Creative Commons" },
         { "ytSongRadio", "Radio lagu" }, { "ytRadioOf", "Radio lagu · {0}" }, { "ytRadioLoading", "Mencari lagu yang mirip…" },
         { "ytRadioEmpty", "Tidak ada lagu mirip yang ditemukan." }, { "ytCloseRadio", "Tutup radio" },
         { "ytFavorite", "Tambah ke favorit" }, { "ytUnfavorite", "Hapus dari favorit" },
