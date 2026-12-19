@@ -1,4 +1,4 @@
-// Synced lyrics: an .lrc file next to the song, lyrics inside a FLAC file, or lrclib.net (a free, open lyrics database).
+﻿// Synced lyrics: an .lrc file next to the song, lyrics inside a FLAC file, or lrclib.net (a free, open lyrics database).
 // The current line is lit and kept in the middle while the song plays; clicking a line jumps there.
 using System;
 using System.Collections.Generic;
@@ -15,6 +15,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 internal sealed class LyricLine
@@ -413,12 +414,20 @@ internal sealed partial class PlayerWindow
 
     private bool IsLyricsOpen { get { return lyricsLayer != null && lyricsLayer.Visibility == Visibility.Visible; } }
 
-    // Covers the library column; the sidebar, the now-playing panel and the transport stay as they are.
+    private Image fullCoverImage;
+    private TextBlock fullCoverNote, fullAlbum, fullTech;
+    private Border fullBadgeHost;
+    private Button fullFavoriteButton, fullShareButton;
+    private ColumnDefinition fullSideColumn;
+
+    // The player: covers the whole window above the transport bar, with the cover and song on the left and
+    // the synced lyrics on the right (only the lyrics when the window is narrow).
     private void BuildLyricsLayer(Grid root)
     {
         lyricsLayer = new Grid { Visibility = Visibility.Collapsed, Background = MakeBrush("#131118"), ClipToBounds = true };
         Grid.SetRow(lyricsLayer, 0);
-        Grid.SetColumn(lyricsLayer, 1);
+        Grid.SetColumn(lyricsLayer, 0);
+        Grid.SetColumnSpan(lyricsLayer, 3);
         root.Children.Add(lyricsLayer);
 
         lyricsBackdrop = new Image { Stretch = Stretch.UniformToFill, Opacity = 0.28, Effect = new BlurEffect { Radius = 70, KernelType = KernelType.Gaussian } };
@@ -426,11 +435,23 @@ internal sealed partial class PlayerWindow
         lyricsLayer.Children.Add(lyricsBackdrop);
         lyricsLayer.Children.Add(new Border { Background = new LinearGradientBrush(Color.FromArgb(0x60, 0x11, 0x0E, 0x1B), Color.FromArgb(0xE8, 0x11, 0x0E, 0x1B), 90) });
 
+        Grid split = new Grid();
+        fullSideColumn = new ColumnDefinition { Width = new GridLength(440) };
+        split.ColumnDefinitions.Add(fullSideColumn);
+        split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        lyricsLayer.Children.Add(split);
+        split.Children.Add(BuildPlayerSide());
+        lyricsLayer.SizeChanged += delegate
+        {
+            fullSideColumn.Width = new GridLength(lyricsLayer.ActualWidth < 900 ? 0 : lyricsLayer.ActualWidth > 1500 ? 520 : 440);
+        };
+
         Grid layout = new Grid { Margin = new Thickness(34, 24, 34, 12) };
+        Grid.SetColumn(layout, 1);
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        lyricsLayer.Children.Add(layout);
+        split.Children.Add(layout);
 
         Grid header = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -440,14 +461,6 @@ internal sealed partial class PlayerWindow
         TextBlock heading = MakeText(TL("lyricsHeading"), 10, "#9A8CD8", FontWeights.Bold);
         heading.Tag = "lyricsHeading";
         names.Children.Add(heading);
-        lyricsTitle = MakeText("", 20, "#F2F1F3", FontWeights.SemiBold);
-        lyricsTitle.Margin = new Thickness(0, 6, 0, 0);
-        lyricsTitle.TextTrimming = TextTrimming.CharacterEllipsis;
-        names.Children.Add(lyricsTitle);
-        lyricsArtist = MakeText("", 12, "#A6A4AD", null);
-        lyricsArtist.Margin = new Thickness(0, 3, 0, 0);
-        lyricsArtist.TextTrimming = TextTrimming.CharacterEllipsis;
-        names.Children.Add(lyricsArtist);
         header.Children.Add(names);
         Button close = MakeButton(TL("lyricsClose"), "Transparent", "#B0ADB9", new Thickness(12, 6, 12, 6));
         close.FontSize = 15;
@@ -505,6 +518,98 @@ internal sealed partial class PlayerWindow
         lyricsTimer.Tick += delegate { TickLyrics(); };
     }
 
+    private FrameworkElement BuildPlayerSide()
+    {
+        StackPanel side = new StackPanel { Margin = new Thickness(48, 40, 16, 20), VerticalAlignment = VerticalAlignment.Center };
+        Grid art = new Grid { MaxWidth = 380, MaxHeight = 380, HorizontalAlignment = HorizontalAlignment.Left };
+        Border frame = new Border
+        {
+            CornerRadius = new CornerRadius(14),
+            Background = new LinearGradientBrush((Color)ColorConverter.ConvertFromString("#2A3050"), (Color)ColorConverter.ConvertFromString("#37304D"), 35),
+            Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 10, Opacity = 0.55, Color = Colors.Black }
+        };
+        art.Children.Add(frame);
+        fullCoverNote = MakeText("♫", 64, "#EBE8FA", null);
+        fullCoverNote.HorizontalAlignment = HorizontalAlignment.Center;
+        fullCoverNote.VerticalAlignment = VerticalAlignment.Center;
+        art.Children.Add(fullCoverNote);
+        fullCoverImage = new Image { Stretch = Stretch.UniformToFill };
+        RenderOptions.SetBitmapScalingMode(fullCoverImage, BitmapScalingMode.HighQuality);
+        art.Children.Add(fullCoverImage);
+        // Square, as wide as the column allows.
+        art.SizeChanged += delegate
+        {
+            fullCoverImage.Clip = new RectangleGeometry(new Rect(0, 0, art.ActualWidth, art.ActualHeight), 14, 14);
+        };
+        side.SizeChanged += delegate
+        {
+            double size = Math.Max(160, Math.Min(380, Math.Min(side.ActualWidth, lyricsLayer.ActualHeight - 250)));
+            art.Width = size;
+            art.Height = size;
+        };
+        side.Children.Add(art);
+
+        lyricsTitle = MakeText("", 26, "#F5F4FB", FontWeights.Bold);
+        lyricsTitle.Margin = new Thickness(0, 26, 0, 0);
+        lyricsTitle.TextWrapping = TextWrapping.Wrap;
+        lyricsTitle.MaxHeight = 72;
+        side.Children.Add(lyricsTitle);
+        lyricsArtist = MakeText("", 15, "#C8C3DA", null);
+        lyricsArtist.Margin = new Thickness(0, 6, 0, 0);
+        lyricsArtist.TextTrimming = TextTrimming.CharacterEllipsis;
+        side.Children.Add(lyricsArtist);
+        fullAlbum = MakeText("", 12, "#8F8B9E", null);
+        fullAlbum.Margin = new Thickness(0, 4, 0, 0);
+        fullAlbum.TextTrimming = TextTrimming.CharacterEllipsis;
+        side.Children.Add(fullAlbum);
+
+        StackPanel quality = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
+        fullBadgeHost = new Border { Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        quality.Children.Add(fullBadgeHost);
+        fullTech = MakeText("", 11, "#A29EB6", null);
+        fullTech.VerticalAlignment = VerticalAlignment.Center;
+        fullTech.TextTrimming = TextTrimming.CharacterEllipsis;
+        quality.Children.Add(fullTech);
+        side.Children.Add(quality);
+
+        StackPanel actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 18, 0, 0) };
+        fullFavoriteButton = MakeButton("", "#22FFFFFF", "#E9E9EC", new Thickness(14, 7, 14, 7));
+        fullFavoriteButton.Click += delegate(object sender, RoutedEventArgs args) { ToggleFavorite(sender, args); UpdateFullPlayer(); };
+        fullShareButton = MakeButton("", "#22FFFFFF", "#E9E9EC", new Thickness(14, 7, 14, 7));
+        fullShareButton.Margin = new Thickness(8, 0, 0, 0);
+        fullShareButton.Click += delegate { ShareNowPlaying(); };
+        actions.Children.Add(fullFavoriteButton);
+        actions.Children.Add(fullShareButton);
+        side.Children.Add(actions);
+        return side;
+    }
+
+    // Keeps the player's left side in step with the song (called with the now-playing panel).
+    private void UpdateFullPlayer()
+    {
+        if (fullFavoriteButton == null) return;
+        Track track = currentTrack;
+        lyricsTitle.Text = track == null ? T("nothingPlaying") : track.Title;
+        lyricsArtist.Text = track == null ? "" : track.Artist;
+        fullAlbum.Text = track == null ? "" : track.Year > 0 ? track.Album + " (" + track.Year + ")" : track.Album;
+        fullTech.Text = track == null ? "" : DescribeFormat(track);
+        fullBadgeHost.Child = QualityBadge(track, 10);
+        fullBadgeHost.Visibility = fullBadgeHost.Child == null ? Visibility.Collapsed : Visibility.Visible;
+        bool favorite = track != null && favorites.Contains(track.Path);
+        fullFavoriteButton.Content = T(favorite ? "inFavorites" : "addFavorite");
+        fullFavoriteButton.Visibility = track == null || track.IsRadio ? Visibility.Collapsed : Visibility.Visible;
+        fullShareButton.Content = "↗  " + TH("share");
+        fullShareButton.ToolTip = TH("shareTip");
+        fullShareButton.Visibility = track == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ShowFullCover(BitmapSource image)
+    {
+        if (fullCoverImage == null) return;
+        fullCoverImage.Source = image;
+        fullCoverNote.Visibility = image == null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private Button LyricsTool(string key, Action click)
     {
         Button button = MakeButton(TL(key), "#22FFFFFF", "#CAC9D1", new Thickness(10, 5, 10, 5));
@@ -529,7 +634,9 @@ internal sealed partial class PlayerWindow
         }
         else
         {
+            if (IsRecapOpen) HideRecap();
             lyricsLayer.Visibility = Visibility.Visible;
+            UpdateFullPlayer();
             if (lyricsTrack != currentTrack || lyrics == null) LoadLyrics(false);
             else ShowLyrics(lyrics);
             lyricsTimer.Start();

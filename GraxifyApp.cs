@@ -3536,7 +3536,9 @@ internal sealed partial class PlayerWindow : Window
     private List<Track> playbackList = new List<Track>();
     private PlayerState savedState;
     private string language = "id";
-    private string libraryMode = "Library";
+    private string libraryMode = "Home";
+    private Border nowBadgeHost;
+    private Button shareButton;
     private string statusKey = "ready";
     private string statusDetail = "";
     private string selectedArtist;
@@ -3738,6 +3740,7 @@ internal sealed partial class PlayerWindow : Window
         {
             if (HideInsteadOfClosing(closing)) return;
             DisposeTray();
+            FlushListening();
             saveTimer.Stop();
             if (jam != null) jam.Close();
             SaveState();
@@ -4034,6 +4037,7 @@ internal sealed partial class PlayerWindow : Window
         BuildTransport(root);
         BuildEqualizerPanel(root);
         BuildSettingsLayer(root);
+        BuildRecapLayer(root);
         BuildServerLayer(root);
         BuildDialogLayer(root);
     }
@@ -4101,8 +4105,9 @@ internal sealed partial class PlayerWindow : Window
         brand.Children.Add(brandText);
         top.Children.Add(brandRow);
 
+        top.Children.Add(MakeHomeButton());
         sidebarHeading = MakeText("", 10, "#76737F", FontWeights.Bold);
-        sidebarHeading.Margin = new Thickness(4, 0, 0, 10);
+        sidebarHeading.Margin = new Thickness(4, 14, 0, 10);
         top.Children.Add(sidebarHeading);
         libraryButton = MakeButton("", "#26223A", "#D4CCF5", new Thickness(12, 9, 12, 9));
         libraryButton.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -4343,6 +4348,7 @@ internal sealed partial class PlayerWindow : Window
         BuildYouTubePanel(main);
         BuildJamPanel(main);
         BuildAccountPanel(main);
+        BuildHomePanel(main);
 
         artistPanel = new Border { Background = PanelBrush, CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 10, 2, 4) };
         DockPanel artistDock = new DockPanel();
@@ -4919,6 +4925,8 @@ internal sealed partial class PlayerWindow : Window
         stack.Children.Add(nowAlbum);
 
         StackPanel techPanel = new StackPanel { Margin = new Thickness(0, 14, 0, 0) };
+        nowBadgeHost = new Border { Margin = new Thickness(0, 0, 0, 8) };
+        techPanel.Children.Add(nowBadgeHost);
         techText = MakeText("", 10.5, "#AFA2EC", FontWeights.SemiBold);
         techText.TextWrapping = TextWrapping.Wrap;
         techPanel.Children.Add(techText);
@@ -4936,6 +4944,11 @@ internal sealed partial class PlayerWindow : Window
         favoriteButton.Margin = new Thickness(0, 10, 0, 0);
         favoriteButton.Click += ToggleFavorite;
         stack.Children.Add(favoriteButton);
+        shareButton = MakeButton("", "Transparent", "#B0ADB9", new Thickness(0, 6, 0, 6));
+        shareButton.HorizontalContentAlignment = HorizontalAlignment.Left;
+        shareButton.Visibility = Visibility.Collapsed;
+        shareButton.Click += delegate { ShareNowPlaying(); };
+        stack.Children.Add(shareButton);
 
         stack.Children.Add(new Border { Height = 1, Background = MakeBrush("#2B2837"), Margin = new Thickness(0, 10, 0, 14) });
         upNextHeading = MakeText("", 10, "#85838E", FontWeights.Bold);
@@ -5031,6 +5044,9 @@ internal sealed partial class PlayerWindow : Window
         RenderOptions.SetBitmapScalingMode(miniCover, BitmapScalingMode.HighQuality);
         smallGrid.Children.Add(miniCover);
         smallArt.Child = smallGrid;
+        smallArt.Cursor = Cursors.Hand;
+        smallArt.MouseLeftButtonUp += delegate { if (!IsLyricsOpen) ToggleLyrics(); };
+        smallArt.MouseEnter += delegate { smallArt.ToolTip = TH("openPlayer"); };
         trackInfo.Children.Add(smallArt);
         StackPanel miniStack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         miniTitle = MakeText("", 12, "#E7E6EA", FontWeights.SemiBold);
@@ -6929,6 +6945,7 @@ internal sealed partial class PlayerWindow : Window
         UpdateJamPage();
         UpdateOfflinePage();
         UpdateAccountPage();
+        UpdateHomePage();
     }
 
     private void UpdateSettingButtons()
@@ -7273,7 +7290,7 @@ internal sealed partial class PlayerWindow : Window
     {
         bool wasPlaylist = IsPlaylistMode();
         bool toPlaylist = mode == "Playlist" && playlist != null;
-        bool switchesSearch = IsRadioMode != (mode == "Radio") || IsYouTubeMode != (mode == "YouTube") || IsJamMode != (mode == "Jam") || IsAccountMode != (mode == "Account");
+        bool switchesSearch = IsRadioMode != (mode == "Radio") || IsYouTubeMode != (mode == "YouTube") || IsJamMode != (mode == "Jam") || IsAccountMode != (mode == "Account") || (mode == "Home" && !IsHomeMode);
         if (toPlaylist)
         {
             if (!wasPlaylist)
@@ -7335,6 +7352,12 @@ internal sealed partial class PlayerWindow : Window
         if (IsAccountMode)
         {
             RefreshAccountSearch();
+            UpdateNowPlaying();
+            return;
+        }
+        if (IsHomeMode)
+        {
+            RenderHome();
             UpdateNowPlaying();
             return;
         }
@@ -7627,6 +7650,7 @@ internal sealed partial class PlayerWindow : Window
     private void ThumbLoaded(string key, ImageSource image)
     {
         thumbCache[key] = image;
+        HomeThumbLoaded(key, image);
         AlbumItem album;
         if (albumItems.TryGetValue(key, out album)) album.Cover = image;
         foreach (ArtistItem artist in artistItems)
@@ -7731,8 +7755,11 @@ internal sealed partial class PlayerWindow : Window
             miniArtist.Text = T("miniReady");
             favoriteButton.Content = T("addFavorite");
             favoriteButton.Visibility = Visibility.Collapsed;
+            nowBadgeHost.Child = null;
+            shareButton.Visibility = Visibility.Collapsed;
             UpdateQueueText();
             ShowUpNext();
+            UpdateFullPlayer();
             return;
         }
 
@@ -7755,8 +7782,13 @@ internal sealed partial class PlayerWindow : Window
         if (replayGainMode == "off") gainText.Text = T("gainDisabled");
         else if (Double.IsNaN(appliedDb)) gainText.Text = T("gainNone");
         else gainText.Text = String.Format(T("gainApplied"), appliedDb.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture));
+        nowBadgeHost.Child = QualityBadge(currentTrack, 9);
+        shareButton.Visibility = Visibility.Visible;
+        shareButton.Content = "↗   " + TH("share");
+        shareButton.ToolTip = TH("shareTip");
         UpdateQueueText();
         ShowUpNext();
+        UpdateFullPlayer();
     }
 
     private static string DescribeFormat(Track track)
@@ -7857,6 +7889,7 @@ internal sealed partial class PlayerWindow : Window
         miniCover.Visibility = hasImage;
         coverPlaceholder.Visibility = image == null ? Visibility.Visible : Visibility.Collapsed;
         miniPlaceholder.Visibility = image == null ? Visibility.Visible : Visibility.Collapsed;
+        ShowFullCover(image);
     }
 
     // ───── Settings ─────
@@ -8490,6 +8523,7 @@ internal sealed partial class PlayerWindow : Window
     private void UpdatePlaybackProgress(object sender, EventArgs args)
     {
         SyncDiscord();
+        TickListening();
         bool radio = currentTrack != null && currentTrack.IsRadio;
         if (seekSlider.IsEnabled == radio) seekSlider.IsEnabled = !radio;
         if (radio)
