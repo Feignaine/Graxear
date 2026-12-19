@@ -659,6 +659,7 @@ internal sealed partial class PlayerWindow
         SaveAccountState(state);
         HashSet<string> used = new HashSet<string>(favorites.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (PlaylistData playlist in playlists) used.UnionWith(playlist.Paths.Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
+        used.UnionWith(OfflineStore.Saved().Where(path => path.StartsWith(Track.YouTubePrefix, StringComparison.Ordinal)));
         foreach (Track track in recentYouTube)
         {
             used.Add(track.Path);

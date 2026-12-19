@@ -952,6 +952,8 @@ internal static class OnlineAudio
             segment.Samples = radio.ToSampleProvider();
             return segment;
         }
+        // Saved for offline listening: plays from this PC, with or without internet.
+        if (OfflineStore.Has(track.Path)) return OfflineStore.Open(segment);
         if (track.IsYouTube) return OpenYouTube(segment);
         ServerConfig config = ServerConfig.Current;
         if (config == null) throw new InvalidOperationException("No music server is connected.");

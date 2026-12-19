@@ -275,7 +275,7 @@ internal sealed class Track : INotifyPropertyChanged
 
     public string FormatShort
     {
-        get { return (IsServer ? "☁ " : IsYouTube ? "▶ " : "") + FormatText; }
+        get { return (OfflineStore.Has(Path) ? "⤓ " : "") + (IsServer ? "☁ " : IsYouTube ? "▶ " : "") + FormatText; }
     }
 
     private string FormatText
@@ -1465,6 +1465,7 @@ internal sealed class TrackSegment : IDisposable
     public bool HasRead;
     public TimeSpan? PendingStart;
     public StreamDownload Download;
+    public Stream Saved; // a song saved for offline listening
 
     // Media Foundation ignores a seek made before the first read, so the seek is applied after one small read.
     public int Read(float[] buffer, int offset, int count)
@@ -1501,6 +1502,7 @@ internal sealed class TrackSegment : IDisposable
             catch { }
         }
         if (Download != null) Download.Dispose();
+        if (Saved != null) Saved.Dispose();
     }
 }
 
@@ -3302,6 +3304,9 @@ internal sealed partial class PlayerWindow : Window
     private Grid libraryContent;
     private Border viewSwitch;
     private StackPanel playlistActions;
+    private StackPanel offlineActions;
+    private Button playlistDownloadButton;
+    private Button offlineRemoveAllButton;
     private Button playlistPlayButton;
     private Button playlistShuffleButton;
     private Button playlistRenameButton;
@@ -3472,6 +3477,8 @@ internal sealed partial class PlayerWindow : Window
     {
         dataFile = System.IO.Path.Combine(dataDirectory, "library.json");
         CoverUploader.CacheFile = System.IO.Path.Combine(dataDirectory, "cover-links.json");
+        try { OfflineStore.Init(dataDirectory); }
+        catch { }
         MigrateOldSettings();
         savedState = LoadState();
         language = savedState.Language == "en" ? "en" : "id";
@@ -3812,6 +3819,7 @@ internal sealed partial class PlayerWindow : Window
             SaveState();
         };
         top.Children.Add(favoritesButton);
+        top.Children.Add(MakeOfflineButton());
         radioButton = MakeButton("", "Transparent", "#DDE1E3", new Thickness(12, 9, 12, 9));
         radioButton.HorizontalContentAlignment = HorizontalAlignment.Left;
         radioButton.Click += delegate { SetLibraryMode("Radio"); };
@@ -3960,12 +3968,19 @@ internal sealed partial class PlayerWindow : Window
         playlistExportButton.Click += delegate { if (currentPlaylist != null) ExportPlaylist(currentPlaylist); };
         playlistDeleteButton = MakeButton("", "#202428", "#F0A3A3", new Thickness(14, 7, 14, 7));
         playlistDeleteButton.Click += delegate { if (currentPlaylist != null) DeletePlaylist(currentPlaylist); };
-        foreach (Button action in new[] { playlistPlayButton, playlistShuffleButton, playlistRenameButton, playlistExportButton, playlistDeleteButton })
+        playlistDownloadButton = MakeButton("", "#202428", "#DDE1E3", new Thickness(14, 7, 14, 7));
+        playlistDownloadButton.Click += delegate { if (currentPlaylist != null) SaveOffline(ResolvePlaylist(currentPlaylist)); };
+        foreach (Button action in new[] { playlistPlayButton, playlistShuffleButton, playlistDownloadButton, playlistRenameButton, playlistExportButton, playlistDeleteButton })
         {
             action.Margin = new Thickness(0, 0, 8, 0);
             playlistActions.Children.Add(action);
         }
         titleStack.Children.Add(playlistActions);
+        offlineActions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+        offlineRemoveAllButton = MakeButton("", "#202428", "#F0A3A3", new Thickness(14, 7, 14, 7));
+        offlineRemoveAllButton.Click += delegate { RemoveAllOffline(); };
+        offlineActions.Children.Add(offlineRemoveAllButton);
+        titleStack.Children.Add(offlineActions);
         header.Children.Add(titleStack);
 
         StackPanel headerActions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 0, 0, 0) };
@@ -4431,6 +4446,7 @@ internal sealed partial class PlayerWindow : Window
         menu.Items.Add(menuRemoveFromPlaylist);
         menu.Items.Add(new Separator());
         menu.Items.Add(menuFavorite);
+        SetupOfflineMenu(menu);
         menu.Items.Add(menuOpenFolder);
         trackGrid.ContextMenu = menu;
         trackGrid.ContextMenuOpening += delegate(object sender, ContextMenuEventArgs args)
@@ -5711,6 +5727,8 @@ internal sealed partial class PlayerWindow : Window
         play.Click += delegate { PlayPlaylist(playlist, false); };
         MenuItem shuffled = new MenuItem { Header = T("menuShufflePlaylist") };
         shuffled.Click += delegate { PlayPlaylist(playlist, true); };
+        MenuItem download = new MenuItem { Header = TO("offMenuSavePlaylist") };
+        download.Click += delegate { SaveOffline(ResolvePlaylist(playlist)); };
         MenuItem rename = new MenuItem { Header = T("menuRenamePlaylist") };
         rename.Click += delegate { RenamePlaylist(playlist); };
         MenuItem export = new MenuItem { Header = T("menuExportPlaylist") };
@@ -5719,6 +5737,7 @@ internal sealed partial class PlayerWindow : Window
         delete.Click += delegate { DeletePlaylist(playlist); };
         menu.Items.Add(play);
         menu.Items.Add(shuffled);
+        menu.Items.Add(download);
         menu.Items.Add(new Separator());
         menu.Items.Add(rename);
         menu.Items.Add(export);
@@ -6575,9 +6594,12 @@ internal sealed partial class PlayerWindow : Window
     private void ApplyPageLanguage()
     {
         bool playlistMode = IsPlaylistMode();
-        pageTitle.Text = playlistMode ? currentPlaylist.Name : libraryMode == "Favorites" ? T("favoritesPage") : T("libraryPage");
-        eyebrow.Text = playlistMode ? T("playlistEyebrow") : libraryMode == "Favorites" ? T("favoritesEyebrow") : T("collection");
+        pageTitle.Text = playlistMode ? currentPlaylist.Name : libraryMode == "Favorites" ? T("favoritesPage") : IsOfflineMode ? TO("offPage") : T("libraryPage");
+        eyebrow.Text = playlistMode ? T("playlistEyebrow") : libraryMode == "Favorites" ? T("favoritesEyebrow") : IsOfflineMode ? TO("offEyebrow") : T("collection");
         playlistActions.Visibility = playlistMode ? Visibility.Visible : Visibility.Collapsed;
+        offlineActions.Visibility = IsOfflineMode ? Visibility.Visible : Visibility.Collapsed;
+        playlistDownloadButton.Content = TO("offMenuSavePlaylist");
+        offlineRemoveAllButton.Content = TO("offRemoveAll");
         viewSwitch.Visibility = playlistMode ? Visibility.Collapsed : Visibility.Visible;
         artistPanel.Visibility = playlistMode ? Visibility.Collapsed : Visibility.Visible;
         artistColumn.Width = new GridLength(playlistMode ? 0 : 210);
@@ -6590,6 +6612,7 @@ internal sealed partial class PlayerWindow : Window
         UpdateRadioPage();
         UpdateYouTubePage();
         UpdateJamPage();
+        UpdateOfflinePage();
         UpdateAccountPage();
     }
 
@@ -6993,6 +7016,10 @@ internal sealed partial class PlayerWindow : Window
             if (missing > 0 && activeScans == 0) summary += String.Format(T("playlistMissing"), missing);
             librarySummary.Text = summary;
         }
+        else if (IsOfflineMode)
+        {
+            librarySummary.Text = String.Format(TO("offSummary"), String.Format(T("songCount"), OfflineStore.Saved().Count), FormatSize(OfflineStore.Size()));
+        }
         else if (allTracks.Count == 0)
         {
             librarySummary.Text = T("emptySummary");
@@ -7012,6 +7039,7 @@ internal sealed partial class PlayerWindow : Window
         string query = searchBox == null ? "" : searchBox.Text.Trim();
         IEnumerable<Track> candidates = IsPlaylistMode() ? ResolvePlaylist(currentPlaylist)
             : libraryMode == "Favorites" ? allTracks.Where(track => favorites.Contains(track.Path)).Concat(FavoriteYouTubeTracks())
+            : IsOfflineMode ? OfflineTracks()
             : allTracks;
         currentBase = new List<Track>();
         foreach (Track track in candidates)
@@ -7158,7 +7186,12 @@ internal sealed partial class PlayerWindow : Window
         if (shownCount == 0)
         {
             int favoriteCount = allTracks.Count(track => favorites.Contains(track.Path));
-            if (allTracks.Count == 0)
+            if (IsOfflineMode)
+            {
+                emptyTitle.Text = TO("offEmptyTitle");
+                emptyHint.Text = TO("offEmptyHint");
+            }
+            else if (allTracks.Count == 0)
             {
                 emptyTitle.Text = T("noSongsTitle");
                 emptyHint.Text = T("noSongsHint");
