@@ -404,7 +404,7 @@ else
   sleep 1
   ui tap "Code or invite link"
   adb shell input text "$code"
-  adb shell input keyevent 66
+  ui tap Join
   see "JAM CODE" "the phone joined the Jam" 30
   wait_jam "any(m['platform'] == 'android' for m in s['members'])" "the Jam server sees the phone"
   echo add > out/jam-cmd.txt

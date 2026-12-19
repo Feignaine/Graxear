@@ -414,6 +414,11 @@ _server = None
 
 
 def local_uri(video_id):
+    return "http://127.0.0.1:%d/%s" % (local_port(), urllib.parse.quote(video_id))
+
+
+def local_port():
+    """Starts the web server on this computer the first time; it also serves songs saved for offline listening."""
     global _server
     with _lock:
         if _server is None:
@@ -432,11 +437,14 @@ def local_uri(video_id):
             server.daemon_threads = True
             threading.Thread(target=server.serve_forever, name="youtube proxy", daemon=True).start()
             _server = server
-        port = _server.server_port
-    return "http://127.0.0.1:%d/%s" % (port, urllib.parse.quote(video_id))
+        return _server.server_port
 
 
 def _serve(handler):
+    if handler.path.startswith("/offline/"):
+        from . import offline
+        offline.serve(handler, handler.path[len("/offline/"):].split("?")[0])
+        return
     video_id = urllib.parse.unquote(handler.path.lstrip("/").split("?")[0])
     match = re.match(r"bytes=(\d+)-(\d*)", handler.headers.get("Range", ""))
     start = int(match.group(1)) if match else 0

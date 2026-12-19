@@ -343,9 +343,43 @@ class SelfTest:
         yield 1.5
         self.shot("18-youtube-autoplay-queue")
         player.stop()
+
+        # Offline: the song is downloaded, then plays after "YouTube" is gone.
+        from . import offline
+        app.settings["autoplay"] = False
+        win.save_offline([first])
+        for _ in range(150):
+            if offline.has(first.path):
+                break
+            yield 0.1
+        self.check("YouTube song downloaded for offline", offline.has(first.path), self.errors)
+        saved_files = [n for n in os.listdir(offline._folder) if n.endswith(".gxo")]
+        head = b""
+        if saved_files:
+            with open(os.path.join(offline._folder, saved_files[0]), "rb") as handle:
+                head = handle.read(4)
+        self.check("the download is not a plain music file", len(saved_files) == 1 and head != b"\x1aE\xdf\xa3", head)
         with youtube._lock:
             youtube._links.pop(first.video_id, None)
         server.shutdown()
+        asked = len(agents)
+        self.errors.clear()
+        win.play_tracks([first], 0, False)
+        for _ in range(100):
+            if player.position() > 1.0:
+                break
+            yield 0.1
+        self.check("downloaded song plays without YouTube", player.position() > 1.0 and len(agents) == asked,
+                   "%.2f s, requests %d, errors %s" % (player.position(), len(agents) - asked, self.errors))
+        player.stop()
+        win.show_root("downloads")
+        yield 1.0
+        self.check("Downloads page lists the song", first in win.offline_tracks())
+        self.shot("21-downloads")
+        win.unsave_offline([first])
+        self.check("download removed", not offline.has(first.path)
+                   and not any(n.endswith(".gxo") for n in os.listdir(offline._folder)))
+        app.settings["autoplay"] = True
 
         app.settings.toggle_favorite([first.path])
         win.show_root("favorites")

@@ -29,6 +29,14 @@ def tf(key, *args):
 
 
 EN = {
+    "offPage": "Downloads", "offKicker": "OFFLINE", "offSave": "Download for offline", "offSaveAll": "Download all for offline",
+    "offRemove": "Remove download", "offCancel": "Cancel download",
+    "offStarted": "Downloading %d songs for offline listening…", "offDone": "%d songs ready to play offline",
+    "offFailed": "%d songs could not be downloaded: %s", "offRemoved": "Download removed",
+    "offSummary": "%s downloaded · %s", "offWaiting": "%d downloading…", "offRemoveAll": "Remove all downloads",
+    "offRemoveAllAsk": "Remove all %d downloaded songs (%s)? You can download them again later.",
+    "offEmptyTitle": "Nothing downloaded yet",
+    "offEmptyHint": "Right-click a YouTube Music song and choose Download for offline. Downloaded songs play without internet. They stay inside Graxify; they are not music files.",
     "albums": "Albums", "artists": "Artists", "songs": "Songs", "favorites": "Favorites", "nowPlaying": "Now playing",
     "playlists": "PLAYLISTS", "back": "Back", "more": "More",
     "searchHint": "Search songs, artists, albums (Ctrl+F)",
@@ -253,6 +261,14 @@ EN = {
 }
 
 ID = {
+    "offPage": "Download", "offKicker": "OFFLINE", "offSave": "Download untuk offline", "offSaveAll": "Download semua untuk offline",
+    "offRemove": "Hapus download", "offCancel": "Batalkan download",
+    "offStarted": "Mendownload %d lagu untuk diputar offline…", "offDone": "%d lagu siap diputar offline",
+    "offFailed": "%d lagu gagal didownload: %s", "offRemoved": "Download dihapus",
+    "offSummary": "%s didownload · %s", "offWaiting": "%d sedang didownload…", "offRemoveAll": "Hapus semua download",
+    "offRemoveAllAsk": "Hapus semua %d lagu yang didownload (%s)? Nanti bisa didownload lagi.",
+    "offEmptyTitle": "Belum ada yang didownload",
+    "offEmptyHint": "Klik kanan lagu YouTube Music lalu pilih Download untuk offline. Lagu yang didownload bisa diputar tanpa internet. Disimpan di dalam Graxify, bukan sebagai file musik.",
     "albums": "Album", "artists": "Artis", "songs": "Lagu", "favorites": "Favorit", "nowPlaying": "Sedang diputar",
     "playlists": "PLAYLIST", "back": "Kembali", "more": "Lainnya",
     "searchHint": "Cari lagu, artis, album (Ctrl+F)",

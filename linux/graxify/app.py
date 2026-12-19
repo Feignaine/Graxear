@@ -31,10 +31,11 @@ from .library import (VARIOUS, Library, cover_bytes, format_time, in_folder, loa
                       save_cache, scan, AUDIO_EXTENSIONS)
 from .jam_ui import JamPage, JamSession  # noqa: E402
 from .friends_ui import FriendsPage  # noqa: E402
+from .offline_ui import OfflinePage  # noqa: E402
 from .account import Account  # noqa: E402
 from .mpris import Mpris  # noqa: E402
 from .online import RECENT_LIMIT, YouTubeApp, YouTubePage, describe_error  # noqa: E402
-from . import history, imports, youtube  # noqa: E402
+from . import history, imports, offline, youtube  # noqa: E402
 from .player import Player  # noqa: E402
 from .store import Paths, Settings  # noqa: E402
 from .tray import Tray, release_memory  # noqa: E402
@@ -43,7 +44,7 @@ from .views import (CoverGrid, SongTable, album_label, artist_label, collection_
                     empty_state, icon_button, label, menu_item, page_header, placeholder, popup, text_button)
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
-ROOTS = ("albums", "artists", "songs", "favorites", "youtube", "jam", "friends", "queue")
+ROOTS = ("albums", "artists", "songs", "favorites", "downloads", "youtube", "jam", "friends", "queue")
 
 
 def asset_icon(size):
@@ -95,6 +96,10 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
         self.paths = Paths()
         self.settings = Settings(self.paths)
         self.account = Account(self.paths.data)
+        try:
+            offline.init(self.paths.data)
+        except OSError:
+            pass
         texts.set_language(self.settings["language"])
         self.start_youtube()
         Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
@@ -478,13 +483,14 @@ class GraxifyApplication(YouTubeApp, Gtk.Application):
 
 # ───────────────────────────── Main window ─────────────────────────────
 
-class MainWindow(FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
+class MainWindow(OfflinePage, FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Graxify")
         self.app = app
         self.init_youtube()
         self.init_jam()
         self.init_friends()
+        self.init_offline()
         self.settings = app.settings
         self.player = app.player
         self.covers = app.covers
@@ -591,6 +597,7 @@ class MainWindow(FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
             ("artists", "system-users-symbolic", t("artists")),
             ("songs", "audio-x-generic-symbolic", t("songs")),
             ("favorites", "emblem-favorite-symbolic", t("favorites")),
+            ("downloads", "folder-download-symbolic", t("offPage")),
             ("youtube", "web-browser-symbolic", "YouTube Music"),
             ("jam", "network-workgroup-symbolic", "Jam"),
             ("friends", "avatar-default-symbolic", t("accPage")),
@@ -882,6 +889,8 @@ class MainWindow(FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
             return self._friends_page()
         if key == "favorites":
             return self._favorites_page()
+        if key == "downloads":
+            return self._downloads_page()
         if not library.tracks:
             return self._page(None, self._empty_library())
         if key == "albums":
@@ -1078,6 +1087,9 @@ class MainWindow(FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
             menu.append(menu_item(t("goToArtist"), lambda: self.open_artist_named(artist_name),
                                   sensitive=bool(artist_name) and self.app.library.artist(artist_name) is not None))
             menu.append(menu_item(t("openFolder"), lambda: open_location(track.folder)))
+        download = self.offline_menu_item(tracks)
+        if download is not None:
+            menu.append(menu_item(*download))
         for text, callback in extra:
             menu.append(menu_item(text, callback))
         return menu
@@ -1090,8 +1102,10 @@ class MainWindow(FriendsPage, JamPage, YouTubePage, Gtk.ApplicationWindow):
         menu.append(menu_item(t("playNext"), lambda: self.play_next(tracks)))
         menu.append(menu_item(t("addToQueue"), lambda: self.add_to_queue(tracks)))
         menu.append(menu_item(t("addToPlaylist"), submenu=self.playlist_submenu(tracks)))
-        if tracks:
+        if tracks and not youtube.is_youtube(tracks[0]):
             menu.append(menu_item(t("openFolder"), lambda: open_location(tracks[0].folder)))
+        if any(offline.can_save(track) for track in tracks):
+            menu.append(menu_item(t("offSaveAll"), lambda: self.save_offline(tracks)))
         for text, callback in extra:
             menu.append(menu_item(text, callback))
         return menu

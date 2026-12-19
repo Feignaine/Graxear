@@ -11,7 +11,7 @@ gi.require_version("Gst", "1.0")
 gi.require_version("GstPbutils", "1.0")
 from gi.repository import GLib, GObject, Gst, GstPbutils  # noqa: E402
 
-from . import youtube  # noqa: E402
+from . import offline, youtube  # noqa: E402
 
 EQ_FREQUENCIES = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
 EQ_PRESETS = (
@@ -207,7 +207,9 @@ class Player(GObject.Object):
         track = self.items[index]
         self.playbin.set_state(Gst.State.READY)
         uri = track.uri
-        if youtube.is_youtube(track):
+        if offline.has(track.path):
+            uri = offline.local_uri(track.path)  # saved for offline listening
+        elif youtube.is_youtube(track):
             uri = youtube.local_uri(track.video_id) if youtube.cached_url(track.video_id) else None
             if uri is None:
                 # Asking YouTube for the link takes a moment: the song shows as current meanwhile.
@@ -260,7 +262,7 @@ class Player(GObject.Object):
         if target is None or target == self.index:
             return
         track = self.items[target]
-        if youtube.is_youtube(track) and youtube.cached_url(track.video_id) is None:
+        if youtube.is_youtube(track) and not offline.has(track.path) and youtube.cached_url(track.video_id) is None:
             def work():
                 try:
                     youtube.audio_url(track.video_id)
@@ -529,7 +531,9 @@ class Player(GObject.Object):
                 return
             track = self.items[target]
         uri = track.uri
-        if youtube.is_youtube(track):
+        if offline.has(track.path):
+            uri = offline.local_uri(track.path)
+        elif youtube.is_youtube(track):
             uri = youtube.local_uri(track.video_id) if youtube.cached_url(track.video_id) else None
             if uri is None:
                 return  # not ready: the song starts normally when this one ends

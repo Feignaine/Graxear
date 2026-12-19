@@ -5,7 +5,7 @@ import threading
 
 from gi.repository import GLib, Gtk
 
-from . import youtube
+from . import offline, youtube
 from .texts import t, tf
 from .views import SongTable, empty_state, label, text_button
 
@@ -62,6 +62,7 @@ class YouTubeApp:
         for playlist in self.settings.playlists:
             used.update(p for p in playlist["paths"] if p.startswith(youtube.PREFIX))
         used.update(track.path for track in self.youtube_recent)
+        used.update(path for path in offline.saved() if path.startswith(youtube.PREFIX))
         self.settings.values["youtube_songs"] = [track.to_dict() for path, track in self.youtube_tracks.items() if path in used]
         self.settings.values["youtube_recent"] = [track.video_id for track in self.youtube_recent]
 
