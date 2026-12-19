@@ -97,6 +97,7 @@ These are in the Windows, Linux and Android versions.
 
 - Your Discord profile shows **Listening to Graxify** with the song title, the artist, the album cover and a progress bar with elapsed and total time, like Spotify. When paused, the time disappears and the artist line starts with ⏸. When playback stops or Graxify closes, the card goes away.
 - Friends also see two buttons, *Find on Spotify* and *Find on YouTube*, that search for the song (Discord does not show them on your own profile). They can be turned off in Settings.
+- **Join a Jam from Discord** (Windows and Linux): while you are in a [Jam](#jam-friends-and-offline-listening), your status shows the Jam code, and friends get a **Join** button on your profile. Pressed on a computer with Graxify, it opens Graxify (starting it if needed) straight into your Jam. In Settings, *Jam invite on Discord* can instead show a *Join Jam* link button that opens the invite page for anyone, or be turned off. (Discord does not allow its Join button and link buttons at the same time.)
 - **Works out of the box** for every Discord account: Graxify has its own Discord application (ID `1583096438135717981`) built in. A different application can be set in *Settings → Discord → Application ID*.
 - The Discord **desktop** app must be running on the same PC (Graxify connects by itself when Discord starts later), and *User Settings → Activity Privacy → Share your detected activities with others* must be on.
 - **Album covers are automatic.** Discord can only show pictures from the internet, so for each song Graxify:
